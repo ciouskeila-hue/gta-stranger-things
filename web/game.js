@@ -19,6 +19,11 @@ import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from './vendor/addons/utils/SkeletonUtils.js';
 import * as physics from './physics.js';
+import { createForestAtmosphere } from './forest-atmosphere.js';
+import { createDaySky, createGroundCoverage, createGroundMaterial } from './forest-environment.js';
+import { createForestGroundCover } from './forest-ground-cover.js';
+import { createForestTerrain } from './forest-terrain.js';
+import { createWoodland } from './forest-trees.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -34,22 +39,27 @@ const RUN  = 10.5;
 const GRAV = 24;
 
 const app = document.getElementById('app');
+const coarsePointer = matchMedia('(pointer: coarse)').matches;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-// Verdant Forest lighting (FOREST_LIGHTING, Leon Lin): ACES filmic tone
-// mapping, exposure 1.16.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
 app.appendChild(renderer.domElement);
+const atmosphere = createForestAtmosphere(renderer);
 
 const scene = new THREE.Scene();
-const DAY = { sky: 0xc4d8e7, fog: 0x839c98, amb: 1.4, sun: 0xfff1c4 };
+const DAY = { sky: 0x9eafa0, fog: 0x839c98, amb: 1.4, sun: 0xfff1c4 };
 const UD  = { sky: 0x1a0509, fog: 0x24070c, amb: 0.42, sun: 0xff3b32 };
+const DAY_SUN = new THREE.Vector3(-34, 49, -39).normalize();
+const NIGHT_SUN = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
+const daySky = createDaySky(DAY_SUN);
+scene.add(daySky);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
 scene.fog = new THREE.FogExp2(DAY.fog, 0.0022);
@@ -58,38 +68,25 @@ scene.background = new THREE.Color(DAY.sky);
 const hemi = new THREE.HemisphereLight(0xc4d8e7, 0x363421, DAY.amb);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(DAY.sun, 4.1);
-sun.position.set(180, 320, 120);
-// The world is 672 x 384 m. Covering all of it with one shadow map either
-// loses all detail or costs a 4k render every frame. Instead the shadow camera
-// is a 110 m box that follows the player, which is the only region whose
-// shadows are actually visible at eye level.
-const SHADOW_HALF = 110;
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -SHADOW_HALF;
-sun.shadow.camera.right = SHADOW_HALF;
-sun.shadow.camera.top = SHADOW_HALF;
-sun.shadow.camera.bottom = -SHADOW_HALF;
-sun.shadow.camera.near = 20;
-sun.shadow.camera.far = 620;
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.35;
-sun.shadow.autoUpdate = true;
+const shadowSize = Math.min(coarsePointer ? 1536 : 2048, renderer.capabilities.maxTextureSize);
+sun.shadow.mapSize.set(shadowSize, shadowSize);
 scene.add(sun);
 scene.add(sun.target);
 
-// Keeps the shadow box centred on the camera's ground position. The light
-// direction is fixed; only the box translates, so the shadow of a distant
-// building cannot slide across the ground when it enters the box.
-// Sun direction kept from the game, not Verdant's [-34, 49, -39]: Verdant's
-// direction puts the spawn in the neighbouring building's shadow.
-const SUN_DIR = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
+let lastShadowUpdate = -Infinity;
 function trackSun() {
-  const cx = Math.round(camera.position.x / 8) * 8;
-  const cz = Math.round(camera.position.z / 8) * 8;
+  const now = performance.now();
+  const day = daySky.visible;
+  const direction = day ? DAY_SUN : NIGHT_SUN;
+  const cx = Math.round(camera.position.x / 4) * 4;
+  const cz = Math.round(camera.position.z / 4) * 4;
+  if (sun.target.position.x === cx && sun.target.position.z === cz
+      && now - lastShadowUpdate < (coarsePointer ? 125 : 80)) return;
   sun.target.position.set(cx, 0, cz);
-  sun.position.set(cx + SUN_DIR.x * 320, SUN_DIR.y * 320, cz + SUN_DIR.z * 320);
-  sun.target.updateMatrixWorld();
+  sun.position.copy(sun.target.position).addScaledVector(direction, day ? 70 : 320);
+  renderer.shadowMap.needsUpdate = true;
+  lastShadowUpdate = now;
 }
 const fill = new THREE.DirectionalLight(0x9dc0dd, 0.38);
 fill.position.set(-160, 120, -140);
@@ -159,6 +156,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  atmosphere.resize();
 });
 
 const logEl = document.getElementById('log');
@@ -203,6 +201,19 @@ const statusEl = document.getElementById('status');
 const totalEl = document.getElementById('panels');
 
 let worldArt = null;
+let groundCover;
+let terrain;
+let woodland;
+let forestTileAt;
+
+function surfaceY(x, z) {
+  return terrain?.heightAt(x, z) ?? 0;
+}
+
+function nearFootprint(footprints, x, z, margin) {
+  return footprints.some(box =>
+    x + margin > box.minX && x - margin < box.maxX && z + margin > box.minZ && z - margin < box.maxZ);
+}
 
 async function boot() {
   statusEl.textContent = '读取霍金斯世界数据…';
@@ -213,43 +224,29 @@ async function boot() {
   });
   statusEl.textContent = '载入地面贴图…';
 
-  // ---- ground: the stitched map art, exactly one copy over the world ----
+  // The stitched artwork locates the roads, water and terrain on the map.
   worldArt = await new Promise((res, rej) => texLoader.load(data.art, res, undefined, rej));
   worldArt.colorSpace = THREE.SRGBColorSpace;
   worldArt.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   worldArt.wrapS = worldArt.wrapT = THREE.ClampToEdgeWrapping;
 
-  const groundMat = new THREE.MeshStandardMaterial({ map: worldArt, roughness: 0.97, metalness: 0.0 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.worldW, WORLD.worldD), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = 0;
+  const cover = createGroundCoverage(data);
+  forestTileAt = (x, z) => cover.sampleCover(x, z) && !nearFootprint(buildings, x, z, 1.2);
+  terrain = createForestTerrain(data, cover);
+  const groundMat = await createGroundMaterial(renderer, worldArt, data, cover, coarsePointer);
+  const ground = new THREE.Mesh(terrain.geometry, groundMat);
+  ground.name = 'Hawkins ground';
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // ---- Verdant Forest ground detail (Leon Lin / Leonxlnx; textures: PBR
-  // sets by Rob Tuytel, Poly Haven, CC0 — see assets/textures/credits.txt).
-  // The map art keeps the town layout; this tiled forest-floor PBR overlay
-  // (colour brightened 50% toward white for Multiply) breaks up the flat
-  // 4 m colour tiles. Visual only, no physics.
-  const detailColor = await new Promise((res, rej) => texLoader.load('./assets/textures/verdant-ground-color.jpg', res, undefined, rej));
-  detailColor.colorSpace = THREE.SRGBColorSpace;
-  detailColor.wrapS = detailColor.wrapT = THREE.RepeatWrapping;
-  detailColor.repeat.set(200, 114);
-  detailColor.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const detailNormal = await new Promise((res, rej) => texLoader.load('./assets/textures/verdant-ground-normal.jpg', res, undefined, rej));
-  detailNormal.wrapS = detailNormal.wrapT = THREE.RepeatWrapping;
-  detailNormal.repeat.set(200, 114);
-  detailNormal.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const detailMat = new THREE.MeshStandardMaterial({
-    map: detailColor, normalMap: detailNormal, normalScale: new THREE.Vector2(0.65, 0.65),
-    roughness: 0.98, metalness: 0, transparent: true, opacity: 0.5,
-    blending: THREE.MultiplyBlending, depthWrite: false,
+  groundCover = createForestGroundCover({
+    sampleCover: forestTileAt,
+    surfaceY,
+    minX: -WORLD.worldW / 2, maxX: WORLD.worldW / 2,
+    minZ: -WORLD.worldD / 2, maxZ: WORLD.worldD / 2,
+    coarse: coarsePointer,
   });
-  const detail = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.worldW, WORLD.worldD), detailMat);
-  detail.rotation.x = -Math.PI / 2;
-  detail.position.y = 0.05;
-  detail.receiveShadow = true;
-  scene.add(detail);
+  scene.add(groundCover.group);
 
   // a skirt so the horizon does not show the void past the map edge
   const skirtMat = new THREE.MeshStandardMaterial({ color: 0x839c98, roughness: 1 });
@@ -260,13 +257,25 @@ async function boot() {
 
   statusEl.textContent = `生成 ${data.buildings.length} 栋建筑…`;
   buildCity(data);
-  buildVegetation(data);
   buildWater(data);
   buildProps(data);
+  const solidFootprints = buildings.concat(propBoxes);
+  woodland = createWoodland(scene, data, {
+    coarse: coarsePointer,
+    sampleCover: forestTileAt,
+    surfaceY,
+    blocked: (x, z, margin) => nearFootprint(solidFootprints, x, z, margin),
+    nearBuilding: (x, z, margin) => nearFootprint(buildings, x, z, margin),
+  });
+  treeSpots = woodland.trunks;
+  for (const { x, z, radius } of treeSpots) {
+    addToGrid({ minX: x - radius, maxX: x + radius, minZ: z - radius, maxZ: z + radius, h: 3 });
+  }
 
   spawnPlayer(data);
   statusEl.textContent = '载入真人角色…';
-  await loadScans();
+  await Promise.all([loadScans(), woodland.ready]);
+  log(`植被：${treeSpots.length} 棵乔木 · 林下草丛与蕨类`);
   loadStory();
   buildActor(story.hero);
   initParticles();
@@ -285,12 +294,14 @@ async function boot() {
 let physReady = false;
 async function initPhysics() {
   try {
-    const info = await physics.init({ start: state.pos });
+    const info = await physics.init({ start: state.pos, terrain: terrain.geometry });
     for (const b of buildings) physics.addStaticBox(b.minX, 0, b.minZ, b.maxX, b.h, b.maxZ);
     // Tree trunks and solid props were visual-only before — the player walked
     // straight through every trunk and trash can. Give them colliders too.
-    for (const t of treeSpots) physics.addStaticBox(t.x - 0.25, 0, t.z - 0.25, t.x + 0.25, 3, t.z + 0.25);
-    for (const p of propBoxes) physics.addStaticBox(p.minX, 0, p.minZ, p.maxX, p.h, p.maxZ);
+    for (const { x, y, z, radius } of treeSpots) {
+      physics.addStaticBox(x - radius, y - 0.15, z - radius, x + radius, y + 3, z + radius);
+    }
+    for (const p of propBoxes) physics.addStaticBox(p.minX, p.y, p.minZ, p.maxX, p.y + p.h, p.maxZ);
     physics.setPlayerPosition(state.pos.x, state.pos.y, state.pos.z);
     physReady = true;
     log(`物理：Rapier ${info.version} · ${buildings.length} 栋建筑 + ${treeSpots.length} 棵树 + ${propBoxes.length} 个物件碰撞体`);
@@ -843,273 +854,6 @@ function buildCity(data) {
 //  are three stacked cones with per-instance tone and rotation, which reads as
 //  a conifer rather than a traffic cone.
 // =========================================================================
-// Merge plain geometries (no per-vertex colour) so one instanced mesh can
-// carry a whole multi-part tree.
-function mergeGeos(parts) {
-  const pos = [], nrm = [], uv = [];
-  for (const { geo, matrix } of parts) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv;
-    const nm = new THREE.Matrix3().getNormalMatrix(matrix);
-    const v = new THREE.Vector3(), nv = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(matrix);
-      pos.push(v.x, v.y, v.z);
-      nv.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
-      nrm.push(nv.x, nv.y, nv.z);
-      if (u) uv.push(u.getX(i), u.getY(i)); else uv.push(0, 0);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeBoundingSphere();
-  return g;
-}
-
-// A conifer: seven overlapping skirts of decreasing radius. Flat shading on
-// cones alone reads as a plastic Christmas tree, so the skirts are irregular
-// and offset; the silhouette gets the tiered edge a real spruce has.
-function makeConifer() {
-  const m = new THREE.Matrix4();
-  const parts = [];
-  const tiers = 7;
-  for (let i = 0; i < tiers; i++) {
-    const f = i / (tiers - 1);
-    const r = 1.85 * (1 - f * 0.78) * (i % 2 ? 0.88 : 1.0);
-    const h = 2.5 * (1 - f * 0.34);
-    const y = 1.5 + f * 5.4;
-    const geo = new THREE.ConeGeometry(r, h, 7, 1, true);   // open: no lid
-    m.makeTranslation(0, y, 0);
-    parts.push({ geo, matrix: m.clone() });
-  }
-  return mergeGeos(parts);
-}
-
-// A broadleaf: four icosahedron blobs around a short crown. These fill the
-// roadside and yards, so the forest is not a single repeated species.
-function makeBroadleaf() {
-  const m = new THREE.Matrix4();
-  const parts = [];
-  const blobs = [
-    [0, 3.9, 0, 1.85],
-    [-1.15, 3.35, 0.35, 1.35],
-    [1.05, 3.5, -0.5, 1.4],
-    [0.2, 4.85, 0.55, 1.25],
-  ];
-  for (const [x, y, z, r] of blobs) {
-    const geo = new THREE.IcosahedronGeometry(r, 0);
-    m.makeTranslation(x, y, z);
-    parts.push({ geo, matrix: m.clone() });
-  }
-  return mergeGeos(parts);
-}
-
-// Real scanned trees. The procedural cones read as plastic Christmas trees;
-// these are photogrammetry captures from Poly Haven (CC0), decimated from
-// ~2M triangles to 60k so 1200 instances stay inside a browser's budget.
-const TREE_FILES = {
-  conifer: 'assets/models/trees/fir_tree.glb',
-  broad: 'assets/models/trees/tree_broad.glb',
-};
-
-// The leaf/twig primitives are card soup: thousands of disconnected leaf
-// polygons with no shared edges, so an edge-collapse simplifier has nothing to
-// collapse — which is why the offline Blender pass could not touch them. Their
-// textures are RGB PNGs with no alpha channel either, so the "leaves" are real
-// geometry, not alpha cards. Snapping vertices to a grid and dropping the
-// triangles that degenerate does reduce them, in O(n), so it runs once here at
-// load. Normals and UVs are averaged per cell; a cell whose normals cancel out
-// falls back to +Y so the leaf does not shade black.
-function clusterDecimate(geo, cell) {
-  const pos = geo.attributes.position;
-  const nor = geo.attributes.normal;
-  const uv = geo.attributes.uv;
-  const n = pos.count;
-  const map = new Map();
-  const remap = new Int32Array(n);
-  const P = [], N = [], U = [], C = [];
-  for (let i = 0; i < n; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const gx = Math.round(x / cell), gy = Math.round(y / cell), gz = Math.round(z / cell);
-    const k = gx + ',' + gy + ',' + gz;
-    let idx = map.get(k);
-    if (idx === undefined) {
-      idx = P.length / 3;
-      map.set(k, idx);
-      P.push(gx * cell, gy * cell, gz * cell);
-      N.push(0, 0, 0);
-      U.push(0, 0);
-      C.push(0);
-    }
-    remap[i] = idx;
-    if (nor) { N[idx * 3] += nor.getX(i); N[idx * 3 + 1] += nor.getY(i); N[idx * 3 + 2] += nor.getZ(i); }
-    if (uv) { U[idx * 2] += uv.getX(i); U[idx * 2 + 1] += uv.getY(i); }
-    C[idx]++;
-  }
-  for (let i = 0; i < C.length; i++) {
-    const c = C[i] || 1;
-    if (nor) {
-      let nx = N[i * 3] / c, ny = N[i * 3 + 1] / c, nz = N[i * 3 + 2] / c;
-      const len = Math.hypot(nx, ny, nz);
-      if (len > 1e-4) { nx /= len; ny /= len; nz /= len; } else { nx = 0; ny = 1; nz = 0; }
-      N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
-    }
-    if (uv) { U[i * 2] /= c; U[i * 2 + 1] /= c; }
-  }
-  const src = geo.index ? geo.index.array : null;
-  const triCount = src ? src.length / 3 : n / 3;
-  const I = [];
-  for (let t = 0; t < triCount; t++) {
-    const a = remap[src ? src[t * 3] : t * 3];
-    const b = remap[src ? src[t * 3 + 1] : t * 3 + 1];
-    const c = remap[src ? src[t * 3 + 2] : t * 3 + 2];
-    if (a === b || b === c || a === c) continue;
-    I.push(a, b, c);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  if (nor) g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  g.setIndex(I);
-  g.computeBoundingSphere();
-  return g;
-}
-
-const LEAF_RE = /twig|leaf|leaves|needle/i;
-function decimateFoliage(o) {
-  const name = (o.material && o.material.name) || '';
-  if (!LEAF_RE.test(name)) return o.geometry;
-  const geo = o.geometry;
-  if (geo.userData.__dec) return geo.userData.__dec;
-  geo.computeBoundingBox();
-  const bb = geo.boundingBox;
-  const maxDim = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z);
-  const cell = maxDim * 0.03;
-  const before = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
-  const t0 = performance.now();
-  const g = clusterDecimate(geo, cell);
-  console.log(`[veg] ${name}: ${before} -> ${g.index.count / 3} tris (cell ${cell.toFixed(3)}, ${(performance.now() - t0).toFixed(1)} ms)`);
-  geo.userData.__dec = g;
-  return g;
-}
-
-// Every vegetation chunk, so the frame loop can distance-cull them.
-const vegChunks = [];
-
-function buildVegetation(data) {
-  const tiles = data.forest || [];
-  if (!tiles.length) return;
-
-  // scatter: one tree per 2x2 forest cells, offset so trunks do not line up
-  const spots = [];
-  for (const t of tiles) {
-    if ((t.x * 7 + t.y * 13) % 4 !== 0) continue;
-    spots.push({
-      x: toSceneX((t.x + 0.35 + Math.random() * 0.3) * WORLD.tileM),
-      z: toSceneZ((t.y + 0.35 + Math.random() * 0.3) * WORLD.tileM),
-      s: 0.75 + Math.random() * 0.6,
-      rot: Math.random() * Math.PI * 2,
-      tone: Math.random(),
-    });
-  }
-
-  // Tree trunks are solid: record them for the Rapier colliders (initPhysics)
-  // and for the 2D grid, so NPCs and the camera boom treat trunks as walls.
-  treeSpots = spots.map(p => ({ x: p.x, z: p.z }));
-  for (const p of spots) {
-    addToGrid({ minX: p.x - 0.25, maxX: p.x + 0.25, minZ: p.z - 0.25, maxZ: p.z + 0.25, h: 3 });
-  }
-
-  // Two species, split deterministically by cell position so a patch of
-  // woodland keeps a consistent mix instead of flickering when it reloads.
-  const coniferSpots = [], broadSpots = [];
-  for (const p of spots) ((p.x * 31 + p.z * 17) | 0) % 7 < 5 ? coniferSpots.push(p) : broadSpots.push(p);
-
-  // Load both tree models, then instance them. The GLB carries its own
-  // bark/leaf materials, so instances need no per-tree material work.
-  const loader = new GLTFLoader();
-  const loadTree = url => new Promise(res => loader.load(url, g => res(g), undefined,
-    err => { console.warn('tree failed', url, err); res(null); }));
-
-  Promise.all([loadTree(TREE_FILES.conifer), loadTree(TREE_FILES.broad)]).then(([cg, bg]) => {
-    const dummy = new THREE.Object3D();
-
-    // Pull the first mesh out of each GLB and reuse its geometry + materials.
-    // Each glTF primitive becomes its own InstancedMesh so the alpha-tested
-    // leaf cards keep their own material state.
-    // Instancing every tree into one batch means the GPU draws all 1284 of
-    // them even when almost all are behind the camera — an InstancedMesh is
-    // one draw call with one bounding sphere, so there is nothing to cull.
-    // Split each species into spatial chunks of CHUNK metres and let the
-    // per-chunk bounding sphere take the frustum test.
-    const CHUNK = 48;
-    const collect = (gltf, list) => {
-      const out = [];
-      if (!gltf) return out;
-      gltf.scene.updateMatrixWorld(true);
-
-      const chunks = new Map();
-      for (const p of list) {
-        const key = (Math.floor(p.x / CHUNK) + ',' + Math.floor(p.z / CHUNK));
-        let c = chunks.get(key);
-        if (!c) { c = []; chunks.set(key, c); }
-        c.push(p);
-      }
-
-      gltf.scene.traverse(o => {
-        if (!o.isMesh) return;
-        for (const pts of chunks.values()) {
-          const mes = new THREE.InstancedMesh(decimateFoliage(o), o.material, pts.length);
-          // Bounds for the whole chunk: the geometry's own sphere is a single
-          // tree at the origin, which would cull the chunk the moment the
-          // player looks away from world centre. Build one by hand from the
-          // instance positions plus the tallest tree's half-extent.
-          let cxs = 0, czs = 0, maxS = 0;
-          for (const p of pts) { cxs += p.x; czs += p.z; maxS = Math.max(maxS, p.s); }
-          cxs /= pts.length; czs /= pts.length;
-          let r2 = 0;
-          for (const p of pts) r2 = Math.max(r2, (p.x - cxs) ** 2 + (p.z - czs) ** 2);
-          const half = maxS * 1.35 * (gltf.userData.baseScale || 1);
-          mes.boundingSphere = new THREE.Sphere(
-            new THREE.Vector3(cxs, half, czs), Math.sqrt(r2) + half * Math.SQRT2);
-          pts.forEach((p, i) => {
-            const s = p.s * (gltf.userData.baseScale || 1);
-            dummy.position.set(p.x, 0, p.z);
-            dummy.rotation.set(0, p.rot, 0);
-            // Per-axis scale jitter keeps a chunk from reading as copies of
-            // one tree while still letting three.js compute one bounds.
-            dummy.scale.set(s * (0.92 + p.tone * 0.16), s * (0.9 + (1 - p.tone) * 0.22), s * (0.92 + p.tone * 0.16));
-            dummy.updateMatrix();
-            mes.setMatrixAt(i, dummy.matrix);
-          });
-          mes.instanceMatrix.needsUpdate = true;
-          // Foliage does not cast shadows. The shadow pass re-renders every
-          // instance into the 2048 map, and measured on this machine that pass
-          // alone is worth ~6 fps of the ~17 the scene runs at. At eye level
-          // the tree shadows land on ground the player is not looking at, so
-          // the trade is invisible and the frame is a third faster.
-          mes.castShadow = false;
-          mes.receiveShadow = true;
-          mes.frustumCulled = true;
-          scene.add(mes);
-          out.push(mes);
-          vegChunks.push(mes);
-        }
-      });
-      return out;
-    };
-
-    // The decimated scans are modelled at 4.6 m and 7 m; the console-style
-    // scale wants a 6-9 m canopy, so trees get a modest boost.
-    const conifers = collect(cg, coniferSpots);
-    const broads = collect(bg, broadSpots);
-    const n = conifers.length + broads.length;
-    log(`植被：${tiles.length} 格林地 → ${spots.length} 棵树（${coniferSpots.length} 针叶 / ${broadSpots.length} 阔叶 · 真实扫描模型 ${n} 批）`);
-  });
-}
-
 // =========================================================================
 //  WATER
 // =========================================================================
@@ -1141,7 +885,7 @@ function buildWater(data) {
 //  PROPS  — the map's own Unit objects (bushes, mailboxes, chests, ramps…)
 // =========================================================================
 const PROP_SIZE = {
-  Bush: [1.4, 1.0, 1.4], Trashcan: [0.9, 1.1, 0.9], MailboxBreakable: [0.5, 1.3, 0.5],
+  Trashcan: [0.9, 1.1, 0.9], MailboxBreakable: [0.5, 1.3, 0.5],
   Chest: [1.2, 0.9, 0.8], Gnome: [0.5, 0.9, 0.5], Grave: [0.9, 1.4, 0.5],
   Toolbox: [0.8, 0.4, 0.5], Barrel: [0.9, 1.2, 0.9], HawkinsBarrel: [0.9, 1.2, 0.9],
   Crate: [1.1, 1.1, 1.1], BikeRamp: [2.4, 0.7, 1.6], WillPipe: [0.7, 2.0, 0.7],
@@ -1151,26 +895,26 @@ const PROP_SIZE = {
 };
 
 function buildProps(data) {
-  const units = (data.objects || []).filter(o => o.type === 'Unit' && o.props && o.props.Proto);
+  const units = (data.objects || []).filter(o => o.type === 'Unit' && o.props?.Proto && o.props.Proto !== 'Bush');
   if (!units.length) return;
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const mat = new THREE.MeshStandardMaterial({ color: 0x6b7a5e, roughness: 0.95 });
   const mesh = new THREE.InstancedMesh(geo, mat, units.length);
   const dummy = new THREE.Object3D();
   const col = new THREE.Color();
-  const palette = { Bush: 0x35502f, Trashcan: 0x4a4f52, Chest: 0x7a5a2e, Grave: 0x8a8a86,
+  const palette = { Trashcan: 0x4a4f52, Chest: 0x7a5a2e, Grave: 0x8a8a86,
                     BikeRamp: 0x9b5a2a, WillPipe: 0x8a6a3a, Gnome: 0x9a4a4a, TV: 0x2a2d30 };
 
   units.forEach((u, i) => {
     const s = PROP_SIZE[u.props.Proto] || [0.9, 1.0, 0.9];
-    dummy.position.set(toSceneX(u.mx), s[1] / 2, toSceneZ(u.my));
+    const px = toSceneX(u.mx), pz = toSceneZ(u.my);
+    const y = surfaceY(px, pz);
+    dummy.position.set(px, y + s[1] / 2, pz);
     // Solid props get a collider too — otherwise the player walks through
-    // every trash can and chest. Bushes are soft foliage, gnomes and toolboxes
-    // are too small to block anyone, so those stay pass-through.
-    if (!['Bush', 'Gnome', 'Toolbox'].includes(u.props.Proto)) {
-      const px = toSceneX(u.mx), pz = toSceneZ(u.my);
+    // every trash can and chest. Gnomes and toolboxes stay pass-through.
+    if (!['Gnome', 'Toolbox'].includes(u.props.Proto)) {
       const rec = { minX: px - s[0] / 2, maxX: px + s[0] / 2,
-                    minZ: pz - s[2] / 2, maxZ: pz + s[2] / 2, h: s[1] };
+                    minZ: pz - s[2] / 2, maxZ: pz + s[2] / 2, y, h: s[1] };
       propBoxes.push(rec);
       addToGrid(rec);
     }
@@ -1687,8 +1431,9 @@ class ParticlePool {
       this.pos[i * 3] += this.vel[i * 3] * dt;
       this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
       this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
-      if (this.pos[i * 3 + 1] < 0.02) {          // splash on the ground
-        this.pos[i * 3 + 1] = 0.02;
+      const floor = surfaceY(this.pos[i * 3], this.pos[i * 3 + 2]) + 0.02;
+      if (this.pos[i * 3 + 1] < floor) {
+        this.pos[i * 3 + 1] = floor;
         this.vel[i * 3 + 1] *= -0.22;
         this.vel[i * 3] *= 0.5; this.vel[i * 3 + 2] *= 0.5;
       }
@@ -1748,7 +1493,7 @@ class NPC {
     blob.position.y = 0.025;
     root.add(blob);
 
-    root.position.set(x, 0, z);
+    root.position.set(x, surfaceY(x, z), z);
     scene.add(root);
 
     this.root = root;
@@ -1833,7 +1578,8 @@ class NPC {
     if (!collides(nx, p.z)) p.x = nx; else { this.vel.x *= -0.25; }
     if (!collides(p.x, nz)) p.z = nz; else { this.vel.z *= -0.25; }
     p.y += this.vel.y * dt;
-    if (p.y <= 0) { p.y = 0; this.vel.y = 0; this.onGround = true; }
+    const floor = surfaceY(p.x, p.z);
+    if (p.y <= floor) { p.y = floor; this.vel.y = 0; this.onGround = true; }
     else this.onGround = false;
     // ground friction — this is what makes a knockback slide and settle
     const fr = this.onGround ? 5.5 : 0.4;
@@ -1893,7 +1639,6 @@ class NPC {
       this.root.rotation.y = this.fallYaw || 0;
       const tilt = -ease * (Math.PI / 2) * 0.94;
       this.root.rotation.x = tilt;
-      this.root.position.y = 0.14 * ease;
       this.blob.material.opacity = 0.3 * (1 - Math.min(1, this.deadT / 3));
       if (this.deadT > 3) {
         const f = Math.min(1, (this.deadT - 3) / 1.2);
@@ -1905,13 +1650,12 @@ class NPC {
           this.mesh.material.opacity = 1 - f;
         }
       }
-      // A corpse must not run the gravity step: move() would drag it back to
-      // y = 0 every frame while the tilt formula lifts it to the pelvis
-      // height, and the body would bounce in place. Slide horizontally only.
+      // Slide along the surface while the body tilts around its ankles.
       const damp = 1 - Math.min(0.9, 5.5 * dt);
       this.vel.x *= damp; this.vel.z *= damp;
       this.root.position.x += this.vel.x * dt;
       this.root.position.z += this.vel.z * dt;
+      this.root.position.y = surfaceY(this.root.position.x, this.root.position.z) + 0.14 * ease;
       return;
     }
 
@@ -2109,15 +1853,16 @@ function spawnPlayer(data) {
     state.pos.z = oz + Math.sin(a) * r;
   }
   if (state.pos.x !== ox || state.pos.z !== oz) log(`出生点被建筑压住，已挪到空地 (${state.pos.x.toFixed(1)}, ${state.pos.z.toFixed(1)})`);
+  state.pos.y = surfaceY(state.pos.x, state.pos.z);
   state.yaw = Math.PI;
 
   const dist = 5.4;
   camera.position.set(
     state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist,
-    EYE + 0.55 + Math.sin(-state.pitch) * dist * 0.85,
+    state.pos.y + EYE + 0.55 + Math.sin(-state.pitch) * dist * 0.85,
     state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist
   );
-  camera.lookAt(state.pos.x, 1.35, state.pos.z);
+  camera.lookAt(state.pos.x, state.pos.y + 1.35, state.pos.z);
   log('出生点：WorldMap1A Start');
 }
 
@@ -2179,7 +1924,8 @@ function updatePlayer(dt) {
     if (!collides(state.pos.x, nz)) state.pos.z = nz; else state.vel.z = 0;
 
     state.pos.y += state.vel.y * dt;
-    if (state.pos.y <= 0) { state.pos.y = 0; state.vel.y = 0; state.onGround = true; }
+    const floor = surfaceY(state.pos.x, state.pos.z);
+    if (state.pos.y <= floor) { state.pos.y = floor; state.vel.y = 0; state.onGround = true; }
   }
 
   const limX = WORLD.worldW / 2 + 30, limZ = WORLD.worldD / 2 + 30;
@@ -2196,7 +1942,8 @@ function updatePlayer(dt) {
   }
   const cx = state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist;
   const cz = state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist;
-  const cy = state.pos.y + EYE + 0.55 + Math.sin(-state.pitch) * dist * 0.85;
+  const cy = Math.max(surfaceY(cx, cz) + 0.5,
+    state.pos.y + EYE + 0.55 + Math.sin(-state.pitch) * dist * 0.85);
   camGoal.set(cx, cy, cz);
 
   // hit shake: a decaying random offset, applied after the lerp so it reads
@@ -2302,10 +2049,25 @@ function collides(x, z) {
 //  PALETTE
 // =========================================================================
 function applyPalette(p) {
+  const day = p === DAY;
+  daySky.visible = day;
   scene.background.setHex(p.sky);
   scene.fog.color.setHex(p.fog);
   hemi.intensity = p.amb;
   sun.color.setHex(p.sun);
+  fill.intensity = day ? 0.36 : 0.38;
+  if (day) fill.position.copy(NIGHT_SUN);
+  else fill.position.set(-160, 120, -140);
+
+  const half = day ? 44 : 110;
+  Object.assign(sun.shadow.camera, {
+    left: -half, right: half, top: half, bottom: -half,
+    near: day ? 1 : 20, far: day ? 135 : 620,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = day ? -0.00012 : -0.0006;
+  sun.shadow.normalBias = day ? 0.025 : 0.35;
+  lastShadowUpdate = -Infinity;
 }
 
 function toggleUpsideDown() {
@@ -2502,15 +2264,16 @@ function cineCam(origin) {
   // on the left third and the listener near centre, which is the framing a
   // conversation needs — a symmetric two-shot reads as a cutscene, not a talk.
   const back = 1.28, side = 0.86;
+  const cameraX = px - nx * back - nz * side;
+  const cameraZ = pz - nz * back + nx * side;
   camera.position.set(
-    px - nx * back - nz * side,
-    1.60,
-    pz - nz * back + nx * side
+    cameraX, Math.max(surfaceY(cameraX, cameraZ) + 0.55, state.pos.y + 1.60), cameraZ
   );
   // aim between the two chests, not at the listener's feet: the pair should
   // fill most of the frame height. At 4.4 m with the gameplay lens they read as
   // two distant pedestrians, which is why the shot pulls in and narrows.
-  camera.lookAt(ox * 0.35 + px * 0.65 + nx * 0.1, 1.30, oz * 0.35 + pz * 0.65 + nz * 0.1);
+  camera.lookAt(ox * 0.35 + px * 0.65 + nx * 0.1,
+    1.30 + 0.65 * state.pos.y + 0.35 * surfaceY(ox, oz), oz * 0.35 + pz * 0.65 + nz * 0.1);
 }
 
 // Who stands opposite, by scan. The crowd scans are two women and one man, so
@@ -2539,7 +2302,7 @@ function makeListener(x, z, lookX, lookZ, speaker) {
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.025;
   root.add(blob);
-  root.position.set(x, 0, z);
+  root.position.set(x, surfaceY(x, z), z);
   // Face the player. The model's front is +Z rotated by root.rotation.y (the
   // same convention updatePlayer writes for the actor), so the yaw that points
   // the front at him is atan2(dx, dz) of the direction to him.
@@ -2757,9 +2520,9 @@ function switchHero(key, teleport = true) {
   }
   if (teleport) {
     const home = HEROES[key].home;
-    state.pos.set(home.x, 0, home.z);
+    state.pos.set(home.x, surfaceY(home.x, home.z), home.z);
     state.vel.set(0, 0, 0);
-    if (physReady) physics.setPlayerPosition(home.x, 0, home.z);
+    if (physReady) physics.setPlayerPosition(home.x, state.pos.y, home.z);
   }
   buildActor(key);
   log(`切换主角：${HEROES[key].full} — ${HEROES[key].blurb}`);
@@ -3006,24 +2769,25 @@ function updateHUD(dt) {
 // =========================================================================
 //  MAIN LOOP
 // =========================================================================
-// Frustum culling only removes what is off-screen. Fog does not start until
-// 220 m, so a chunk 300 m out is still rasterised at full triangle count while
-// contributing little but fog colour. One distance test per chunk per frame
-// against the chunk's own bounding sphere is enough to drop those.
-const VEG_FAR = 260;
-function cullVegetation() {
-  if (!vegChunks.length) return;
-  const cx = camera.position.x, cz = camera.position.z;
-  for (let i = 0; i < vegChunks.length; i++) {
-    const m = vegChunks[i], s = m.boundingSphere;
-    if (!s) continue;
-    const dx = s.center.x - cx, dz = s.center.z - cz;
-    m.visible = Math.sqrt(dx * dx + dz * dz) - s.radius < VEG_FAR;
-  }
-}
-
 const clock = new THREE.Clock();
 let started = false;
+let woodlandMist = 0;
+const lastMistPosition = new THREE.Vector2(Infinity, Infinity);
+const forestSamples = [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10], [-8, -8], [8, -8], [-8, 8], [8, 8]];
+
+function updateMist(dt) {
+  const { x, z } = camera.position;
+  let forest = 0;
+  for (const [dx, dz] of forestSamples) {
+    if (forestTileAt(x + dx, z + dz)) forest++;
+  }
+  let target = THREE.MathUtils.smoothstep(forest / forestSamples.length, 0.28, 0.86);
+  if (nearFootprint(buildings, x, z, 12)) target *= 0.30;
+  const moved = Math.hypot(x - lastMistPosition.x, z - lastMistPosition.y);
+  woodlandMist = moved > 18 ? target : THREE.MathUtils.damp(woodlandMist, target, 3, dt);
+  lastMistPosition.set(x, z);
+  scene.fog.density = daySky.visible ? THREE.MathUtils.lerp(0.0022, 0.0072, woodlandMist) : 0.0022;
+}
 
 function frame() {
   requestAnimationFrame(frame);
@@ -3039,9 +2803,12 @@ function frame() {
   animateActor(dt);
   if (bloodPS) { bloodPS.update(dt); sparkPS.update(dt); dustPS.update(dt); }
   drawMinimap();
-  cullVegetation();
+  woodland.update(camera, daySky.visible);
+  groundCover.update(camera.position.x, camera.position.z);
+  updateMist(dt);
   updateHUD(dt);
-  renderer.render(scene, camera);
+  daySky.position.copy(camera.position);
+  atmosphere.render(scene, camera, sun, daySky.visible ? 0.70 * woodlandMist : 0);
 }
 
 const startEl = document.getElementById('start');
@@ -3072,16 +2839,16 @@ window.__game = {
   get actor() { return actor; },
   look(x, z, yaw, pitch, y) {
     state.freecam = true;
-    state.pos.set(x, 0, z);
+    state.pos.set(x, surfaceY(x, z), z);
     state.vel.set(0, 0, 0);
     state.yaw = yaw; state.pitch = pitch ?? -0.05;
-    camera.position.set(x, y ?? EYE, z);
+    camera.position.set(x, y ?? state.pos.y + EYE, z);
     camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
   },
   // park the camera behind the player facing a world point, then swing
   // aimAt/teleport must move the Rapier capsule too: state.pos alone is only
   // read, and the controller's answer would snap the player straight back.
-  teleport(x, z, y = 0) {
+  teleport(x, z, y = surfaceY(x, z)) {
     state.freecam = false;
     state.pos.set(x, y, z);
     state.vel.set(0, 0, 0);
