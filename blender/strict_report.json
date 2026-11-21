@@ -1,0 +1,40 @@
+{
+ "base": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_real.glb",
+ "height": 1.45,
+ "measured": {
+  "hip": 0.6743,
+  "knee": 0.3407,
+  "ankle": 0.0791,
+  "elbow": 0.816,
+  "wrist": 0.7084
+ },
+ "joint_z": {
+  "hip": 0.6743,
+  "knee": 0.3407,
+  "ankle": 0.0791,
+  "elbow": 0.816,
+  "wrist": 0.7084,
+  "neck": 1.0938,
+  "head": 1.1488,
+  "waist": 0.8505,
+  "chest": 1.0182,
+  "shoulder": 1.0488,
+  "upperarm": 0.9488
+ },
+ "x": {
+  "upperleg_l": 0.1145,
+  "upperleg_r": -0.1023,
+  "upperarm_l": 0.1965,
+  "upperarm_r": -0.2155,
+  "shoulder_l": 0.35,
+  "shoulder_r": -0.35
+ },
+ "verify_after": {
+  "verts": 11610,
+  "bad_over_0p25": 42,
+  "per_bone": {
+   "head": 42
+  }
+ },
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_strict.glb"
+}

@@ -1,0 +1,86 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_real.glb",
+ "dst": "C:\\Users\\pc\\gta-web\\blender\\mike_rebuilt.glb",
+ "height": 1.45,
+ "zlo": [
+  -0.2419,
+  -0.19798,
+  0.0
+ ],
+ "zhi": [
+  0.2419,
+  0.19798,
+  1.45
+ ],
+ "measured_crossings": {
+  "knee": {
+   "z": 0.2984,
+   "n": 49,
+   "used": "measured"
+  },
+  "ankle": {
+   "z": 0.0828,
+   "n": 208
+  },
+  "hip": {
+   "z": 0.706,
+   "n": 64,
+   "used": "measured"
+  },
+  "elbow": {
+   "z": 0.8174,
+   "n": 99
+  },
+  "wrist": {
+   "z": 0.6921,
+   "n": 96
+  },
+  "neck": {
+   "z": 1.2664,
+   "n": 4385,
+   "used": "measured"
+  },
+  "head": {
+   "z": 1.097,
+   "n": 683,
+   "used": "measured"
+  },
+  "foot": {
+   "used": "fallback"
+  },
+  "waist": {
+   "used": "fallback"
+  },
+  "chest": {
+   "used": "fallback"
+  }
+ },
+ "joint_z": {
+  "foot": 0.0653,
+  "knee": 0.2984,
+  "hip": 0.706,
+  "waist": 0.812,
+  "chest": 1.0005,
+  "neck": 1.2664,
+  "head": 1.097
+ },
+ "x": {
+  "leg_l": 0.11448992788791656,
+  "leg_r": -0.1022559106349945,
+  "arm_l": 0.19647955894470215,
+  "arm_r": -0.21552763879299164,
+  "sh_l": 0.3499999940395355,
+  "sh_r": -0.3499999940395355
+ },
+ "arm_chain_z": {
+  "shoulder_l": 1.2114,
+  "upperarm_l": 1.1214,
+  "lowerarm_l": 0.8174,
+  "hand_l": 0.6921,
+  "shoulder_r": 1.2114,
+  "upperarm_r": 1.1214,
+  "lowerarm_r": 0.7942,
+  "hand_r": 0.753
+ },
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_rebuilt.glb"
+}

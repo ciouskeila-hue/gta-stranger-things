@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>人物检查</title>
+<style>html,body{margin:0;height:100%;background:#10141a;overflow:hidden}
+#hud{position:fixed;left:12px;top:12px;color:#cfe3f5;font:12px monospace;background:#0b1017cc;padding:8px 10px;border-radius:5px;z-index:9}
+</style></head><body>
+<div id="hud">载入…</div>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const q = new URLSearchParams(location.search);
+const file = q.get('f') || 'assets/models/people/eric.glb';
+const pose = q.get('pose') || 'idle';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x243040);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.05, 100);
+camera.position.set(0.75, 1.45, 2.3);
+camera.lookAt(0, 1.2, 0);
+
+scene.add(new THREE.HemisphereLight(0xdceaff, 0x2a2a30, 1.1));
+const key = new THREE.DirectionalLight(0xfff0dc, 2.4);
+key.position.set(2.4, 3.4, 2.6);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.near = 0.5; key.shadow.camera.far = 12;
+key.shadow.camera.left = -2; key.shadow.camera.right = 2;
+key.shadow.camera.top = 3; key.shadow.camera.bottom = -1;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x86b8ff, 1.5);
+rim.position.set(-2.4, 2.2, -2.4);
+scene.add(rim);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(6, 48),
+  new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+let root = null, bones = {}, mixer = null, model = null;
+let yaw = 0, drag = false, px = 0;
+
+renderer.domElement.addEventListener('pointerdown', e => { drag = true; px = e.clientX; });
+addEventListener('pointerup', () => { drag = false; });
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  yaw -= (e.clientX - px) * 0.008; px = e.clientX;
+  if (root) root.rotation.y = yaw;
+});
+
+new GLTFLoader().load(file, gltf => {
+  model = gltf.scene;
+  root = new THREE.Group();
+  root.add(model);
+  scene.add(root);
+  model.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true;
+      o.frustumCulled = false;
+      if (o.material) {
+        o.material.envMapIntensity = 0.9;
+        if (o.material.map) o.material.map.anisotropy = 8;
+      }
+    }
+    if (o.isBone) bones[o.name] = o;
+  });
+  if (gltf.animations.length) {
+    mixer = new THREE.AnimationMixer(model);
+    mixer.clipAction(gltf.animations[0]).play();
+  }
+
+  // Box3.setFromObject under-reports a skinned mesh (it uses the bind-pose
+  // bounding sphere path), so measure the geometry boxes through world
+  // matrices instead.
+  model.updateWorldMatrix(true, true);
+  const box = new THREE.Box3();
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+    box.union(b);
+  });
+  const size = new THREE.Vector3(); box.getSize(size);
+  const h = size.y;
+  camera.position.set(h * 0.42, h * 0.62, h * 1.35);
+  camera.lookAt(0, h * 0.52, 0);
+
+  // a few named bones so the browser console can poke at the rig
+  window.__rig = { root, model, bones, mixer };
+  window.__ready = true;
+  document.getElementById('hud').textContent =
+    `${file.split('/').pop()}  ${h.toFixed(2)} m  ${gltf.animations.length} 动作  ${Object.keys(bones).length} 骨骼`
+    + (size.y ? '' : '  (无尺寸)');
+}, xhr => {
+  document.getElementById('hud').textContent = `载入 ${Math.round(100 * xhr.loaded / (xhr.total || 1))}%`;
+}, err => {
+  document.getElementById('hud').textContent = '载入失败: ' + err.message;
+  console.error(err);
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = clock.getDelta();
+  if (mixer) mixer.update(dt);
+  renderer.render(scene, camera);
+}
+loop();
+</script>
+</body></html>

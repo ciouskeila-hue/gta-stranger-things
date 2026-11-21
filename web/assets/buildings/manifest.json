@@ -1,0 +1,1866 @@
+[
+ {
+  "location": "Arcade",
+  "rooms": [
+   {
+    "file": "assets/buildings/Arcade/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "BasementEnding",
+  "rooms": [
+   {
+    "file": "assets/buildings/BasementEnding/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "BearCave",
+  "rooms": [
+   {
+    "file": "assets/buildings/BearCave/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "BikeRaceTest",
+  "rooms": [
+   {
+    "file": "assets/buildings/BikeRaceTest/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "BunkerSewers",
+  "rooms": [
+   {
+    "file": "assets/buildings/BunkerSewers/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/BunkerSewers/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/BunkerSewers/Room_02.png",
+    "name": "Room_02"
+   }
+  ]
+ },
+ {
+  "location": "ByersGarage",
+  "rooms": [
+   {
+    "file": "assets/buildings/ByersGarage/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "ByersGarageUD",
+  "rooms": [
+   {
+    "file": "assets/buildings/ByersGarageUD/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "ByersHouse",
+  "rooms": [
+   {
+    "file": "assets/buildings/ByersHouse/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "CastleByers",
+  "rooms": [
+   {
+    "file": "assets/buildings/CastleByers/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "CheatMap",
+  "rooms": [
+   {
+    "file": "assets/buildings/CheatMap/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/CheatMap/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/CheatMap/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/CheatMap/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/CheatMap/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/CheatMap/Room_05.png",
+    "name": "Room_05"
+   }
+  ]
+ },
+ {
+  "location": "CombatTest",
+  "rooms": [
+   {
+    "file": "assets/buildings/CombatTest/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/CombatTest/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/CombatTest/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/CombatTest/Room_03.png",
+    "name": "Room_03"
+   }
+  ]
+ },
+ {
+  "location": "Darkroom",
+  "rooms": [
+   {
+    "file": "assets/buildings/Darkroom/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "FlowerShop",
+  "rooms": [
+   {
+    "file": "assets/buildings/FlowerShop/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "ForestLockBox",
+  "rooms": [
+   {
+    "file": "assets/buildings/ForestLockBox/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "ForestMaze",
+  "rooms": [
+   {
+    "file": "assets/buildings/ForestMaze/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_13.png",
+    "name": "Room_13"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_14.png",
+    "name": "Room_14"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_15.png",
+    "name": "Room_15"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_16.png",
+    "name": "Room_16"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_17.png",
+    "name": "Room_17"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_18.png",
+    "name": "Room_18"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_19.png",
+    "name": "Room_19"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_20.png",
+    "name": "Room_20"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_21.png",
+    "name": "Room_21"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_22.png",
+    "name": "Room_22"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_23.png",
+    "name": "Room_23"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_24.png",
+    "name": "Room_24"
+   },
+   {
+    "file": "assets/buildings/ForestMaze/Room_25.png",
+    "name": "Room_25"
+   }
+  ]
+ },
+ {
+  "location": "GroceryStore",
+  "rooms": [
+   {
+    "file": "assets/buildings/GroceryStore/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/GroceryStore/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "HawkInside",
+  "rooms": [
+   {
+    "file": "assets/buildings/HawkInside/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/HawkInside/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "HawkinsLab",
+  "rooms": [
+   {
+    "file": "assets/buildings/HawkinsLab/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_13.png",
+    "name": "Room_13"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_14.png",
+    "name": "Room_14"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_15.png",
+    "name": "Room_15"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_16.png",
+    "name": "Room_16"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_17.png",
+    "name": "Room_17"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_18.png",
+    "name": "Room_18"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_19.png",
+    "name": "Room_19"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_20.png",
+    "name": "Room_20"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_21.png",
+    "name": "Room_21"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_22.png",
+    "name": "Room_22"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_23.png",
+    "name": "Room_23"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_24.png",
+    "name": "Room_24"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_25.png",
+    "name": "Room_25"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_26.png",
+    "name": "Room_26"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_27.png",
+    "name": "Room_27"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_28.png",
+    "name": "Room_28"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_29.png",
+    "name": "Room_29"
+   },
+   {
+    "file": "assets/buildings/HawkinsLab/Room_30.png",
+    "name": "Room_30"
+   }
+  ]
+ },
+ {
+  "location": "HawkinsLabNight",
+  "rooms": [
+   {
+    "file": "assets/buildings/HawkinsLabNight/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "HighSchool",
+  "rooms": [
+   {
+    "file": "assets/buildings/HighSchool/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_13.png",
+    "name": "Room_13"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_14.png",
+    "name": "Room_14"
+   },
+   {
+    "file": "assets/buildings/HighSchool/Room_15.png",
+    "name": "Room_15"
+   }
+  ]
+ },
+ {
+  "location": "HopperHome",
+  "rooms": [
+   {
+    "file": "assets/buildings/HopperHome/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "HopperIntroInside",
+  "rooms": [
+   {
+    "file": "assets/buildings/HopperIntroInside/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "HopperIntroInside_ReEnter",
+  "rooms": [
+   {
+    "file": "assets/buildings/HopperIntroInside_ReEnter/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "HopperIntroOutside",
+  "rooms": [
+   {
+    "file": "assets/buildings/HopperIntroOutside/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "House04",
+  "rooms": [
+   {
+    "file": "assets/buildings/House04/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "House05",
+  "rooms": [
+   {
+    "file": "assets/buildings/House05/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/House05/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "HuntingStore",
+  "rooms": [
+   {
+    "file": "assets/buildings/HuntingStore/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "LabBunker",
+  "rooms": [
+   {
+    "file": "assets/buildings/LabBunker/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LabBunker/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LabBunker/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LabBunker/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LabBunker/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LabBunker/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LabBunker/Room_06.png",
+    "name": "Room_06"
+   }
+  ]
+ },
+ {
+  "location": "LabBunker01",
+  "rooms": [
+   {
+    "file": "assets/buildings/LabBunker01/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LabBunker01/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LabBunker01/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LabBunker01/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LabBunker01/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LabBunker01/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LabBunker01/Room_06.png",
+    "name": "Room_06"
+   }
+  ]
+ },
+ {
+  "location": "LabBunker02",
+  "rooms": [
+   {
+    "file": "assets/buildings/LabBunker02/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/LabBunker02/Room_08.png",
+    "name": "Room_08"
+   }
+  ]
+ },
+ {
+  "location": "LabBunker03",
+  "rooms": [
+   {
+    "file": "assets/buildings/LabBunker03/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LabBunker03/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LabBunker03/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LabBunker03/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LabBunker03/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LabBunker03/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LabBunker03/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/LabBunker03/Room_07.png",
+    "name": "Room_07"
+   }
+  ]
+ },
+ {
+  "location": "LabBunker04",
+  "rooms": [
+   {
+    "file": "assets/buildings/LabBunker04/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LabBunker04/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LabBunker04/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LabBunker04/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LabBunker04/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LabBunker04/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LabBunker04/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/LabBunker04/Room_07.png",
+    "name": "Room_07"
+   }
+  ]
+ },
+ {
+  "location": "LabBunker05",
+  "rooms": [
+   {
+    "file": "assets/buildings/LabBunker05/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LabBunker05/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LabBunker05/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LabBunker05/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LabBunker05/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LabBunker05/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LabBunker05/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/LabBunker05/Room_07.png",
+    "name": "Room_07"
+   }
+  ]
+ },
+ {
+  "location": "Library",
+  "rooms": [
+   {
+    "file": "assets/buildings/Library/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/Library/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/Library/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/Library/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/Library/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/Library/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/Library/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/Library/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/Library/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/Library/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/Library/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/Library/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/Library/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/Library/Room_13.png",
+    "name": "Room_13"
+   }
+  ]
+ },
+ {
+  "location": "LibraryLit",
+  "rooms": [
+   {
+    "file": "assets/buildings/LibraryLit/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_13.png",
+    "name": "Room_13"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_14.png",
+    "name": "Room_14"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_15.png",
+    "name": "Room_15"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_16.png",
+    "name": "Room_16"
+   },
+   {
+    "file": "assets/buildings/LibraryLit/Room_17.png",
+    "name": "Room_17"
+   }
+  ]
+ },
+ {
+  "location": "LibraryPrototype",
+  "rooms": [
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/LibraryPrototype/Room_08.png",
+    "name": "Room_08"
+   }
+  ]
+ },
+ {
+  "location": "LibraryUpsideDown",
+  "rooms": [
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/LibraryUpsideDown/Room_12.png",
+    "name": "Room_12"
+   }
+  ]
+ },
+ {
+  "location": "LockBoxEnding",
+  "rooms": [
+   {
+    "file": "assets/buildings/LockBoxEnding/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MDHI01",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDHI01/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MDHI02",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDHI02/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/MDHI02/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "MDHI03",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDHI03/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MDLab01",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDLab01/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MDLab02",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDLab02/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MDLab03",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDLab03/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MDLab04",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDLab04/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/MDLab04/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "MDLoop01",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDLoop01/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/MDLoop01/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/MDLoop01/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/MDLoop01/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/MDLoop01/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/MDLoop01/Room_05.png",
+    "name": "Room_05"
+   }
+  ]
+ },
+ {
+  "location": "MDLoop02",
+  "rooms": [
+   {
+    "file": "assets/buildings/MDLoop02/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/MDLoop02/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/MDLoop02/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/MDLoop02/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/MDLoop02/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/MDLoop02/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/MDLoop02/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/MDLoop02/Room_07.png",
+    "name": "Room_07"
+   }
+  ]
+ },
+ {
+  "location": "MelvaldsStore",
+  "rooms": [
+   {
+    "file": "assets/buildings/MelvaldsStore/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MiddleSchoolBossPresent",
+  "rooms": [
+   {
+    "file": "assets/buildings/MiddleSchoolBossPresent/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "MiddleSchoolDungeon",
+  "rooms": [
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_13.png",
+    "name": "Room_13"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_14.png",
+    "name": "Room_14"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_15.png",
+    "name": "Room_15"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_16.png",
+    "name": "Room_16"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_17.png",
+    "name": "Room_17"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_18.png",
+    "name": "Room_18"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_19.png",
+    "name": "Room_19"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_20.png",
+    "name": "Room_20"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_21.png",
+    "name": "Room_21"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolDungeon/Room_22.png",
+    "name": "Room_22"
+   }
+  ]
+ },
+ {
+  "location": "MiddleSchoolUD",
+  "rooms": [
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_13.png",
+    "name": "Room_13"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_14.png",
+    "name": "Room_14"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolUD/Room_15.png",
+    "name": "Room_15"
+   }
+  ]
+ },
+ {
+  "location": "MiddleSchoolVertical",
+  "rooms": [
+   {
+    "file": "assets/buildings/MiddleSchoolVertical/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolVertical/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolVertical/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolVertical/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolVertical/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolVertical/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/MiddleSchoolVertical/Room_06.png",
+    "name": "Room_06"
+   }
+  ]
+ },
+ {
+  "location": "Morgue",
+  "rooms": [
+   {
+    "file": "assets/buildings/Morgue/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/Morgue/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "MovieEnding",
+  "rooms": [
+   {
+    "file": "assets/buildings/MovieEnding/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "PhilLarsonGarage",
+  "rooms": [
+   {
+    "file": "assets/buildings/PhilLarsonGarage/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "PoliceStation",
+  "rooms": [
+   {
+    "file": "assets/buildings/PoliceStation/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "QuarryCave01",
+  "rooms": [
+   {
+    "file": "assets/buildings/QuarryCave01/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/QuarryCave01/Room_08.png",
+    "name": "Room_08"
+   }
+  ]
+ },
+ {
+  "location": "QuarryCave02",
+  "rooms": [
+   {
+    "file": "assets/buildings/QuarryCave02/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/QuarryCave02/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/QuarryCave02/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/QuarryCave02/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/QuarryCave02/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/QuarryCave02/Room_05.png",
+    "name": "Room_05"
+   }
+  ]
+ },
+ {
+  "location": "Sewers",
+  "rooms": [
+   {
+    "file": "assets/buildings/Sewers/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_05.png",
+    "name": "Room_05"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_06.png",
+    "name": "Room_06"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_07.png",
+    "name": "Room_07"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_08.png",
+    "name": "Room_08"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_09.png",
+    "name": "Room_09"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_10.png",
+    "name": "Room_10"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_11.png",
+    "name": "Room_11"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_12.png",
+    "name": "Room_12"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_13.png",
+    "name": "Room_13"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_14.png",
+    "name": "Room_14"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_15.png",
+    "name": "Room_15"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_16.png",
+    "name": "Room_16"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_17.png",
+    "name": "Room_17"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_18.png",
+    "name": "Room_18"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_19.png",
+    "name": "Room_19"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_20.png",
+    "name": "Room_20"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_21.png",
+    "name": "Room_21"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_22.png",
+    "name": "Room_22"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_23.png",
+    "name": "Room_23"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_24.png",
+    "name": "Room_24"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_25.png",
+    "name": "Room_25"
+   },
+   {
+    "file": "assets/buildings/Sewers/Room_26.png",
+    "name": "Room_26"
+   }
+  ]
+ },
+ {
+  "location": "SewersUD",
+  "rooms": [
+   {
+    "file": "assets/buildings/SewersUD/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/SewersUD/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "TVEnding",
+  "rooms": [
+   {
+    "file": "assets/buildings/TVEnding/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "UpsidedownWorldMap1B",
+  "rooms": [
+   {
+    "file": "assets/buildings/UpsidedownWorldMap1B/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "UpsidedownWorldMap4B",
+  "rooms": [
+   {
+    "file": "assets/buildings/UpsidedownWorldMap4B/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/UpsidedownWorldMap4B/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "UpsidedownWorldMap4C",
+  "rooms": [
+   {
+    "file": "assets/buildings/UpsidedownWorldMap4C/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "VanChaseTest",
+  "rooms": [
+   {
+    "file": "assets/buildings/VanChaseTest/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WheelerHouse",
+  "rooms": [
+   {
+    "file": "assets/buildings/WheelerHouse/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/WheelerHouse/Room_01.png",
+    "name": "Room_01"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap1A",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap1A/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/WorldMap1A/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/WorldMap1A/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/WorldMap1A/Room_03.png",
+    "name": "Room_03"
+   },
+   {
+    "file": "assets/buildings/WorldMap1A/Room_04.png",
+    "name": "Room_04"
+   },
+   {
+    "file": "assets/buildings/WorldMap1A/Room_05.png",
+    "name": "Room_05"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap1B",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap1B/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/WorldMap1B/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/WorldMap1B/Room_02.png",
+    "name": "Room_02"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap1C",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap1C/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap2A",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap2A/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/WorldMap2A/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/WorldMap2A/Room_02.png",
+    "name": "Room_02"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap2B",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap2B/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap2C",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap2C/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap2D",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap2D/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap3A",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap3A/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap3B",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap3B/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap3C",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap3C/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap3D",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap3D/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap4A",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap4A/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap4B",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap4B/Room_00.png",
+    "name": "Room_00"
+   },
+   {
+    "file": "assets/buildings/WorldMap4B/Room_01.png",
+    "name": "Room_01"
+   },
+   {
+    "file": "assets/buildings/WorldMap4B/Room_02.png",
+    "name": "Room_02"
+   },
+   {
+    "file": "assets/buildings/WorldMap4B/Room_03.png",
+    "name": "Room_03"
+   }
+  ]
+ },
+ {
+  "location": "WorldMap4C",
+  "rooms": [
+   {
+    "file": "assets/buildings/WorldMap4C/Room_00.png",
+    "name": "Room_00"
+   }
+  ]
+ }
+]

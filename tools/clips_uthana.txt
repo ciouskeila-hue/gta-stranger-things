@@ -1,0 +1,7 @@
+# Uthana Text-to-Motion Generation List
+girl_dance_park.bvh a person gracefully dancing in place with flowing arm movements
+girl_dance_energetic.bvh an energetic dancer performing an upbeat modern dance routine in place with dynamic arm gestures
+girl_dance_flowers.bvh a person dancing gently in place with expressive hand and arm gestures
+yoga_stretch_neck.bvh a person standing in place performing a slow yoga neck and upper shoulder stretch
+tibetan_bowl_meditation.bvh a person seated peacefully in meditation with gentle breathing and relaxed hands
+girl_walk_flowers.bvh a person walking casually in place holding flowers and looking around with smile

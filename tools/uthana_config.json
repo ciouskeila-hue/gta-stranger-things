@@ -1,0 +1,6 @@
+{
+  "api_key": "24afa4fabdb2ece8663c37189c570b9c",
+  "endpoint": "https://uthana.com/graphql",
+  "provider": "uthana",
+  "service": "text-to-motion"
+}

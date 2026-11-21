@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>GLB 检查</title>
+<style>
+  html,body{margin:0;height:100%;background:#1b1d21;overflow:hidden}
+  canvas{display:block}
+  #hud{position:fixed;left:12px;top:10px;color:#cfd6df;font:13px/1.6 system-ui;z-index:2}
+  #hud b{color:#ffd44d}
+</style>
+</head>
+<body>
+<div id="hud">载入中…</div>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js",
+               "three/addons/": "./vendor/addons/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
+
+const file = new URLSearchParams(location.search).get('f') || 'models_raw/house01.glb';
+const hud = document.getElementById('hud');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fb7cc);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.01, 200);
+
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x4b4438, 1.5));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.6);
+sun.position.set(3, 5, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera;
+sc.left = sc.bottom = -6; sc.right = sc.top = 6; sc.near = 0.5; sc.far = 30;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 80),
+  new THREE.MeshStandardMaterial({ color: 0x6d7a5e, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const grid = new THREE.GridHelper(20, 20, 0x93a08a, 0x7d8a76);
+grid.position.y = 0.001;
+scene.add(grid);
+
+let model = null, radius = 1;
+new GLTFLoader().load(file, gltf => {
+  model = gltf.scene;
+  model.traverse(o => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+  });
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const centre = box.getCenter(new THREE.Vector3());
+  radius = Math.max(size.x, size.y, size.z) / 2;
+  // sit it on the ground, centred on the origin
+  model.position.set(-centre.x, -box.min.y, -centre.z);
+  scene.add(model);
+
+  let tris = 0;
+  model.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  hud.innerHTML = `<b>${file.split('/').pop()}</b><br>`
+    + `${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} m<br>`
+    + `${tris.toLocaleString()} 三角面 · ${gltf.animations.length} 动画`;
+}, undefined, e => { hud.textContent = '载入失败：' + e.message; });
+
+let yaw = 0.7, pitch = 0.18, dist = 3;
+addEventListener('mousedown', e => {
+  let lx = e.clientX, ly = e.clientY;
+  const mv = ev => {
+    yaw -= (ev.clientX - lx) * 0.006;
+    pitch = Math.max(-0.35, Math.min(1.25, pitch + (ev.clientY - ly) * 0.005));
+    lx = ev.clientX; ly = ev.clientY;
+  };
+  const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+  addEventListener('mousemove', mv); addEventListener('mouseup', up);
+});
+addEventListener('wheel', e => { dist = Math.max(1.2, Math.min(14, dist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: true });
+
+function frame() {
+  requestAnimationFrame(frame);
+  const d = model ? radius * 2.7 * dist / 3 : 4;
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d + radius * 0.6, Math.cos(yaw) * Math.cos(pitch) * d);
+  camera.lookAt(0, radius * 0.55, 0);
+  renderer.render(scene, camera);
+  window.__ready = true;
+}
+frame();
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

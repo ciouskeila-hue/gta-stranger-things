@@ -1,0 +1,24 @@
+{
+  "baker": "tools/interior_bake/bake_all_interiors.py",
+  "verifier": "tools/interior_bake/verify_baked_glb.py",
+  "engine_probe": "godot/scripts/check_interior_tex.gd",
+  "method": "planar-UV the floor, Cycles DIFFUSE COLOR bake at 1 sample, relink Base Color to the baked image, join and export GLB",
+  "floor_size_px": 2048,
+  "rooms": [
+    {"tag": "Arcade_Room_00", "checker_srgb": [[71, 83, 88], [75, 64, 96]], "period_m": 0.42, "cell_u_px": 28.0, "cell_v_px": 47.0, "bytes": 14893912},
+    {"tag": "ByersGarage_Room_00", "checker_srgb": [[36, 45, 60], [29, 37, 50]], "period_m": 0.42, "cell_u_px": 102.0, "cell_v_px": 73.0, "bytes": 4180208},
+    {"tag": "ByersHouse_Room_00", "checker_srgb": [[94, 75, 66], [95, 79, 67]], "period_m": 0.42, "cell_u_px": 28.0, "cell_v_px": 39.0, "bytes": 19518276},
+    {"tag": "GroceryStore_Room_00", "checker_srgb": [[132, 128, 115], [112, 109, 98]], "period_m": 0.42, "cell_u_px": 24.0, "cell_v_px": 43.0, "bytes": 1859700},
+    {"tag": "GroceryStore_Room_01", "checker_srgb": [[115, 97, 73], [98, 82, 62]], "period_m": 0.42, "cell_u_px": 85.0, "cell_v_px": 85.0, "bytes": 297664},
+    {"tag": "HopperHome_Room_00", "checker_srgb": [[134, 112, 95], [132, 106, 94]], "period_m": 0.42, "cell_u_px": 51.0, "cell_v_px": 73.0, "bytes": 5989588},
+    {"tag": "HuntingStore_Room_00", "checker_srgb": [[156, 126, 112], [158, 133, 113]], "period_m": 0.42, "cell_u_px": 32.0, "cell_v_px": 57.0, "bytes": 9318496},
+    {"tag": "MelvaldsStore_Room_00", "checker_srgb": [[255, 255, 255], [234, 234, 234]], "period_m": 0.42, "cell_u_px": 34.0, "cell_v_px": 64.0, "bytes": 9554448},
+    {"tag": "PoliceStation_Room_00", "checker_srgb": [[182, 86, 85], [61, 74, 96]], "period_m": 0.42, "cell_u_px": 32.0, "cell_v_px": 39.0, "bytes": 20864104}
+  ],
+  "geometry_unchanged": true,
+  "notes": [
+    "Only the floor material has a procedural Base Color; every other material in all 9 rooms is a constant already carried by glTF as baseColorFactor.",
+    "Cell size is anisotropic in pixels because the planar unwrap normalises u and v separately; each axis was checked against its own expectation.",
+    "The unbaked black area outside the floor's UV island is present in the pre-existing Arcade reference bake too (~27%)."
+  ]
+}

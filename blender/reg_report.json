@@ -1,0 +1,40 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\blender\\mike_weld.glb",
+ "joints": {
+  "hip": 0.696,
+  "knee": 0.3335,
+  "ankle": 0.0798,
+  "elbow": 0.8146,
+  "wrist": 0.6815
+ },
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "verts": 11606,
+   "classes": {
+    "leg": 1822,
+    "torso": 9152,
+    "arm": 632
+   }
+  }
+ ],
+ "arm_extent": {
+  "f53e749e_0e79_4151_a50b_e574ad40df36": {
+   "l": 0.1399,
+   "r": 0.1785
+  }
+ },
+ "tests": {
+  "upperarm_l": {
+   "moved_ge_5mm": 280,
+   "not_own_family": 280,
+   "worst_m": 0.1428
+  },
+  "upperleg_l": {
+   "moved_ge_5mm": 959,
+   "not_own_family": 959,
+   "worst_m": 0.9547
+  }
+ },
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_reg.glb"
+}

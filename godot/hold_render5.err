@@ -1,0 +1,15 @@
+﻿Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Parse Error: Could not resolve class "Rig", because of a parser e
+rror.
+At line:1 char:441
++ ... -web\godot; & 'C:\Users\pc\gta-web\tools\Godot_v4.7.2-stable_win64_co ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: P...a parser error.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: GDScript::reload (res://probe_hold_render.gd:33)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "r" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://probe_hold_render.gd:33)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "d" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://probe_hold_render.gd:63)
+ERROR: Failed to load script "res://probe_hold_render.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)

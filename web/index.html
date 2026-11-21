@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>霍金斯 — 怪奇物语 第一季 · 简体中文</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05070a;
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;color:#d8e0e8}
+  #app{position:fixed;inset:0}
+  canvas{display:block}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+  .panel{position:absolute;background:rgba(8,12,18,.72);border:1px solid rgba(120,180,220,.22);
+    border-radius:6px;padding:10px 13px;backdrop-filter:blur(7px);font-size:12px;line-height:1.65}
+  .panel b{color:#7fd4ff;font-weight:600;letter-spacing:.5px}
+  #hud-tl{top:14px;left:14px;min-width:210px}
+  #hud-tr{top:14px;right:14px;text-align:right}
+  #hud-bl{bottom:14px;left:14px}
+  #hud-br{bottom:14px;right:14px;text-align:right}
+  #area{font-size:19px;color:#ff5a4d;letter-spacing:2px;text-shadow:0 0 12px rgba(255,60,40,.55);
+    font-weight:700;margin-bottom:2px}
+  #crosshair{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;
+    opacity:.75}
+  #crosshair:before,#crosshair:after{content:"";position:absolute;background:#dfe9f2}
+  #crosshair:before{left:7px;top:0;width:2px;height:16px}
+  #crosshair:after{top:7px;left:0;height:2px;width:16px}
+  #minimap{position:absolute;right:14px;bottom:14px;width:220px;height:220px;
+    background:rgba(6,9,14,.82);border:1px solid rgba(120,180,220,.3);border-radius:6px}
+  #minimap canvas{width:100%;height:100%;border-radius:6px}
+  #log{position:absolute;left:14px;bottom:14px;width:390px;max-height:132px;overflow:hidden;
+    font-size:11px;color:#8fa4b8}
+  #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #log .warn{color:#ffb44d}
+  #log .err{color:#ff5a4d}
+
+  /* ---------- start overlay ---------- */
+  #start{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 40%,#12181f 0%,#05070a 72%);cursor:pointer}
+  #start.hidden{display:none}
+  #startbox{text-align:center;max-width:640px;padding:0 24px}
+  #title{font-size:56px;letter-spacing:14px;font-weight:700;color:#e8352a;
+    text-shadow:0 0 30px rgba(232,53,42,.65),0 0 70px rgba(232,53,42,.3);margin-bottom:6px}
+  #sub{font-size:13px;letter-spacing:4px;color:#7c8b99;margin-bottom:26px}
+  #keys{display:grid;grid-template-columns:auto auto;gap:5px 22px;font-size:12.5px;
+    color:#93a5b5;justify-content:center;margin-bottom:24px;text-align:left}
+  #keys span:nth-child(odd){color:#7fd4ff;text-align:right;white-space:nowrap}
+  #go{font-size:14px;letter-spacing:3px;color:#fff;background:rgba(232,53,42,.14);
+    border:1px solid rgba(232,53,42,.5);border-radius:4px;padding:11px 30px;display:inline-block}
+  #chapterBtn{margin-top:14px;font-size:12px;letter-spacing:2px;color:#9fb6c6;
+    border:1px solid rgba(120,180,220,.35);border-radius:4px;padding:7px 18px;display:inline-block;
+    background:rgba(20,30,40,.6)}
+  #status{margin-top:18px;font-size:11.5px;color:#67788a;min-height:1.4em}
+
+  /* ---------- full map ---------- */
+  #mapview{position:fixed;inset:0;z-index:28;background:rgba(3,5,8,.95);
+    display:flex;align-items:center;justify-content:center;cursor:crosshair}
+  #mapview.hidden{display:none}
+  #mapc{max-width:92vw;max-height:76vh;border:1px solid rgba(120,180,220,.35);border-radius:4px;
+    image-rendering:pixelated}
+  #maplabel{position:absolute;top:24px;left:0;right:0;text-align:center;font-size:13px;
+    letter-spacing:5px;color:#7fd4ff}
+  #maphint{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:11.5px;color:#6b7d8e}
+
+  /* ---------- upside down ---------- */
+  body.ud #hud-tl,body.ud .panel{border-color:rgba(200,40,60,.45)}
+  body.ud #area{color:#ff2a2a;text-shadow:0 0 18px rgba(255,0,0,.85)}
+  #flash{position:fixed;inset:0;background:#7a0d18;opacity:0;pointer-events:none;z-index:20;
+    transition:opacity .35s}
+  #flash.on{opacity:.4}
+
+  /* =====================================================================
+     CINEMA LAYER — letterbox, subtitles, title card, skip hint, fades
+     ===================================================================== */
+  #cine{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0;transition:opacity .35s}
+  #cine.on{opacity:1}
+  #cine .bar{position:absolute;left:0;right:0;height:0;background:#000;
+    transition:height .45s cubic-bezier(.3,.7,.3,1)}
+  #cine.on .bar{height:11.5vh}
+  #cine .bar.top{top:0}
+  #cine .bar.bot{bottom:0}
+  /* depth of field: a soft darkening at the edges plus a faint focus ring,
+     which reads as a real lens without touching the renderer */
+  #cine .dof{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;
+    background:radial-gradient(ellipse 62% 68% at 50% 47%,
+      rgba(0,0,0,0) 52%, rgba(0,0,0,.16) 74%, rgba(0,0,0,.55) 100%)}
+  #cine.on .dof{opacity:1}
+  #cine .grain{position:absolute;inset:0;pointer-events:none;opacity:.05;
+    background-image:repeating-linear-gradient(0deg,#fff 0,#fff 1px,transparent 1px,transparent 3px);
+    mix-blend-mode:overlay}
+  #cineFlash{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:55;
+    transition:opacity .4s}
+  #cineFlash.on{opacity:1}
+
+  #titleCard{position:absolute;left:0;right:0;top:15vh;text-align:center;opacity:0;
+    transform:translateY(-6px);transition:opacity .9s,transform .9s;pointer-events:none}
+  #titleCard.on{opacity:1;transform:none}
+  #tcCh{font-size:12px;letter-spacing:6px;color:#e8b06a;margin-bottom:8px;text-shadow:0 2px 12px #000}
+  #tcSc{font-size:34px;letter-spacing:10px;color:#f2ede2;font-weight:700;
+    text-shadow:0 3px 22px rgba(0,0,0,.95),0 0 40px rgba(232,53,42,.25)}
+  #tcPl{font-size:12px;letter-spacing:4px;color:#9fb0bd;margin-top:8px;text-shadow:0 2px 10px #000}
+
+  #subtitle{position:absolute;left:8vw;right:8vw;bottom:14.5vh;text-align:center;opacity:0;
+    transition:opacity .18s}
+  #subtitle.on{opacity:1}
+  #subName{font-size:12.5px;letter-spacing:3px;font-weight:700;margin-bottom:5px;
+    text-shadow:0 2px 10px #000}
+  #subText{font-size:20px;line-height:1.55;color:#f4f1ea;letter-spacing:.6px;
+    text-shadow:0 2px 14px rgba(0,0,0,.98),0 0 6px rgba(0,0,0,.9)}
+  #subtitle.narr #subText{font-style:italic;color:#cfd8df}
+  #skipHint{position:absolute;right:22px;bottom:12.4vh;font-size:11px;color:rgba(220,230,238,.55);
+    letter-spacing:1.5px;opacity:0;transition:opacity .4s}
+  #cine.on #skipHint{opacity:1}
+
+  /* ---------- quest tracker (world HUD, hidden while a cutscene runs) ---------- */
+  #quest{position:fixed;left:14px;top:118px;z-index:12;min-width:250px;max-width:340px;
+    background:linear-gradient(90deg,rgba(8,12,18,.86),rgba(8,12,18,.5));
+    border-left:3px solid #e8352a;padding:10px 14px;border-radius:0 5px 5px 0;
+    opacity:0;transform:translateX(-8px);transition:opacity .3s,transform .3s;pointer-events:none}
+  #quest.on{opacity:1;transform:none}
+  #questCh{font-size:11px;letter-spacing:2px;color:#e8b06a}
+  #questObj{font-size:13.5px;color:#eef3f6;margin-top:3px;line-height:1.5}
+  #questDist{font-size:11px;color:#7fd4ff;margin-top:4px}
+
+  /* ---------- interaction prompt ---------- */
+  #prompt{position:fixed;left:50%;bottom:26vh;transform:translateX(-50%);z-index:14;
+    background:rgba(8,12,18,.82);border:1px solid rgba(120,180,220,.3);border-radius:5px;
+    padding:9px 16px;font-size:13px;color:#e6eef4;opacity:0;transition:opacity .2s;
+    pointer-events:none;white-space:nowrap}
+  #prompt.on{opacity:1}
+  kbd{display:inline-block;background:rgba(127,212,255,.16);border:1px solid rgba(127,212,255,.45);
+    border-radius:3px;padding:1px 6px;font-size:11px;color:#bfe9ff;font-family:inherit}
+
+  /* ---------- chapter select ---------- */
+  #chapters{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+    background:rgba(4,6,9,.86);backdrop-filter:blur(6px)}
+  #chapters.on{display:flex}
+  #chapterPanel{width:min(760px,92vw);max-height:84vh;overflow:auto;
+    background:rgba(10,14,20,.96);border:1px solid rgba(120,180,220,.24);border-radius:8px;
+    padding:24px 26px}
+  #chapterPanel h2{font-size:20px;letter-spacing:5px;color:#f2ede2;font-weight:700;margin-bottom:4px}
+  #chapterPanel .hint{font-size:11.5px;color:#7d90a1;letter-spacing:1px;margin-bottom:16px}
+  #chapterList .row{display:flex;align-items:baseline;gap:16px;padding:11px 12px;border-radius:5px;
+    border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s}
+  #chapterList .row:hover{background:rgba(127,212,255,.07);border-color:rgba(127,212,255,.24)}
+  #chapterList .act{display:flex;align-items:baseline;gap:16px;padding:14px 12px 6px;
+    border-bottom:1px solid rgba(120,180,220,.16);margin-bottom:4px}
+  #chapterList .act .ttl{font-size:12px;letter-spacing:3px;color:#e8b06a;font-weight:700;flex:1}
+  #chapterList .act .meta{font-size:11px;color:#6f8393;letter-spacing:1px}
+  #chapterList .row.open .num{color:#ff7a6b}
+  #chapterList .row:not(.open):not(.done) .ttl{color:#66727c}
+  #chapterList .num{font-size:11px;letter-spacing:2px;color:#e8b06a;min-width:30px}
+  #chapterList .ttl{font-size:15px;color:#e9eef3;flex:1}
+  #chapterList .meta{font-size:11px;color:#6f8393}
+  #chapterList .row.done .ttl{color:#8fd8a8}
+  #chapterList .row.done .meta{color:#6fbf8a}
+  #chapterClose{margin-top:18px;display:inline-block;font-size:12px;letter-spacing:2px;color:#9fb6c6;
+    border:1px solid rgba(120,180,220,.35);border-radius:4px;padding:7px 18px;cursor:pointer;
+    background:rgba(20,30,40,.6)}
+
+  /* ---------- ending card ---------- */
+  #endcard{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 45%,#0d1319 0%,#030407 78%);cursor:default}
+  #endcard.on{display:flex}
+  #endInner{text-align:center;max-width:640px;padding:0 26px}
+  #endTitle{font-size:32px;letter-spacing:10px;color:#f2ede2;font-weight:700;margin-bottom:14px;
+    text-shadow:0 0 40px rgba(232,53,42,.5)}
+  #endText{font-size:13.5px;letter-spacing:2px;color:#93a5b5;line-height:1.9;margin-bottom:28px}
+  #endAgain{font-size:13px;letter-spacing:3px;color:#fff;background:rgba(232,53,42,.14);
+    border:1px solid rgba(232,53,42,.5);border-radius:4px;padding:10px 26px;cursor:pointer;
+    display:inline-block}
+
+  /* ---------- world HUD off during a cutscene ---------- */
+  body.cinema #hud,body.cinema #objective,body.cinema #quest,body.cinema #prompt,
+  body.cinema #hpbar{opacity:0;transition:opacity .3s}
+  body.cinema #hud{pointer-events:none}
+
+  /* the world map sits above the HUD, so the HUD must not bleed through it */
+  #mapview{background:#03060a}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="flash"></div>
+
+<div id="hud">
+  <div class="panel" id="hud-tl">
+    <div id="area">—</div>
+    <div id="coords">x 0.0&nbsp;&nbsp;z 0.0</div>
+    <div id="mode">白昼</div>
+  </div>
+  <div class="panel" id="hud-tr">
+    <div><b id="fps">60</b> 帧/秒</div>
+    <div><b id="draws">0</b> 次绘制</div>
+    <div><b id="panels">0</b> 建筑面板</div>
+    <div><b id="actors">0</b> 骨骼角色</div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="minimap"><canvas id="mmc" width="440" height="440"></canvas></div>
+  <div id="log"></div>
+</div>
+
+<div id="mapview" class="hidden">
+  <canvas id="mapc" width="1176" height="672"></canvas>
+  <div id="maplabel">霍金斯 · 第一季</div>
+  <div id="maphint">点击空白处任意打点 · 走近标记即触发任务 · Z / Esc 关闭</div>
+</div>
+
+<div id="quest">
+  <div id="questCh">第一章</div>
+  <div id="questObj">—</div>
+  <div id="questDist"></div>
+</div>
+
+<div id="prompt"></div>
+
+<div id="cine">
+  <div class="bar top"></div>
+  <div class="bar bot"></div>
+  <div class="dof"></div>
+  <div class="grain"></div>
+  <div id="titleCard">
+    <div id="tcCh"></div>
+    <div id="tcSc"></div>
+    <div id="tcPl"></div>
+  </div>
+  <div id="subtitle">
+    <div id="subName"></div>
+    <div id="subText"></div>
+  </div>
+  <div id="skipHint">空格 继续 · 退格 跳过</div>
+</div>
+<div id="cineFlash"></div>
+
+<div id="chapters">
+  <div id="chapterPanel">
+    <h2>章节选择</h2>
+    <div class="hint">选择一章可重新观看它的过场，进度会自动保存</div>
+    <div id="chapterList"></div>
+    <div id="chapterClose">返回游戏</div>
+  </div>
+</div>
+
+<div id="endcard">
+  <div id="endInner">
+    <div id="endTitle">故事到此结束</div>
+    <div id="endText"></div>
+    <div id="endAgain">重新开始</div>
+  </div>
+</div>
+
+<div id="start">
+  <div id="startbox">
+    <div id="title">霍金斯</div>
+    <div id="sub">《怪奇物语》第一季 · 简体中文 · 三维开放世界</div>
+    <div id="keys">
+      <span>W A S D</span><span>移动</span>
+      <span>鼠标</span><span>视角</span>
+      <span>Shift</span><span>奔跑</span>
+      <span>空格</span><span>跳跃</span>
+      <span>E</span><span>交谈 / 攻击</span>
+      <span>Tab</span><span>切换主角 · 章节选择</span>
+      <span>Z</span><span>世界地图 · 标记任务点</span>
+      <span>F</span><span>颠倒世界</span>
+      <span>N</span><span>昼夜切换</span>
+      <span>M</span><span>小地图开关</span>
+      <span>R</span><span>恢复体力</span>
+      <span>Esc</span><span>释放鼠标</span>
+      <span>退格</span><span>跳过过场</span>
+    </div>
+    <div id="go">点击开始</div>
+    <div id="chapterBtn">章节选择</div>
+    <div id="status">正在载入霍金斯…</div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
+<script type="module" src="./game.js"></script>
+<script src="./touch.js"></script>
+</body>
+</html>

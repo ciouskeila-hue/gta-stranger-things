@@ -1,0 +1,126 @@
+﻿HIERARCHY
+ROOT Hips
+{
+	OFFSET 0.00 0.00 0.00
+	CHANNELS 6 Xposition Yposition Zposition Zrotation Xrotation Yrotation
+	JOINT Spine
+	{
+		OFFSET 0.00 10.00 0.00
+		CHANNELS 3 Zrotation Xrotation Yrotation
+		JOINT Spine1
+		{
+			OFFSET 0.00 12.00 0.00
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			JOINT Spine2
+			{
+				OFFSET 0.00 14.00 0.00
+				CHANNELS 3 Zrotation Xrotation Yrotation
+				JOINT Neck
+				{
+					OFFSET 0.00 12.00 0.00
+					CHANNELS 3 Zrotation Xrotation Yrotation
+					JOINT Head
+					{
+						OFFSET 0.00 10.00 0.00
+						CHANNELS 3 Zrotation Xrotation Yrotation
+						End Site
+						{
+							OFFSET 0.00 8.00 0.00
+						}
+					}
+				}
+				JOINT LeftShoulder
+				{
+					OFFSET 5.00 10.00 0.00
+					CHANNELS 3 Zrotation Xrotation Yrotation
+					JOINT LeftArm
+					{
+						OFFSET 12.00 0.00 0.00
+						CHANNELS 3 Zrotation Xrotation Yrotation
+						JOINT LeftForeArm
+						{
+							OFFSET 25.00 0.00 0.00
+							CHANNELS 3 Zrotation Xrotation Yrotation
+							JOINT LeftHand
+							{
+								OFFSET 22.00 0.00 0.00
+								CHANNELS 3 Zrotation Xrotation Yrotation
+								End Site
+								{
+									OFFSET 8.00 0.00 0.00
+								}
+							}
+						}
+					}
+				}
+				JOINT RightShoulder
+				{
+					OFFSET -5.00 10.00 0.00
+					CHANNELS 3 Zrotation Xrotation Yrotation
+					JOINT RightArm
+					{
+						OFFSET -12.00 0.00 0.00
+						CHANNELS 3 Zrotation Xrotation Yrotation
+						JOINT RightForeArm
+						{
+							OFFSET -25.00 0.00 0.00
+							CHANNELS 3 Zrotation Xrotation Yrotation
+							JOINT RightHand
+							{
+								OFFSET -22.00 0.00 0.00
+								CHANNELS 3 Zrotation Xrotation Yrotation
+								End Site
+								{
+									OFFSET -8.00 0.00 0.00
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	JOINT LeftUpLeg
+	{
+		OFFSET 9.00 -5.00 0.00
+		CHANNELS 3 Zrotation Xrotation Yrotation
+		JOINT LeftLeg
+		{
+			OFFSET 0.00 -40.00 0.00
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			JOINT LeftFoot
+			{
+				OFFSET 0.00 -42.00 0.00
+				CHANNELS 3 Zrotation Xrotation Yrotation
+				End Site
+				{
+					OFFSET 0.00 -10.00 15.00
+				}
+			}
+		}
+	}
+	JOINT RightUpLeg
+	{
+		OFFSET -9.00 -5.00 0.00
+		CHANNELS 3 Zrotation Xrotation Yrotation
+		JOINT RightLeg
+		{
+			OFFSET 0.00 -40.00 0.00
+			CHANNELS 3 Zrotation Xrotation Yrotation
+			JOINT RightFoot
+			{
+				OFFSET 0.00 -42.00 0.00
+				CHANNELS 3 Zrotation Xrotation Yrotation
+				End Site
+				{
+					OFFSET 0.00 -10.00 15.00
+				}
+			}
+		}
+	}
+}
+MOTION
+Frames: 2
+Frame Time: 0.0333333
+0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0
+0.0 1.0 0.0 2.0 1.0 0.0 0.0 2.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 1.0 0.0 0.0 0.0 0.0 0.0 0.0 5.0 0.0 0.0 15.0 0.0 0.0 10.0 0.0 0.0 0.0 0.0 0.0 -5.0 0.0 0.0 -15.0 0.0 0.0 -10.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0 0.0

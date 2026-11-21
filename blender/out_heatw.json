@@ -1,0 +1,29 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_real.glb",
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "verts_before": 11610,
+   "verts_after": 5505,
+   "empty_after_heat": 252,
+   "heat_error": null,
+   "bones": 20
+  }
+ ],
+ "tests": {
+  "upperarm_l": {
+   "moved_ge_5mm": 330,
+   "not_own_family": 0,
+   "max_disp": 0.0747,
+   "worst_foreign_m": 0.0
+  },
+  "upperleg_l": {
+   "moved_ge_5mm": 561,
+   "not_own_family": 0,
+   "max_disp": 0.9547,
+   "worst_foreign_m": 0.0
+  }
+ },
+ "far_from_own_bone_over_0p25": 2023,
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_heatw.glb"
+}

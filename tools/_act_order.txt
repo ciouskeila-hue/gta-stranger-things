@@ -1,0 +1,105 @@
+acts declared in story.json:
+  [0] 第一幕 · 失踪
+  [1] 第二幕 · 灯墙
+  [2] 第三幕 · 十一
+  [3] 第四幕 · 颠倒世界
+  [4] 第五幕 · 门
+
+mission order as gated (id order), with each mission's own act:
+
+  chapter 1  (gated after start)
+    m01  地牢之后                    第一幕 · 失踪
+    m02  最后一通电话                  第一幕 · 失踪
+    m03  警长                      第一幕 · 失踪
+
+  chapter 2  (gated after ['m03'])
+    m04  单车                      第一幕 · 失踪
+    m05  树林里的东西                  第一幕 · 失踪
+    m43  梅尔瓦德的班                  第一幕 · 失踪
+
+  chapter 3  (gated after ['m43'])
+    m44  拖车里                     第二幕 · 灯墙
+    m06  墙里的声音                   第二幕 · 灯墙
+    m07  灯墙上的字                   第二幕 · 灯墙
+
+  chapter 4  (gated after ['m07'])
+    m08  霍普不信                    第二幕 · 灯墙
+    m09  州警                      第二幕 · 灯墙
+    m45  街机厅                     第二幕 · 灯墙
+
+  chapter 5  (gated after ['m45'])
+    m10  雨里的女孩                   第三幕 · 十一
+    m11  地下室                     第三幕 · 十一
+    m12  门自己开了                   第三幕 · 十一
+
+  chapter 6  (gated after ['m12'])
+    m13  朋友                      第三幕 · 十一
+    m14  围栏缺口                    第三幕 · 十一
+    m46  池子空了                    第三幕 · 十一
+
+  chapter 7  (gated after ['m46'])
+    m47  采石场护栏                   第四幕 · 颠倒世界
+    m15  芭芭拉                     第四幕 · 颠倒世界
+    m16  泳池边                     第四幕 · 颠倒世界
+
+  chapter 8  (gated after ['m16'])
+    m48  林子里的鹿                   第四幕 · 颠倒世界
+    m49  落叶里的夹子                  第四幕 · 颠倒世界
+    m17  颠倒世界                    第四幕 · 颠倒世界
+
+  chapter 9  (gated after ['m17'])
+    m18  树上的东西                   第四幕 · 颠倒世界
+    m19  解剖室                     第四幕 · 颠倒世界
+    m20  排水渠                     第四幕 · 颠倒世界
+
+  chapter 10  (gated after ['m20'])
+    m21  地下三层                    第五幕 · 门
+    m50  红色走廊                    第五幕 · 门
+    m22  被抓                      第五幕 · 门
+
+  chapter 11  (gated after ['m22'])
+    m23  十一来了                    第五幕 · 门
+    m24  开门                      第五幕 · 门
+    m25  他们知道她                   第五幕 · 门
+
+  chapter 12  (gated after ['m25'])
+    m26  回家                      第五幕 · 门
+    m27  她看见了                    第五幕 · 门
+    m28  值夜班                     第五幕 · 门
+
+  chapter 13  (gated after ['m28'])
+    m51  水边的脚印                   第五幕 · 门
+    m29  南瓜地                     第五幕 · 门
+    m30  实验体                     第五幕 · 门
+
+  chapter 14  (gated after ['m30'])
+    m31  止血                      第五幕 · 门
+    m32  烧掉它                     第五幕 · 门
+    m33  芭芭拉的父亲                  第五幕 · 门
+
+  chapter 15  (gated after ['m33'])
+    m52  北门                      第五幕 · 门
+    m34  奥威尔                     第五幕 · 门
+    m35  交易                      第五幕 · 门
+
+  chapter 16  (gated after ['m35'])
+    m53  拜尔斯家的墙                  第五幕 · 门
+    m54  黑西装                     第五幕 · 门
+    m36  体育馆                     第五幕 · 门
+
+  chapter 17  (gated after ['m36'])
+    m37  诱饵                      第五幕 · 门
+    m55  守住体育馆                   第五幕 · 门
+    m38  决斗                      第五幕 · 门
+
+  chapter 18  (gated after ['m38'])
+    m39  关门                      第五幕 · 门
+    m40  一个月后                    第五幕 · 门
+    m41  树林里的箱子                  第五幕 · 门
+
+  chapter 19  (gated after ['m41'])
+    m42  雪                       第五幕 · 门
+
+acts in playback order: 第一幕 · 失踪 -> 第二幕 · 灯墙 -> 第三幕 · 十一 -> 第四幕 · 颠倒世界 -> 第五幕 · 门
+acts declared order:   第一幕 · 失踪 -> 第二幕 · 灯墙 -> 第三幕 · 十一 -> 第四幕 · 颠倒世界 -> 第五幕 · 门
+in order? True

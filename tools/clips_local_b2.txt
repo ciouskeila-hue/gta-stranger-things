@@ -1,0 +1,13 @@
+# batch 2 of 3: remaining 12 clips (batch 1 produced 3 bvh files)
+dl\mixkit\mk16156.mp4 man_walk_riverside_break.bvh
+dl\mixkit\mk4855.mp4 man_walk_listening_music.bvh
+dl\mixkit\mk4834.mp4 therapist_talking.bvh
+dl\mixkit\mk28287.mp4 man_talking_chroma.bvh
+dl\mixkit\mk32802.mp4 couple_exercise_track.bvh
+dl\mixkit\mk1093.mp4 person_stretch_beach.bvh
+dl\mixkit\mk4856.mp4 girl_dance_park.bvh
+dl\mixkit\mk40367.mp4 girl_dance_energetic.bvh
+dl\mixkit\mk4702.mp4 girl_dance_flowers.bvh
+dl\mixkit\mk5065.mp4 yoga_stretch_neck.bvh
+dl\mixkit\mk32634.mp4 tibetan_bowl_meditation.bvh
+dl\mixkit\mk46788.mp4 girl_walk_flowers.bvh

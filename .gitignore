@@ -1,0 +1,8 @@
+.env
+netlog.json
+*.log
+_tmp_*
+dl/
+engine/build-wasm/
+engine/web/build/
+*.blend1

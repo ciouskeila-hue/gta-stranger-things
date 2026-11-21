@@ -1,0 +1,29 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\blender\\mike_weld.glb",
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "verts": 11606,
+   "classes": {
+    "leg_r": 920,
+    "torso": 8604,
+    "arm_r": 802,
+    "leg_l": 964,
+    "arm_l": 316
+   }
+  }
+ ],
+ "tests": {
+  "upperarm_l": {
+   "moved_ge_5mm": 336,
+   "not_own_family": 336,
+   "worst_m": 0.2083
+  },
+  "upperleg_l": {
+   "moved_ge_5mm": 9486,
+   "not_own_family": 9486,
+   "worst_m": 0.9547
+  }
+ },
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_solve.glb"
+}

@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+const src = fs.readFileSync('C:/Users/pc/gta-web/web/levels.js', 'utf8');
+const m = src.match(/export const LEVELS = (\[[\s\S]*\]);\s*$/);
+const LEVELS = JSON.parse(m[1]);
+const L = LEVELS.find(x => x.location === 'HopperIntroInside');
+const r = L.rooms[0];
+const buf = Buffer.from(r.walk, 'base64');
+console.log('walk str len', r.walk.length, 'decoded bytes', buf.length, 'gw*gh', r.gw * r.gh);
+console.log('first bytes', [...buf.slice(0, 20)]);
+const chars = new Set([...buf.toString('latin1')]);
+console.log('chars', [...chars].slice(0, 20));
+console.log('as bits', [...buf.slice(0, 40)].map(b => b.toString(2).padStart(8, '0')).join(' '));
+const w = L.rooms[0].walk;
+console.log('raw head', w.slice(0, 60));

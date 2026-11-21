@@ -1,0 +1,492 @@
+﻿ch- | MiddleSchoolVertical / SchoolBell | 1 | [NARRATOR] It rings every 3 seconds, weird.
+ch- | MiddleSchoolVertical / ObjectSchoolDoor | 1 | [NARRATOR] It's locked. I need another Keycard.
+ch1 | HopperIntroInside / Telephone | 3 | [Hopper] It's late. This better be good.
+ch1 | HopperIntroInside / Telephone | 1 | [NARRATOR] Who ya gonna call?
+ch1 | HopperIntroOutside / OfficerPowell | 1 | [Powell] We got a tip that some kid was spotted poking around that lab on Rando
+ch1 | HawkinsLabNight / OfficerPowell | 1 | [Powell] Take this Keycard, you'll need it to get inside.
+ch1 | HawkinsLabNight / OfficerPowell | 1 | [Powell] I'll be out here if you need me, chief.
+ch1 | HawkinsLabNight / ObjectSchoolDoor | 1 | [NARRATOR] Looks like it's locked. Better get the Keycard from Powell.
+ch1 | HopperIntroInside_ReEnter / Telephone | 1 | [NARRATOR] Who ya gonna call?
+ch1 | LucasCollectible | 3 | [Hopper] What are you doing here, kid?
+ch1 | Eggo000_Collect | 5 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch2 | WorldMap4B / Steve | 3 | [Steve] Chief, you gotta help me. It's Nancy, she just... disappeared in the w
+ch2 | WorldMap4B / Steve | 1 | [Steve] Why are you talking to me? Go find Nancy!
+ch2 | UpsidedownPortalMirkwood | 5 | [Lucas] Whoa! Is this a Gate to the Upside Down?
+ch2 | UpsideDownGeneric | 1 | [Hopper] That place is toxic. We can't go in there without a Hazmat suit.
+ch2 | HazmatSuit_Collect | 3 | [Hopper] This should protect me in the Upside Down.
+ch2 | UpsidedownPortalMirkwood | 2 | [Lucas] That Gate is creepy. You gonna be okay?
+ch2 | NancyCollectible | 4 | [Lucas] Were you hiding from those lab jerks, too?
+ch2 | WorldMap4B / Steve | 2 | [Steve] Nancy! Thank goodness you're safe.
+ch2 | Eggo001_Collect | 5 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch3 | MrClarke | 3 | [Mr. Clarke] No school today, kids. Apparently, there's a gas leak.
+ch3 | WorldMap2C / Van | 3 | [Lucas] You know that gas leak is bull, right?
+ch3 | MiddleSchoolUD / HamRadio | 1 | [Hopper] Is someone speaking Russian?
+ch3 | MiddleSchoolDungeon / HamRadio | 1 | [Mike] Hello, Australia! Over!
+ch3 | MiddleSchoolDungeon / HamRadio | 2 | [Mike] Hello, can anyone hear me? It's cold... and dark.
+ch3 | MikeCollectible | 5 | [Nancy] Mike, you idiot! What are you doing here?
+ch3 | TeachStun | 3 | [Nancy] If we can get that guy to stand still maybe he can keep the door open.
+ch3 | Eggo002_Collect | 8 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch3 | BossSchoolDoor | 1 | [Mike] No way am I going out there again! There's probably another van waitin
+ch4 | SewerLocked | 1 | [Hopper] We need dynamite to blow up the Sewer door.
+ch4 | SewerLocked | 4 | [Mike] How do we get in? The door is sealed and we can't fit in that pipe.
+ch4 | SewerLocked | 1 | [NARRATOR] It's locked. Why would anyone want to break into the sewers?
+ch4 | Dynamite_Collect | 2 | [Lucas] Dynamite. Awesome!
+ch4 | SewerExplode | 1 | [Hopper] All right... everybody stand back!
+ch4 | Plunger | 1 | [Hopper] All right... everybody stand back!
+ch4 | WillCollectible | 4 | [Will] Thanks, guys... I got stuck here after the water started rushing too f
+ch4 | Eggo003_Collect | 4 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch5 | LibraryEntrance | 2 | [Will] This place is locked up. How do we get in?
+ch5 | LibraryEntrance | 1 | [Hopper] We need to talk to the librarian to get inside.
+ch5 | LibraryEntrance | 1 | [NARRATOR] This place is locked up tight.
+ch5 | Marissa | 1 | [Marissa] The Library is closed. A girl has to have a day off once in awhile.
+ch5 | Marissa | 1 | [Marissa] Don't forget to call me, Hop.
+ch5 | Marissa | 1 | [Marissa] Tell you what, Hop. Give me real apology, and I'll give you the key.
+ch5 | Marissa | 4 | [Marissa] So you remember where my house is, but not my phone number?
+ch5 | Quest.TalkMarissa2.Collected | 1 | [Nancy] These flowers look perfect. Ready for that apology, Chief?
+ch5 | QuestFlowers_Collect | 1 | [Nancy] These flowers look perfect. Ready for that apology, Chief?
+ch5 | Marissa | 3 | [Marissa] Come crawling back? Well, what do you have to say for yourself?
+ch5 | WorldMap3B / LockedDoor | 1 | [NARRATOR] Closed for restocking
+ch5 | DustinCollectible | 5 | [Dustin] Guys! Holy crap am I glad it's you.
+ch5 | Library / TeachPudding | 3 | [Will] How are we gonna get past those guys? They aren't moving.
+ch5 | Eggo004_Collect | 6 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch5 | BookReturn | 1 | [NARRATOR] There are 5 Overdue Books. Find all 5 and return them for a reward. --
+ch6 | Eggo005_Collect | 7 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch6 | UDCreep | 4 | [Dustin] What's up with this place? Someone made a gnarly mess down here.
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] You look like you've been banged up. Here, let me help you.
+ch6 | Joyce | 1 | [Joyce] Oh my, are you hurt? Here, I think I've got some bandages around here 
+ch6 | MrClarke | 1 | [Mr. Clarke] Oh, thank you! Now I can prepare next week's test.
+ch6 | MrClarke | 1 | [Mr. Clarke] Excellent! You know, I can't imagine TVs working without Cathode Ray T
+ch6 | MrClarke | 2 | [Mr. Clarke] I've got a problem. I think a student has stolen my teacher's edition 
+ch6 | Quest.BookEm.Collected | 1 | [NARRATOR] Advanced Science: Teacher's Edition. The name Scott Clarke is written 
+ch6 | MrClarke | 1 | [Mr. Clarke] Please, return my textbook if you find it.
+ch6 | MrClarke | 3 | [Mr. Clarke] Do you know what a Cathode Ray Tube is? It's the technology behind you
+ch6 | Quest.DownTheTubes.Collected | 1 | [NARRATOR] It's a Cathode Ray Tube! Mr. Clarke might like to see this.
+ch6 | MrClarke | 1 | [Mr. Clarke] If you find a Cathode Ray Tube, please bring me one.
+ch6 | MrClarke | 1 | [Mr. Clarke] Chief, do you have any idea what's going on in the school?
+ch6 | MrClarke | 1 | [Mr. Clarke] Eleanor, was it? Tell me, how is Sweden?
+ch6 | MrClarke | 1 | [Mr. Clarke] The School is closed while that gas leak gets fixed.
+ch6 | MrClarke | 1 | [Mr. Clarke] I look forward to seeing you in my classroom.
+ch6 | MrClarke | 1 | [Mr. Clarke] Are you boys ready for next week's test?
+ch6 | Joyce | 3 | [Joyce] Where are they? I'm going to be late for work!
+ch6 | Quest.OffKey.Collected | 1 | [NARRATOR] A Keychain. There's a photo of Will and Jonathan Byers attached.
+ch6 | Joyce | 1 | [Joyce] Ahh, thanks. I was going crazy looking for these.
+ch6 | Joyce | 1 | [Joyce] I've misplaced my keys. I NEED to find them. If you see them, can you 
+ch6 | Joyce | 2 | [Joyce] Boys, I know it's crazy, but this stupid phone has shorted out again.
+ch6 | Quest.CallMe.Collected | 1 | [NARRATOR] You've got a brand new Phone! Now to find someone who has been having 
+ch6 | Joyce | 1 | [Joyce] You're a lifesaver! I wouldn't want to miss a call from Bob.
+ch6 | Joyce | 1 | [Joyce] Can you please go to the store and buy me another phone?
+ch6 | Jonathan | 2 | [Jonathan] I was taking some outdoor photography and I must have misplaced my UV 
+ch6 | Quest.NoFilter.Collected | 1 | [NARRATOR] It's a Lens Filter for a fancy camera. The initials "JB" are on the ed
+ch6 | Jonathan | 1 | [Jonathan] Hey, thanks. Now I can finish my photography project.
+ch6 | Jonathan | 1 | [Jonathan] If you find my Lens Filter, could you return it to me?
+ch6 | Jonathan | 2 | [Jonathan] Uhh, hey there. Do you have any tapes? I wanted to make a mixtape for 
+ch6 | Quest.MixAndMatch.Collected | 1 | [NARRATOR] A Blank Cassette. Maybe someone with some life-changing music can make
+ch6 | Jonathan | 2 | [Nancy] Here you go. So, who is this tape for?
+ch6 | Jonathan | 1 | [Jonathan] If you find a Blank Cassette, could you bring it by?
+ch6 | MrsWheeler | 2 | [Mrs. Wheeler] I hate to ask, but I'm working on a casserole for dinner and the kids 
+ch6 | Quest.ItDoesABodyGood.Collected | 1 | [NARRATOR] This Carton of Milk has Will's face on it. How fresh is it exactly?
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] Thanks. If you see the kids can you let them know dinner will be ready
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] Could you stop by the store and get me a Carton of Milk?
+ch6 | MrsWheeler | 2 | [Mrs. Wheeler] Mike wanted to carve a jack-o-lantern, but I went to the store and the
+ch6 | Quest.JackOLanterns.Collected | 1 | [NARRATOR] Strangely, this seems to be the only Pumpkin that hasn't gone bad.
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] Thank you! Mike wanted to carve that "Slimeball" character from that g
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] If you find a fresh Pumpkin, could you bring one by?
+ch6 | GroceryStore / Shopkeeper01 | 3 | [Clerk] Have you heard about the latest toy craze?
+ch6 | Quest.MoreThanMeetsTheEye.Collected | 1 | [NARRATOR] Is it a truck or a Robot Toy? Either way, keep it in the box so it app
+ch6 | GroceryStore / Shopkeeper01 | 1 | [Clerk] This is great! I'll bet this toy will be valuable someday.
+ch6 | GroceryStore / Shopkeeper01 | 1 | [Clerk] Let me know if you find one of those Robot Toys.
+ch6 | GroceryStore / Shopkeeper01 | 3 | [Clerk] Are you a fan of video games?
+ch6 | Quest.SubTerrestrial.Collected | 1 | [NARRATOR] It's a Game Cartridge starring an alien from a popular movie.
+ch6 | GroceryStore / Shopkeeper01 | 1 | [Clerk] Thanks! I bet this will be a collector's item someday.
+ch6 | GroceryStore / Shopkeeper01 | 1 | [Clerk] Let me know if you find a copy of that Game Cartridge.
+ch6 | GroceryStore / Shopkeeper01 | 1 | [Clerk] Look - we don't have any Eggos, I swear!
+ch6 | GroceryStore / Shopkeeper01 | 1 | [Clerk] Sorry, we're sold out of Eggos today.
+ch6 | FlowerShop / Shopkeeper01 | 1 | [Clerk] We just got a fresh batch of roses from the greenhouse!
+ch6 | Flo | 3 | [Hopper] What are you reading there, Flo?
+ch6 | Quest.LoveInPaperback.Collected | 1 | [NARRATOR] A Romance Novel with a busty lady and long-haired hunk on the cover.
+ch6 | Flo | 1 | [Flo] How sweet of you. I know it's silly, but I just can't get enough of th
+ch6 | Flo | 1 | [Flo] If you find a good Romance Novel, could you let me know?
+ch6 | Flo | 2 | [Flo] I've almost got everything ready for our Halloween party. Just one thi
+ch6 | Quest.ABoneToPick.Collected | 1 | [NARRATOR] This Rubber Skeleton would make a perfect Halloween Decoration.
+ch6 | Flo | 2 | [Flo] Chief, should we expect you at the Halloween party this year?
+ch6 | Flo | 1 | [Flo] I'd like a Rubber Skeleton to decorate the room. Would you pick one up
+ch6 | OfficerCallahan | 3 | [Callahan] This is a little embarrassing. I seem to have lost my badge a while ba
+ch6 | Quest.Badges.Collected | 1 | [NARRATOR] It's a Police Badge. The name "Callahan" is printed on it.
+ch6 | OfficerCallahan | 1 | [Callahan] Thanks, a lot! Oh, and don't let Powell know about this, okay?
+ch6 | OfficerCallahan | 1 | [Callahan] If you find my Police Badge, I really need it back.
+ch6 | OfficerCallahan | 2 | [Callahan] That Hawkins Lab place is making space lasers, I just know it.
+ch6 | Quest.LaserFocused.Collected | 1 | [NARRATOR] It's a Blueprint for one of the Lab's defense lasers. Callahan might l
+ch6 | OfficerCallahan | 1 | [Callahan] It's a space laser, I knew it! Powell is gonna flip when he sees this!
+ch6 | OfficerCallahan | 1 | [Callahan] If you find any proof, like a Blueprint or something, can you bring it
+ch6 | OfficerCallahan | 2 | [Callahan] Hey Chief, the brakes on the squad car have been squeaking lately.
+ch6 | Quest.CallahanBrakePads.Collected | 1 | [NARRATOR] Some shiny new Brake Pads. They fit a standard police vehicle.
+ch6 | OfficerCallahan | 1 | [Callahan] Hey, this is great. Although there's no guarantee on the box.
+ch6 | OfficerCallahan | 1 | [Callahan] Could we get some new Brake Pads for the squad car?
+ch6 | Steve | 3 | [Hopper] Did you want something, Steve?
+ch6 | Quest.TicketHawking.Collected | 1 | [NARRATOR] Two Movie Tickets. These would be great for a date night.
+ch6 | Steve | 2 | [Steve] Awesome. Nancy, what do you say? Are you up for a movie later tonight?
+ch6 | Steve | 1 | [Steve] Can you stop by The Hawk and get me Movie Tickets?
+ch6 | Steve | 2 | [Steve] Hey, I'm working on a little shop project and I need something.
+ch6 | Quest.NailedIt.Collected | 1 | [NARRATOR] A bunch of large Nails. Useful if you are doing some carpentry.
+ch6 | Steve | 4 | [Steve] Hey Nancy, you got a minute?
+ch6 | Steve | 1 | [Steve] Could you bring me some large Nails for my project?
+ch6 | Melvald | 3 | [Melvald] I care about Joyce, but during all that trouble last year, well, she r
+ch6 | Quest.TabOut.Collected | 1 | [NARRATOR] It looks like some sort of shop Ledger. Somebody sold a lot of Christm
+ch6 | Melvald | 1 | [Melvald] I'm grateful for this. I'll remind Joyce about the bill... eventually.
+ch6 | Melvald | 1 | [Melvald] If you happen to find my Ledger, could you bring it back to me?
+ch6 | HuntingCampingClerk | 3 | [Hunting Clerk] I saw you staring - admiring my taxidermy work, ain't ya?
+ch6 | Quest.OldSalt.Collected | 1 | [NARRATOR] A huge Bag of Salt. Enough to preserve a large carcass of some sort.
+ch6 | HuntingCampingClerk | 2 | [Hunting Clerk] I appreciate ya. You want to come on back and see me work?
+ch6 | HuntingCampingClerk | 1 | [Hunting Clerk] You wouldn't happen to know where I could get a large Bag of Salt, wou
+ch6 | TommyH | 3 | [Carol] Ugh, what you want, Nancy?
+ch6 | Quest.CutAndRun.Collected | 1 | [NARRATOR] It's a Pocket Knife. The name "Tommy" is written on it.
+ch6 | TommyH | 1 | [Tommy H.] Thanks. Oh, and Nancy, tell your boyfriend to watch his back.
+ch6 | TommyH | 1 | [Tommy H.] Get me my Pocket Knife back from Steve's house.
+ch6 | TommyH | 2 | [Tommy H.] Hey, kid. Making out with my woman here has made me a bit thirsty.
+ch6 | Quest.PopQuiz.Collected | 1 | [NARRATOR] An old Bottle of Pop. Top it off with some water and it will look good
+ch6 | TommyH | 1 | [Tommy H.] The pop is a bit flat, but good enough. Now get out of here. We need s
+ch6 | TommyH | 1 | [Tommy H.] Bring me a Bottle of Pop and I'll make it worth your while.
+ch6 | TommyH | 1 | [Tommy H.] Back off. I'm kind of busy here at the moment.
+ch6 | Carol | 3 | [Carol] Tommy - my hair! It took me an hour to do this morning!
+ch6 | Quest.FullBodied.Collected | 1 | [NARRATOR] A can of Hair Spray. With Plenty of CFCs for extra hold and body.
+ch6 | Carol | 1 | [Carol] Only one can? I guess this will last a couple of days.
+ch6 | Carol | 1 | [Carol] I need to fix this. Could you bring me some Hair Spray? It's an emerge
+ch6 | Carol | 4 | [Carol] Dammit, I'm all out of my favorite lipstick.
+ch6 | Quest.UglyInPink.Collected | 1 | [NARRATOR] It's a tube of pink Lipstick. Knock off the dirty bits and nobody will
+ch6 | Carol | 1 | [Carol] Well, it's not my brand, but it will have do to. Thanks, I guess... Wh
+ch6 | Carol | 1 | [Carol] Could you be a doll and get me some new Lipstick? Pleeeease? And make 
+ch6 | MiddleSchoolGirl | 1 | [Jennfer] I'm glad you're okay.
+ch6 | WorldMap3D / OfficerPowell | 2 | [Powell] Waiting out here all night, I never had a chance to get breakfast.
+ch6 | Quest.DirtyDozen.Collected | 1 | [NARRATOR] Delicious Donuts! The local police might appreciate these as a pick-me
+ch6 | WorldMap3D / OfficerPowell | 1 | [Powell] Thanks a lot. Say, I found this science thing out here. It looks impor
+ch6 | WorldMap3D / OfficerPowell | 1 | [Powell] I'd sure appreciate it if you could bring by some Donuts.
+ch6 | WorldMap3D / OfficerPowell | 2 | [Powell] I hate to admit this, but I misplaced my cuffs while searching the woo
+ch6 | Quest.OffTheCuff.Collected | 1 | [NARRATOR] Handcuffs... Hopefully these were misplaced by a police officer - hope
+ch6 | WorldMap3D / OfficerPowell | 1 | [Powell] Thanks for finding these. And uh, don't tell Callahan I lost them, oka
+ch6 | WorldMap3D / OfficerPowell | 1 | [Powell] If you find my Handcuffs, I really need them back.
+ch6 | MaxCollectible | 9 | [Max] Hey, I'm Max. I'm new in town.
+ch6 | Quest.NewKid1.Collected | 1 | [NARRATOR] It's a new Joystick. Maybe with enough practice on this you can get th
+ch6 | MaxCollectible | 1 | [Max] Thanks! Heh, I'll get my top score even higher after this.
+ch6 | MaxCollectible | 1 | [Max] Bring me a new Joystick for my game console.
+ch6 | MaxCollectible | 2 | [Max] Look, I'd come with you, but my board is busted.
+ch6 | Quest.NewKid2.Collected | 1 | [NARRATOR] It's a Skateboard Wheel. Now to find a skater friend that needs one.
+ch6 | MaxCollectible | 3 | [Max] Rad, now I can fix my board!
+ch6 | MaxCollectible | 1 | [Max] Find me a Skateboard Wheel, and I'll consider joining up with you.
+ch6 | MaxCollectible | 2 | [Max] Alright, I guess I'll hang out with you.
+ch6 | FlowerShop / Shopkeeper01 | 3 | [Clerk] Have you heard of the latest craze?
+ch6 | Quest.HipToBeCube.Collected | 1 | [NARRATOR] It's a Rubix Cube. And what luck, it's already solved!
+ch6 | FlowerShop / Shopkeeper01 | 1 | [Clerk] Thanks! Wow, this looks tough. It's gonna take me a while to figure th
+ch6 | FlowerShop / Shopkeeper01 | 1 | [Clerk] If you can get your hands on a Rubix Cube I'll make it worth your whil
+ch6 | TheatreAttendant | 2 | [Theater Attendant] We had some more vandals spray graffiti on the building.
+ch6 | Quest.DirtyDeeds.Collected | 1 | [NARRATOR] You found a Scrub Brush, perfect for cleaning up the graffiti of misgu
+ch6 | TheatreAttendant | 1 | [Theater Attendant] Thanks! You wouldn't happen to know who keeps doing this, would you?
+ch6 | TheatreAttendant | 1 | [Theater Attendant] Could you find me a Scrub Brush to clean up the graffiti?
+ch6 | WorldMap3D / OfficerPowell | 1 | [Powell] Need any help with the search, Chief?
+ch6 | WorldMap3D / OfficerPowell | 1 | [Powell] Shouldn't you be getting home?
+ch6 | Joyce | 1 | [Joyce] Hi, Hop. What are you doing here?
+ch6 | Joyce | 1 | [Joyce] Remind me to call the doctor and get that cough of yours checked out.
+ch6 | Joyce | 1 | [Joyce] I haven't seen you before. Are you new in town?
+ch6 | Joyce | 1 | [Joyce] Hey there, is Will with you?
+ch6 | Jonathan | 1 | [Jonathan] Hi, Chief. Is everything okay?
+ch6 | Jonathan | 1 | [Jonathan] Make sure you get home on time tonight. Don't make Mom worry.
+ch6 | Jonathan | 1 | [Jonathan] Hey, Nancy. How's it going?
+ch6 | Jonathan | 1 | [Jonathan] Are you a friend of Will's?
+ch6 | Jonathan | 1 | [Jonathan] How is Will doing?
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] What do you need, Chief? Are the kids in trouble?
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] Is everything okay? You know you can talk to me.
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] Is everything okay? You know you can talk to me.
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] Hello, are you one of Mike's friends?
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] Hello, are you one of Mike's friends?
+ch6 | MrsWheeler | 1 | [Mrs. Wheeler] There's food in the refrigerator if you're hungry.
+ch6 | OfficerCallahan | 1 | [Callahan] Have you found those kids yet?
+ch6 | OfficerCallahan | 1 | [Callahan] What's the matter, bike get stolen or something?
+ch6 | Steve | 1 | [Steve] Take care of yourself, Nance.
+ch6 | Steve | 1 | [Steve] Man, I can't wait for Halloween. I've got the best costume.
+ch6 | MiddleSchoolGirl | 1 | [Jennfer] I'm glad you're okay.
+ch6 | MiddleSchoolGirl | 1 | [Jennfer] Is Will with you?
+ch6 | Melvald | 1 | [Melvald] Tell your mother, thank you for working this weekend.
+ch6 | Melvald | 1 | [Melvald] We have a new line of telephones in this week.
+ch6 | Carol | 1 | [Carol] What do you want Miss Perfect?
+ch6 | Carol | 1 | [Carol] *sigh* What do you want?
+ch6 | Flo | 1 | [Flo] Have you found all of those missing boys yet?
+ch6 | Flo | 1 | [Flo] Have you told your parents where you are?
+ch6 | HuntingCampingClerk | 1 | [Hunting Clerk] Hunt any monsters lately?
+ch6 | HuntingCampingClerk | 1 | [Hunting Clerk] Our Army Surplus sale is back.
+ch6 | WorldMap4B / Steve | 1 | [Steve] Man, I can't wait for Halloween. I've got the best costume.
+ch6 | Tentacle | 1 | [NARRATOR] I need to hurt every tentacle at once to get rid of them for good.
+ch6 | UpsidedownPortalMirkwood | 1 | [Hopper] Better let me handle this.
+ch6 | UpsidedownPortalMiddleschool | 1 | [Hopper] Better let me handle this.
+ch6 | UpsidedownPortalMiddleschool | 1 | [Hopper] Yeah. I bet this is where Nancy went.
+ch6 | Van | 1 | [NARRATOR] I can't get past this right now.
+ch6 | Sawhorse | 1 | [NARRATOR] I can't get past this right now.
+ch6 | SawhorseLocked | 1 | [NARRATOR] I can't get past this right now.
+ch6 | ObjectSchoolDoor | 1 | [NARRATOR] It's locked. I need a Keycard to open it.
+ch6 | BunkerDoorKeycard | 1 | [NARRATOR] It's locked. I need a Keycard to open it.
+ch6 | ObjectSchoolDoorNoKeycard | 1 | [NARRATOR] There must be a switch to open this nearby.
+ch6 | BossDoorSplit | 1 | [NARRATOR] There must be a switch to open this nearby.
+ch6 | GateSwitch | 1 | [NARRATOR] There must be a switch to open this nearby.
+ch6 | GateDouble | 1 | [NARRATOR] There must be a switch to open this nearby.
+ch6 | LibraryInsideDoor | 1 | [NARRATOR] This door seems to be barricaded.
+ch6 | ObjectSchoolDoorEnemyRoom | 1 | [NARRATOR] I need to defeat all the enemies before it will open.
+ch6 | GateEnemyRoom | 1 | [NARRATOR] I need to defeat all the enemies before it will open.
+ch6 | Gate | 1 | [NARRATOR] It's locked. I need a Keycard to open it.
+ch6 | GateSewer | 1 | [NARRATOR] It's locked. I need a Keycard to open it.
+ch6 | BreakableLog | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | BreakableLogSmall | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | CaveDoor | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | WillPipe | 1 | [NARRATOR] No way I'm fitting in there.
+ch6 | SewersNancyDoorDouble | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | InteriorNancyDoor | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | SewersNancyDoor | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | BunkerNancyDoor | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | BikeRamp | 1 | [NARRATOR] Need to find someone who can do a sweet jump over this ramp.
+ch6 | Beehive | 1 | [NARRATOR] I can't reach that.
+ch6 | Pinecone | 1 | [NARRATOR] I can't reach that.
+ch6 | LaserMirror | 1 | [NARRATOR] Some kind of rotating mirror. It must be controlled by a switch around
+ch6 | ElevenPool | 1 | [NARRATOR] Maybe if I had some crazy psychic powers I could use this.
+ch6 | WorldMap4C / QuarrySign | 2 | [NARRATOR] - Danger! Rockslide Area -
+ch6 | HopperIntroInside / ObjectSchoolDoorHoppersHouse | 1 | [Hopper] I should answer the phone.
+ch6 | HopperIntroInside / Ashtray | 1 | [Hopper] I chose the wrong week to quit smoking.
+ch6 | HopperIntroInside / TV2 | 1 | [Hopper] Nothing's on. It's too late.
+ch6 | HopperIntroInside / Leftovers | 1 | [Hopper] I'll clean up tomorrow.
+ch6 | HopperIntroInside / WallClock1b | 1 | [Hopper] 1:30? Where can I get coffee at this hour?
+ch6 | HopperIntroInside / Book1 | 1 | [Hopper] It's just the yellow pages.
+ch6 | HopperIntroInside / Book2 | 1 | [Hopper] My Athletics Demonstrated swimsuit editions.
+ch6 | HopperIntroInside / Book3 | 1 | [Hopper] I should throw out these old TV Guides.
+ch6 | HopperIntroInside_ReEnter / Ashtray | 1 | [Hopper] I chose the wrong week to quit smoking.
+ch6 | HopperIntroInside_ReEnter / TV2 | 1 | [Hopper] Nothing's on. It's too late.
+ch6 | HopperIntroInside_ReEnter / Leftovers | 1 | [Hopper] I'll clean up tomorrow.
+ch6 | HopperIntroInside_ReEnter / WallClock1b | 1 | [Hopper] 1:30? Where can I get coffee at this hour?
+ch6 | HopperIntroInside_ReEnter / Book1 | 1 | [Hopper] It's just the yellow pages.
+ch6 | HopperIntroInside_ReEnter / Book2 | 1 | [Hopper] My Athletics Demonstrated swimsuit editions.
+ch6 | HopperIntroInside_ReEnter / Book3 | 1 | [Hopper] I should throw out these old TV Guides.
+ch6 | HopperHome / Ashtray | 1 | [Hopper] I chose the wrong week to quit smoking.
+ch6 | HopperHome / TV | 1 | [Hopper] These buddy cop shows are so inaccurate.
+ch6 | HopperHome / Leftovers | 1 | [Hopper] I'll clean up tomorrow.
+ch6 | HopperHome / WallClock1 | 1 | [Hopper] It's 5 o'clock somewhere.
+ch6 | HopperHome / Book1 | 1 | [Hopper] It's just the yellow pages.
+ch6 | HopperHome / Book2 | 1 | [Hopper] My Athletics Demonstrated swimsuit editions.
+ch6 | HopperHome / Book3 | 1 | [Hopper] I should throw out these old TV Guides.
+ch6 | HopperHome / TV | 1 | [Nancy] My favorite music video is on.
+ch6 | HopperHome / TV | 1 | [Eleven] They're here...
+ch6 | HopperHome / TV | 1 | [Max] They're here...
+ch6 | HopperHome / Telephone | 1 | [NARRATOR] Boooooop....
+ch6 | HopperHome / Telephone | 1 | [NARRATOR] Who ya gonna call?
+ch6 | HopperHome / Ashtray | 1 | [NARRATOR] That explains one of the smells in here...
+ch6 | HopperHome / TV | 1 | [NARRATOR] When do cartoons come on?
+ch6 | HopperHome / Leftovers | 1 | [NARRATOR] Gross, Hopper.
+ch6 | HopperHome / WallClock1 | 1 | [NARRATOR] I should be in class.
+ch6 | HopperHome / Book1 | 1 | [NARRATOR] A phone book. At least something in here isn't trash.
+ch6 | HopperHome / Book2 | 1 | [NARRATOR] Wow, Hopper has quite the collection.
+ch6 | HopperHome / Book3 | 1 | [NARRATOR] This looks like a fire hazard.
+ch6 | HawkinsLab / Computer | 1 | [NARRATOR] The new security lasers have been installed. Make sure to switch them 
+ch6 | HawkinsLab / Computer2 | 2 | [NARRATOR] The new guards we hired are tough, but they're just as dumb. I saw one
+ch6 | HawkinsLab / LabDoor | 1 | [Lucas] We gotta stop the scientist running this place. He's evil!
+ch6 | HawkinsLab / LabDoor | 1 | [Hopper] I still have work to do here.
+ch6 | HawkinsLab / HawkinsNancyDoor | 1 | [NARRATOR] I need to find someone who can break this.
+ch6 | HawkinsLab / HazardSign03 | 1 | [NARRATOR] Warning: Laser Security Grid
+ch6 | HawkinsLab / Telephone | 1 | [NARRATOR] Who ya gonna call?
+ch6 | HawkinsLab / TV | 1 | [Hopper] These buddy cop shows are so inaccurate.
+ch6 | HawkinsLab / TV | 1 | [Nancy] My favorite music video is on.
+ch6 | HawkinsLab / TV | 1 | [Eleven] They're here...
+ch6 | HawkinsLab / TV | 1 | [Max] They're here...
+ch6 | HawkinsLab / TV | 1 | [NARRATOR] When do cartoons come on?
+ch6 | HawkinsLab / Book1 | 1 | [NARRATOR] A book on theoretical physics.
+ch6 | HawkinsLab / Book2 | 1 | [NARRATOR] Just some old magazines.
+ch6 | HawkinsLab / Book3 | 1 | [NARRATOR] Books on human psychology and neurobiology.
+ch6 | ForestMaze / HazardSign03 | 1 | [NARRATOR] Caution: Hungry Bear DO NOT RELEASE -- Hawkins Security
+ch6 | ForestMaze / Poster01 | 1 | [NARRATOR] Attention Guards: Bear Trap defenses will reset automatically -- Hawki
+ch6 | ForestMaze / BearTrap | 1 | [NARRATOR] There must be some way to disarm this.
+ch6 | ForestMaze / Bramble | 1 | [NARRATOR] This is too dense for a bat.
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] I'm no good at these games.
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] How are these games educational?
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] I should have bought more wagon tongues.
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] Aww, a snake bite again?
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] Oops, I bought too many lemons.
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] Hmm, is it better to buy 48 paper cups or 100?
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] I don't like these machines.
+ch6 | MiddleSchoolDungeon / Computer | 1 | [NARRATOR] Another high score for me!
+ch6 | MiddleSchoolDungeon / Note | 2 | [NARRATOR] Dude, I think our school is haunted. I smashed one of those dumb video
+ch6 | Sewers / HazardSign01 | 1 | [Nancy] I wish I had my chemistry flash cards.
+ch6 | Sewers / HazardSign01 | 1 | [NARRATOR] Some sort of dangerous chemical.
+ch6 | Sewers / HazardSign02 | 1 | [Hopper] Flammable and inflammable mean the same thing?
+ch6 | Sewers / HazardSign02 | 1 | [NARRATOR] I don't want to think about what might ignite down here.
+ch6 | Sewers / HazardSign03 | 1 | [NARRATOR] Caution: Rushing Water -- Hawkins Water and Sewer Authority
+ch6 | Library / BookStack | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | Library / Book1 | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | Library / Book2 | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | Library / Book3 | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | LibraryLit / BookStack | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | LibraryLit / Book1 | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | LibraryLit / Book2 | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | LibraryLit / Book3 | 1 | [NARRATOR] Someone has been doing a lot of research here.
+ch6 | Elevator | 1 | [NARRATOR] I need to find the button that calls this elevator.
+ch6 | BunkerDoor | 1 | [NARRATOR] There must be a switch to open this nearby.
+ch6 | LabBunker / BunkerConsole | 1 | [NARRATOR] I'll bet one of these lasers could destroy this.
+ch6 | Ashtray | 1 | [Hopper] I chose the wrong week to quit smoking.
+ch6 | Ashtray | 1 | [NARRATOR] Gross.
+ch6 | Ashtray | 1 | [NARRATOR] Just say "NO" to smoking.
+ch6 | Ashtray | 1 | [NARRATOR] Just say "NO" to smoking.
+ch6 | Ashtray | 1 | [NARRATOR] Winners don't use cigarettes.
+ch6 | Morgue / Poster01 | 1 | [NARRATOR] Please remember, I need to be present for ALL autopsies that are perfo
+ch6 | DnDBoard | 1 | [Mike] Aw man, we didn't have time to finish my campaign.
+ch6 | DnDBoard | 1 | [Will] I rolled an 18!
+ch6 | DnDBoard | 1 | [NARRATOR] This is no time for games.
+ch6 | Spaceship | 1 | [Mike] This is my spaceship. It's from one of my favorite movies.
+ch6 | Spaceship | 1 | [Eleven] Want me to make this fly?
+ch6 | Spaceship | 1 | [Hopper] It's a toy spaceship.
+ch6 | Spaceship | 1 | [Nancy] It's a toy spaceship.
+ch6 | Spaceship | 1 | [NARRATOR] Cool spaceship toy.
+ch6 | CastleByers / Book3 | 1 | [Will] These are my favorite comics.
+ch6 | CastleByers / Book3 | 1 | [Dustin] Man, I can't believe you won that comic from me.
+ch6 | CastleByers / Book3 | 1 | [Mike] Cool, this comic is my favorite!
+ch6 | CastleByers / Book3 | 1 | [Lucas] Cool, this comic is my favorite!
+ch6 | CastleByers / Book3 | 1 | [Max] Cool, this comic is my favorite!
+ch6 | CastleByers / Book3 | 1 | [NARRATOR] That's a lot of comic books.
+ch6 | CastleByers / Drawing | 1 | [Will] I saw this. In the sky.
+ch6 | CastleByers / Drawing | 1 | [NARRATOR] Creepy drawing.
+ch6 | ByersHouse / Book1 | 1 | [Will] These are my favorite comics.
+ch6 | ByersHouse / Book1 | 1 | [NARRATOR] That's a lot of comic books.
+ch6 | ByersHouse / Book3 | 1 | [Will] These are my favorite comics.
+ch6 | ByersHouse / Book3 | 1 | [NARRATOR] That's a lot of comic books.
+ch6 | ByersHouse / ABCWall | 1 | [NARRATOR] Did somebody have trouble learning their ABC's?
+ch6 | ByersHouse / ABCWall | 1 | [NARRATOR] That paint really stains.
+ch6 | Movie1 | 1 | [NARRATOR] Oh, I can't wait to watch this one.
+ch6 | Movie2 | 1 | [NARRATOR] Movie?
+ch6 | Movie3 | 1 | [NARRATOR] Movie?
+ch6 | Movie4 | 1 | [NARRATOR] Movie?
+ch6 | Movie5 | 1 | [NARRATOR] Movie?
+ch6 | Movie6 | 1 | [NARRATOR] Movie?
+ch6 | Movie2 | 1 | [NARRATOR] Maybe I'll ask Steve to watch this one.
+ch6 | Movie3 | 1 | [NARRATOR] Maybe I'll ask Steve to watch this one.
+ch6 | Movie4 | 1 | [NARRATOR] Maybe I'll ask Steve to watch this one.
+ch6 | Movie5 | 1 | [NARRATOR] This is so historically inaccurate.
+ch6 | Movie6 | 1 | [NARRATOR] Maybe I'll ask Steve to watch this one.
+ch6 | Movie2 | 1 | [NARRATOR] This movie cracks me up.
+ch6 | Movie2 | 1 | [NARRATOR] This movie looks so cool!
+ch6 | Movie3 | 1 | [NARRATOR] I think I've seen enough scary movies.
+ch6 | Movie3 | 1 | [NARRATOR] This might be too scary.
+ch6 | Movie3 | 1 | [NARRATOR] This one looks great!
+ch6 | Movie3 | 1 | [NARRATOR] This one is soo scary!
+ch6 | Movie4 | 1 | [NARRATOR] Booooring!
+ch6 | Movie4 | 1 | [NARRATOR] Kids flying on bikes? Yeah, right.
+ch6 | Movie5 | 1 | [NARRATOR] Booooring!
+ch6 | Movie6 | 1 | [NARRATOR] I think I've seen enough scary movies.
+ch6 | Movie6 | 1 | [NARRATOR] This might be too scary.
+ch6 | Movie6 | 1 | [NARRATOR] This one looks great!
+ch6 | Movie6 | 1 | [NARRATOR] This one is soo scary!
+ch6 | CaseFiles | 1 | [NARRATOR] These are all reports of owl attacks.
+ch6 | CaseFiles2 | 1 | [NARRATOR] Wow, this guy has his gnomes stolen a LOT.
+ch6 | ArcadeMachines | 1 | [NARRATOR] I'm no good at these games.
+ch6 | ArcadeMachines | 1 | [NARRATOR] How can Mike spend all his time playing these things?
+ch6 | ArcadeMachines | 1 | [NARRATOR] What is this?
+ch6 | ArcadeMachines | 1 | [NARRATOR] Haha, still number one!
+ch6 | ArcadeMachines | 1 | [NARRATOR] Aw man, Max beat my high score again!
+ch6 | ArcadeMachines2 | 1 | [NARRATOR] I'm no good at these games.
+ch6 | ArcadeMachines2 | 1 | [NARRATOR] How can Mike spend all his time playing these things?
+ch6 | ArcadeMachines2 | 1 | [NARRATOR] What is this?
+ch6 | ArcadeMachines2 | 1 | [NARRATOR] Haha, still number one!
+ch6 | ArcadeMachines2 | 1 | [NARRATOR] Aw man, Max beat my high score again!
+ch6 | Map | 1 | [NARRATOR] Hmm, I can't seem to find Hawkins anywhere.
+ch6 | Coffee | 1 | [Hopper] No time for coffee and contemplation.
+ch6 | Coffee | 1 | [NARRATOR] I'd rather drink a cold bottle of pop.
+ch6 | Mirror | 1 | [NARRATOR] Pretty?
+ch6 | Mirror | 1 | [NARRATOR] And me without my hairbrush.
+ch6 | Mirror | 1 | [NARRATOR] Gotta practice my scary faces.
+ch6 | Mirror | 1 | [NARRATOR] Lookin' good!
+ch6 | Telephone | 1 | [NARRATOR] Boooooop....
+ch6 | Telephone | 1 | [NARRATOR] Who ya gonna call?
+ch6 | TV | 1 | [Hopper] These buddy cop shows are so inaccurate.
+ch6 | TV | 1 | [Nancy] My favorite music video is on.
+ch6 | TV | 1 | [Eleven] They're here...
+ch6 | TV | 1 | [Max] They're here...
+ch6 | TV | 1 | [NARRATOR] When do cartoons come on?
+ch6 | WallClock2 | 1 | [Hopper] It's 5 o'clock somewhere.
+ch6 | WallClock2 | 1 | [Eleven] Three one five. Three one five...
+ch6 | WallClock2 | 1 | [NARRATOR] I should be in class.
+ch6 | WallClock1 | 1 | [Hopper] It's 5 o'clock somewhere.
+ch6 | WallClock1 | 1 | [Eleven] Three one five. Three one five...
+ch6 | WallClock1 | 1 | [NARRATOR] I should be in class.
+ch6 | TheatreAttendant | 1 | [Theater Attendant] We have a film showing on Screen 1.
+ch6 | TheatreAttendant | 1 | [Theater Attendant] The film isn't quite ready yet. Collect more tapes to complete it.
+ch6 | WorldMap3B / TownspersonMale03 | 1 | [NARRATOR] Where are all the Hospital gowns going?
+ch6 | WorldMap3B / TownspersonMale02 | 1 | [NARRATOR] I just got the new action movie on Betamax. It's the wave of the futur
+ch6 | WorldMap3B / TownspersonMale01 | 1 | [NARRATOR] Go Hoosiers!
+ch6 | WorldMap3B / TownspersonMale04 | 1 | [NARRATOR] I'll never forget you, Barb.
+ch6 | WorldMap3B / TownspersonMale05 | 1 | [NARRATOR] Everyone seems to be into the Halloween spirit this year.
+ch6 | WorldMap3B / TownspersonMale06 | 1 | [NARRATOR] That gang of hooligans in the van is scary. Stay away from them!
+ch6 | WorldMap3B / TownspersonMale07 | 1 | [NARRATOR] The new guy at the electronics store is nice. I hear he's dating Joyce
+ch6 | Arcade / TownspersonMale01 | 1 | [NARRATOR] Okay, I'm gonna beat Max's high score this time.
+ch6 | Arcade / TownspersonMale02 | 1 | [NARRATOR] I'll slay you this time, dragon!
+ch6 | Arcade / TownspersonMale03 | 1 | [NARRATOR] Have you got your costumes ready for Halloween?
+ch6 | Arcade / TownspersonMale04 | 1 | [NARRATOR] The scarecrow in that pumpkin patch gives me the creeps.
+ch6 | Arcade / TownspersonMale05 | 1 | [NARRATOR] Have you seen who's driving that rad Camaro?
+ch6 | Arcade / TownspersonMale06 | 1 | [NARRATOR] Everyone seems to be into the Halloween spirit this year.
+ch6 | Arcade / TownspersonMale07 | 1 | [NARRATOR] The new guy at the electronics store is nice. I hear he's dating Joyce
+ch6 | WorldMap1B / TownspersonMale01 | 1 | [NARRATOR] The scarecrow in that pumpkin patch gives me the creeps.
+ch6 | WorldMap1B / TownspersonMale02 | 1 | [NARRATOR] Something seems off with the pumpkins this year.
+ch6 | WorldMap3A / TownspersonMale01 | 1 | [NARRATOR] The scarecrow in that pumpkin patch gives me the creeps.
+ch6 | WorldMap2C / TownspersonMale02 | 1 | [NARRATOR] Something seems off with the pumpkins this year.
+ch6 | WorldMap2C / TownspersonMale01 | 1 | [NARRATOR] That gang of hooligans in the van is scary. Stay away from them!
+ch6 | WorldMap3A / TownspersonMale02 | 1 | [NARRATOR] Have you seen who's driving that rad Camaro?
+ch6 | GroceryStore / TownspersonMale01 | 1 | [NARRATOR] Something seems off with the pumpkins this year.
+ch6 | GroceryStore / TownspersonMale02 | 1 | [NARRATOR] Have you seen who's driving that rad Camaro?
+ch6 | GroceryStore / TownspersonMale03 | 1 | [NARRATOR] That gang of hooligans in the van is scary. Stay away from them!
+ch6 | HuntingStore / TownspersonMale01 | 1 | [NARRATOR] I found some strange ooze behind my house, must be a sick animal.
+ch6 | HuntingStore / TownspersonMale02 | 1 | [NARRATOR] Do you sell compasses here? My old one must be broken.
+ch6 | FlowerShop / TownspersonMale02 | 1 | [NARRATOR] Where are all the Hospital gowns going?
+ch6 | FlowerShop / TownspersonMale01 | 1 | [NARRATOR] Have you got your costumes ready for Halloween?
+ch6 | MelvaldsStore / TownspersonMale01 | 1 | [NARRATOR] Do you sell compasses here? My old one must be broken.
+ch6 | MelvaldsStore / TownspersonMale02 | 1 | [NARRATOR] The new guy at the electronics store is nice. I hear he's dating Joyce
+ch6 | MDHI01 / TownspersonMale01 | 1 | [NARRATOR] I just got the new action movie on Betamax. It's the wave of the futur
+ch6 | MDHI02 / TownspersonMale02 | 1 | [NARRATOR] Go Hoosiers!
+ch6 | MDHI03 / TownspersonMale02 | 1 | [NARRATOR] Have you got your costumes ready for Halloween?
+ch6 | LockedDoor2 | 1 | [NARRATOR] This place is locked up tight.
+ch6 | BossVanIntro | 1 | [Mike] I think we made it out safely.
+ch6 | BossVanIntro | 1 | [Lucas] It's that Van again! We gotta make a break for it. To the bikes!
+ch6 | GnomeChest1 | 1 | [NARRATOR] Return 3 of my gnomes for a reward -- Phil Larson
+ch6 | GnomeChest2 | 1 | [NARRATOR] Return 6 of my gnomes for a reward -- Phil Larson
+ch6 | GnomeChest3 | 1 | [NARRATOR] Return 9 of my gnomes for a reward -- Phil Larson
+ch6 | GnomeChest4 | 1 | [NARRATOR] Return 12 of my gnomes for a reward -- Phil Larson
+ch6 | HopperUpgrade000_Collect | 1 | [NARRATOR] You got a Canadian Tuxedo. Hopper Damage +1 and charge range increased
+ch6 | LucasUpgrade000_Collect | 1 | [NARRATOR] You got a Camo Backpack. Lucas max Rock capacity is increased by 25!
+ch6 | LucasUpgrade001_Collect | 1 | [NARRATOR] You got a Camo Backpack. Lucas max Rock capacity is increased by 25!
+ch6 | LucasUpgrade002_Collect | 1 | [NARRATOR] You got a Camo Backpack. Lucas max Rock capacity is increased by 25!
+ch6 | NancyUpgrade000_Collect | 1 | [NARRATOR] You got an Aluminum Bat. Nancy Damage increased to 2!
+ch6 | NancyUpgrade001_Collect | 1 | [NARRATOR] You got a Spiked Bat. Nancy Damage increased to 3!
+ch6 | MikeUpgrade000_Collect | 1 | [NARRATOR] You got a D-Cell Flashlight. Mike stun duration doubled!
+ch6 | WillUpgrade000_Collect | 1 | [NARRATOR] You got a Lucky D20. Will attack does critical hits!
+ch6 | DustinUpgrade000_Collect | 1 | [NARRATOR] You got a Lunchbox. Dustin max Pudding capacity is increased by 50!
+ch6 | ElevenUpgrade000_Collect | 1 | [NARRATOR] You got some Maple Syrup. Eleven Damage +1!
+ch6 | MaxUpgrade000_Collect | 1 | [NARRATOR] You got a Hockey Mask. Max Damage +1!
+ch6 | Lockbox | 1 | [Hopper] I think I found all of them.
+ch6 | Lockbox | 1 | [Hopper] I don't have enough Eggos yet.
+ch6 | ElevenCollectible | 2 | [Eleven] I'm hungry...
+ch6 | Gnome000_Collect | 1 | [NARRATOR] David dreams of one day having his own television show.
+ch6 | Gnome001_Collect | 1 | [NARRATOR] Bumble got lost hunting truffles after a hungry bear chased him away.
+ch6 | Gnome002_Collect | 1 | [NARRATOR] Grumble claims to have visited the Veil of Shadows in a nearby strongh
+ch6 | Gnome003_Collect | 1 | [NARRATOR] Tumble has always been an active, sporty sort.
+ch6 | Gnome004_Collect | 1 | [NARRATOR] Sam never finished school and went back to complete his education.
+ch6 | Gnome005_Collect | 1 | [NARRATOR] Pipsy's favorite food is pumpkin pie.
+ch6 | Gnome006_Collect | 1 | [NARRATOR] Tipsy had too much blackberry brandy and passed out in the woods.
+ch6 | Gnome007_Collect | 1 | [NARRATOR] Keep your eye on Robil, or he'll steal your sandwich.
+ch6 | Gnome008_Collect | 1 | [NARRATOR] Bobil loves strong smelling cheeses, which might explain why he was fo
+ch6 | Gnome009_Collect | 1 | [NARRATOR] Wigglebum loves rainbows and other colorful lights.
+ch6 | Gnome010_Collect | 1 | [NARRATOR] Lord Twinklenose is just a big homebody
+ch6 | Gnome011_Collect | 1 | [NARRATOR] Pop loves hiking along mountaintops.
+ch6 | Film000_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Film001_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Film002_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Film003_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Film004_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Film005_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Film006_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Film007_Collect | 1 | [NARRATOR] You found a VHS tape! Collect all 8 to watch a Stranger Things trailer
+ch6 | Eggo006_Collect | 1 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch6 | Eggo007_Collect | 1 | [NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox
+ch6 | SwitchToHopper | 1 | [NARRATOR] Rocks don't seem to work! Try switching to Hopper by tapping Lucas' he
+ch6 | 4HeartPiecesCollect | 1 | [NARRATOR] You've found a Heart Piece! Your max Health is increased by 1!
+ch6 | Epilogue001 | 5 | [Mike] Something is coming... something big...
+ch6 | Epilogue002 | 2 | [Steve] Stay a little longer?
+ch6 | Epilogue003 | 2 | [Marissa] What should we watch? How about a scary movie?
+ch6 | Epilogue004 | 14 | [NARRATOR] Who are you?

@@ -1,0 +1,111 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_real.glb",
+ "arm_verts": 329,
+ "wrist_mesh": [
+  0.1181,
+  -0.0273,
+  0.8106
+ ],
+ "elbow_mesh": [
+  0.1531,
+  0.0412,
+  1.061
+ ],
+ "arm_z_span": [
+  0.7565,
+  1.1256
+ ],
+ "elbow_chain": [
+  0.1501,
+  0.0075,
+  0.9248
+ ],
+ "bones_after": {
+  "shoulder_l": [
+   [
+    0.35,
+    0.0,
+    1.0223
+   ],
+   [
+    0.1531,
+    0.0412,
+    1.061
+   ]
+  ],
+  "upperarm_l": [
+   [
+    0.1531,
+    0.0412,
+    1.061
+   ],
+   [
+    0.1501,
+    0.0075,
+    0.9248
+   ]
+  ],
+  "lowerarm_l": [
+   [
+    0.1501,
+    0.0075,
+    0.9248
+   ],
+   [
+    0.1181,
+    -0.0273,
+    0.8106
+   ]
+  ],
+  "hand_l": [
+   [
+    0.1181,
+    -0.0273,
+    0.8106
+   ],
+   [
+    0.1026,
+    -0.0441,
+    0.7552
+   ]
+  ]
+ },
+ "objects": [
+  {
+   "verts": 5505,
+   "empty_filled": 332
+  }
+ ],
+ "tests": {
+  "upperarm_l": {
+   "moved": 2336,
+   "foreign": 0,
+   "max_disp": 0.5002,
+   "worst_foreign": 0.0,
+   "owners": 2202
+  },
+  "lowerarm_l": {
+   "moved": 244,
+   "foreign": 0,
+   "max_disp": 0.3053,
+   "worst_foreign": 0.0,
+   "owners": 225
+  },
+  "hand_l": {
+   "moved": 141,
+   "foreign": 93,
+   "max_disp": 0.1421,
+   "worst_foreign": 0.1421,
+   "owners": 187
+  },
+  "upperleg_l": {
+   "moved": 516,
+   "foreign": 0,
+   "max_disp": 0.9547,
+   "worst_foreign": 0.0,
+   "owners": 227
+  }
+ },
+ "far_from_own_bone_over_0p25": 728,
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_v6.glb"
+}

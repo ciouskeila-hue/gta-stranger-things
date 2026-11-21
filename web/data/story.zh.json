@@ -1,0 +1,2788 @@
+{
+  "meta": {
+    "title": "霍金斯",
+    "subtitle": "怪奇物语 · 第一季",
+    "language": "zh-CN",
+    "version": 1,
+    "note": "台词据 story_clean.txt 逐场改写为简体中文；结尾为第一季结局补写。每句 audio 为空，可填入录音路径。"
+  },
+  "characters": {
+    "hopper": {
+      "name": "霍普",
+      "color": "#ffb347"
+    },
+    "flo": {
+      "name": "弗洛",
+      "color": "#dfa7ff"
+    },
+    "powell": {
+      "name": "鲍威尔",
+      "color": "#8fd0ff"
+    },
+    "lucas": {
+      "name": "卢卡斯",
+      "color": "#ffd75e"
+    },
+    "nancy": {
+      "name": "南希",
+      "color": "#ff9ec4"
+    },
+    "mike": {
+      "name": "迈克",
+      "color": "#79e0a8"
+    },
+    "will": {
+      "name": "威尔",
+      "color": "#b4a2ff"
+    },
+    "dustin": {
+      "name": "达斯汀",
+      "color": "#ffc06a"
+    },
+    "clarke": {
+      "name": "克拉克老师",
+      "color": "#9ad0ff"
+    },
+    "marissa": {
+      "name": "玛丽莎",
+      "color": "#ffa8b8"
+    },
+    "steve": {
+      "name": "史蒂夫",
+      "color": "#c0d8ff"
+    },
+    "eleven": {
+      "name": "小十一",
+      "color": "#ff8f8f"
+    },
+    "narrator": {
+      "name": "旁白",
+      "color": "#b9c6d4"
+    }
+  },
+  "chapters": [
+    {
+      "id": "ch1",
+      "num": 1,
+      "title": "失踪的孩子们",
+      "scenes": [
+        {
+          "id": "c1_call",
+          "title": "深夜来电",
+          "place": "霍普家 · 客厅",
+          "stage": {
+            "kind": "interior",
+            "room": "home",
+            "w": 10,
+            "d": 7.6,
+            "mood": "night"
+          },
+          "field": {
+            "x": -162,
+            "z": -18,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "flo"
+              },
+              "face": "flo"
+            },
+            {
+              "id": "flo",
+              "scan": "claudia",
+              "tint": "#c8b4e8",
+              "at": {
+                "f": 1.9,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c1_call_01",
+              "speaker": "flo",
+              "text": "很抱歉这么晚打扰你，警长。出事了。",
+              "audio": "",
+              "gesture": "phone",
+              "emote": "worried"
+            },
+            {
+              "id": "c1_call_02",
+              "speaker": "hopper",
+              "text": "这个点打来，最好是真有大事。",
+              "audio": "",
+              "gesture": "phone",
+              "emote": "tired"
+            },
+            {
+              "id": "c1_call_03",
+              "speaker": "flo",
+              "text": "四个孩子失踪了。拜尔斯家的男孩，还有他的三个朋友。",
+              "audio": "",
+              "gesture": "phone",
+              "emote": "worried"
+            },
+            {
+              "id": "c1_call_04",
+              "speaker": "hopper",
+              "text": "失踪多久了？家长报案了吗？",
+              "audio": "",
+              "gesture": "phone",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_call_05",
+              "speaker": "flo",
+              "text": "今晚就没回家。乔伊斯已经快疯了。",
+              "audio": "",
+              "gesture": "phone",
+              "emote": "sad"
+            },
+            {
+              "id": "c1_call_06",
+              "speaker": "hopper",
+              "text": "好。我穿衣服，马上到局里。",
+              "audio": "",
+              "gesture": "phone",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_call_07",
+              "speaker": "flo",
+              "text": "霍普……这次不一样。我听得出来。",
+              "audio": "",
+              "gesture": "phone",
+              "emote": "worried"
+            }
+          ],
+          "outcome": {
+            "next": "c1_powell",
+            "objective": {
+              "text": "去镇口公路与鲍威尔警员汇合",
+              "kind": "talk"
+            }
+          },
+          "auto": true
+        },
+        {
+          "id": "c1_powell",
+          "title": "镇口的警灯",
+          "place": "霍金斯镇口 · 公路",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "night"
+          },
+          "field": {
+            "x": 42,
+            "z": 150,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "powell"
+              },
+              "face": "powell"
+            },
+            {
+              "id": "powell",
+              "look": {
+                "skin": "#b08064",
+                "hair": "#2a2018",
+                "shirt": "#27384f",
+                "pants": "#222830",
+                "shoe": "#1a1a1a"
+              },
+              "at": {
+                "f": 1.8,
+                "s": -0.3,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c1_powell_01",
+              "speaker": "powell",
+              "text": "警长，你可算来了。我把能派的巡逻车都派出去了。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_powell_02",
+              "speaker": "hopper",
+              "text": "有线索吗？",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_powell_03",
+              "speaker": "powell",
+              "text": "有人看见一个孩子，天黑前在兰道夫街的实验室附近转悠。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_powell_04",
+              "speaker": "hopper",
+              "text": "实验室？那地方晚上不该有孩子。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c1_powell_05",
+              "speaker": "powell",
+              "text": "还有件事……那附近的路灯全灭了，一片漆黑。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "scared"
+            },
+            {
+              "id": "c1_powell_06",
+              "speaker": "hopper",
+              "text": "走。去看看。通知局里，谁也别下班。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c1_lab",
+            "objective": {
+              "text": "前往霍金斯实验室外围",
+              "kind": "reach"
+            }
+          },
+          "chain": true
+        },
+        {
+          "id": "c1_lab",
+          "title": "实验室的铁门",
+          "place": "霍金斯实验室 · 外围",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "night"
+          },
+          "field": {
+            "x": 114,
+            "z": -182,
+            "radius": 6.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "powell"
+              },
+              "face": "powell"
+            },
+            {
+              "id": "powell",
+              "look": {
+                "skin": "#b08064",
+                "hair": "#2a2018",
+                "shirt": "#27384f",
+                "pants": "#222830",
+                "shoe": "#1a1a1a"
+              },
+              "at": {
+                "f": 1.7,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c1_lab_01",
+              "speaker": "powell",
+              "text": "就是这儿。铁门锁着，里面一点动静都没有。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_lab_02",
+              "speaker": "hopper",
+              "text": "把钥匙给我。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_lab_03",
+              "speaker": "powell",
+              "text": "拿好这张门禁卡。里面要是有人拦你，别硬来。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c1_lab_04",
+              "speaker": "hopper",
+              "text": "我像是会硬来的人吗？",
+              "audio": "",
+              "gesture": "shrug",
+              "emote": "tired"
+            },
+            {
+              "id": "c1_lab_05",
+              "speaker": "powell",
+              "text": "……当我没说。我在外面守着。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "tired"
+            },
+            {
+              "id": "c1_lab_06",
+              "speaker": "hopper",
+              "text": "半小时我没出来，就叫支援。别自己进来。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c1_lab_in",
+            "objective": {
+              "text": "刷开侧门，进入实验室走廊",
+              "kind": "reach"
+            }
+          }
+        },
+        {
+          "id": "c1_lab_in",
+          "title": "冷得像停尸房",
+          "place": "霍金斯实验室 · 走廊",
+          "stage": {
+            "kind": "interior",
+            "room": "lab",
+            "w": 11,
+            "d": 7.2,
+            "mood": "night"
+          },
+          "field": {
+            "x": 114,
+            "z": -182,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "lucas"
+              },
+              "face": "lucas"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 2.1,
+                "s": 0.5,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c1_lab_in_01",
+              "speaker": "hopper",
+              "text": "这地方比停尸房还冷。有人吗？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_lab_in_02",
+              "speaker": "lucas",
+              "text": "别过来！……哦，是你啊，警长。",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "scared"
+            },
+            {
+              "id": "c1_lab_in_03",
+              "speaker": "hopper",
+              "text": "卢卡斯？你一个人在这儿干什么？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_lab_in_04",
+              "speaker": "lucas",
+              "text": "我们来找威尔。我们觉得是实验室的人抓走了他。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c1_lab_in_05",
+              "speaker": "hopper",
+              "text": "其他人呢？迈克、达斯汀、威尔？",
+              "audio": "",
+              "gesture": "point",
+              "emote": "worried"
+            },
+            {
+              "id": "c1_lab_in_06",
+              "speaker": "lucas",
+              "text": "守卫冲出来的时候我们跑散了。迈克说去找他姐姐南希。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c1_lab_in_07",
+              "speaker": "hopper",
+              "text": "先跟我出去。我们去找迈克和南希，再回来掀了这地方。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c2_steve",
+            "objective": {
+              "text": "去东边找史蒂夫，打听迈克和南希的下落",
+              "kind": "reach"
+            },
+            "chapter": "ch2"
+          },
+          "chain": true
+        }
+      ]
+    },
+    {
+      "id": "ch2",
+      "num": 2,
+      "title": "大门",
+      "scenes": [
+        {
+          "id": "c2_steve",
+          "title": "史蒂夫的求助",
+          "place": "东区 · 史蒂夫家门外",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "day"
+          },
+          "field": {
+            "x": 114,
+            "z": -182,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "steve"
+              },
+              "face": "steve"
+            },
+            {
+              "id": "steve",
+              "scan": "eric",
+              "tint": "#b8d0ff",
+              "at": {
+                "f": 2,
+                "s": -0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c2_steve_01",
+              "speaker": "steve",
+              "text": "警长！你得帮帮我！南希她……她在树林里不见了！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "scared"
+            },
+            {
+              "id": "c2_steve_02",
+              "speaker": "hopper",
+              "text": "冷静点，慢慢说。她往哪个方向走的？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_steve_03",
+              "speaker": "steve",
+              "text": "她顺着那条土路跑进林子，我怎么喊都没有回应。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "worried"
+            },
+            {
+              "id": "c2_steve_04",
+              "speaker": "hopper",
+              "text": "那片林子叫米克伍德。晚上没人敢进去。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_steve_05",
+              "speaker": "steve",
+              "text": "我要跟你一起去。她是因为我才跑出去的。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c2_steve_06",
+              "speaker": "hopper",
+              "text": "你留在原地等电话。你去了只会多一个要找的人。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c2_gate",
+            "objective": {
+              "text": "沿土路进入米克伍德树林，甩开尾随的守卫",
+              "kind": "fight",
+              "enemies": [
+                {
+                  "x": 0,
+                  "z": 3.4,
+                  "hp": 80
+                },
+                {
+                  "x": -4.2,
+                  "z": 6.2,
+                  "hp": 80
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c2_gate",
+          "title": "树林里的裂口",
+          "place": "米克伍德 · 林间空地",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "dusk"
+          },
+          "field": {
+            "x": -162,
+            "z": -50,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "lucas"
+              },
+              "face": "lucas"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.6,
+                "s": 0.8,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c2_gate_01",
+              "speaker": "lucas",
+              "text": "哇……这是通往颠倒世界的大门？",
+              "audio": "",
+              "gesture": "point",
+              "emote": "surprised"
+            },
+            {
+              "id": "c2_gate_02",
+              "speaker": "hopper",
+              "text": "看样子是。南希多半进去了。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_gate_03",
+              "speaker": "lucas",
+              "text": "那还等什么？我们得去救她！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_gate_04",
+              "speaker": "hopper",
+              "text": "那地方有毒。没有防化服，进去就是送死。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_gate_05",
+              "speaker": "lucas",
+              "text": "镇上的殡仪馆有防化服。上次消防演习我见过。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c2_gate_06",
+              "speaker": "hopper",
+              "text": "跟紧我，别碰任何会动的东西。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c2_morgue",
+            "objective": {
+              "text": "去殡仪馆取防化服",
+              "kind": "reach"
+            }
+          }
+        },
+        {
+          "id": "c2_morgue",
+          "title": "殡仪馆的防化服",
+          "place": "霍金斯殡仪馆 · 储藏间",
+          "stage": {
+            "kind": "interior",
+            "room": "morgue",
+            "w": 10,
+            "d": 7,
+            "mood": "night"
+          },
+          "field": {
+            "x": 114,
+            "z": -182,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "lucas"
+              },
+              "face": "lucas"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.8,
+                "s": 0.6,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c2_morgue_01",
+              "speaker": "lucas",
+              "text": "这里比实验室还吓人。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "scared"
+            },
+            {
+              "id": "c2_morgue_02",
+              "speaker": "hopper",
+              "text": "别乱看。找防化服，找到就走。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_morgue_03",
+              "speaker": "lucas",
+              "text": "找到了！柜子里有两套。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "surprised"
+            },
+            {
+              "id": "c2_morgue_04",
+              "speaker": "hopper",
+              "text": "大人穿的。你留在门口，别进来。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_morgue_05",
+              "speaker": "lucas",
+              "text": "我也能帮忙！我不是小孩了！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "surprised"
+            },
+            {
+              "id": "c2_morgue_06",
+              "speaker": "hopper",
+              "text": "你已经在帮忙了。守着门，有动静就敲管子。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "tired"
+            },
+            {
+              "id": "c2_morgue_07",
+              "speaker": "lucas",
+              "text": "……好吧。你小心。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "sad"
+            }
+          ],
+          "outcome": {
+            "next": "c2_ud",
+            "objective": {
+              "text": "穿上防化服，回到大门",
+              "kind": "reach"
+            }
+          }
+        },
+        {
+          "id": "c2_ud",
+          "title": "颠倒世界的南希",
+          "place": "颠倒世界 · 米克伍德",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "ud"
+          },
+          "field": {
+            "x": -162,
+            "z": -50,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "nancy"
+              },
+              "face": "nancy"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.4,
+                "s": -1.5,
+                "face": "nancy"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c2_ud_01",
+              "speaker": "nancy",
+              "text": "别过来！……警长？卢卡斯？",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "scared"
+            },
+            {
+              "id": "c2_ud_02",
+              "speaker": "hopper",
+              "text": "南希，是我们。你受伤了吗？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c2_ud_03",
+              "speaker": "nancy",
+              "text": "我没事。我看见了一道门，我以为芭布在里面……",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c2_ud_04",
+              "speaker": "lucas",
+              "text": "芭布？她不是也失踪了吗？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "surprised"
+            },
+            {
+              "id": "c2_ud_05",
+              "speaker": "nancy",
+              "text": "那些穿防护服的人一定知道些什么。他们在树林里巡逻。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_ud_06",
+              "speaker": "hopper",
+              "text": "今晚先出去。这笔账，我会跟他们算。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c2_ud_07",
+              "speaker": "nancy",
+              "text": "我跟你走。但我一定要回来找芭布。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c3_school",
+            "objective": {
+              "text": "返回大门，带南希离开颠倒世界",
+              "kind": "reach"
+            },
+            "chapter": "ch3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ch3",
+      "num": 3,
+      "title": "无线电里的声音",
+      "scenes": [
+        {
+          "id": "c3_school",
+          "title": "停课的早晨",
+          "place": "霍金斯中学 · 校门口",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "day"
+          },
+          "field": {
+            "x": -162,
+            "z": -18,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "clarke"
+              },
+              "face": "clarke"
+            },
+            {
+              "id": "clarke",
+              "look": {
+                "skin": "#c9a184",
+                "hair": "#3a2c22",
+                "shirt": "#5a6f8a",
+                "pants": "#3a3d42",
+                "shoe": "#22201e"
+              },
+              "at": {
+                "f": 2,
+                "s": 0.5,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.2,
+                "s": -1.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2.4,
+                "s": -1.1,
+                "face": "clarke"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c3_school_01",
+              "speaker": "clarke",
+              "text": "今天不上课，孩子们。听说学校附近有煤气泄漏。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_school_02",
+              "speaker": "lucas",
+              "text": "警长，那辆白色面包车又出现了。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "worried"
+            },
+            {
+              "id": "c3_school_03",
+              "speaker": "hopper",
+              "text": "煤气泄漏？他们的检修证件呢？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_school_04",
+              "speaker": "clarke",
+              "text": "他们说是例行检修。可我没收到任何通知。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c3_school_05",
+              "speaker": "nancy",
+              "text": "迈克还在里面。他昨天说要去地下室用无线电。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "worried"
+            },
+            {
+              "id": "c3_school_06",
+              "speaker": "hopper",
+              "text": "克拉克老师，请你待在外面，保护好其他孩子。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_school_07",
+              "speaker": "clarke",
+              "text": "你们小心。这栋楼……今天不太对劲。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "scared"
+            }
+          ],
+          "outcome": {
+            "next": "c3_basement",
+            "objective": {
+              "text": "从后门进入学校，前往地下室",
+              "kind": "fight",
+              "enemies": [
+                {
+                  "x": 3,
+                  "z": 2,
+                  "hp": 90
+                },
+                {
+                  "x": -3.5,
+                  "z": 4.5,
+                  "hp": 90
+                },
+                {
+                  "x": 5,
+                  "z": -2,
+                  "hp": 110
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c3_basement",
+          "title": "地下室电台",
+          "place": "霍金斯中学 · 地下室",
+          "stage": {
+            "kind": "interior",
+            "room": "school",
+            "w": 11,
+            "d": 8,
+            "mood": "night"
+          },
+          "field": {
+            "x": -162,
+            "z": -18,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "mike"
+              },
+              "face": "mike"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 2.2,
+                "s": 0.2,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 1.3,
+                "s": 1.4,
+                "face": "mike"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c3_basement_01",
+              "speaker": "mike",
+              "text": "这里是澳大利亚，有人能听到吗？完毕。",
+              "audio": "",
+              "gesture": "radio",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_basement_02",
+              "speaker": "nancy",
+              "text": "迈克？你在跟谁说话？",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "worried"
+            },
+            {
+              "id": "c3_basement_03",
+              "speaker": "mike",
+              "text": "南希！……还有警长？你们怎么来了？",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "surprised"
+            },
+            {
+              "id": "c3_basement_04",
+              "speaker": "hopper",
+              "text": "我们是来找你的。无线电里还有别的声音吗？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_basement_05",
+              "speaker": "mike",
+              "text": "我听见威尔了。他一直在喊救命，声音像是从墙里传出来的。",
+              "audio": "",
+              "gesture": "radio",
+              "emote": "scared"
+            },
+            {
+              "id": "c3_basement_06",
+              "speaker": "nancy",
+              "text": "墙里？这栋楼里也有一道门？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c3_basement_07",
+              "speaker": "mike",
+              "text": "如果威尔在颠倒世界，我们得从那里进去。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c3_mike",
+            "objective": {
+              "text": "在体育馆寻找通往颠倒世界的裂隙",
+              "kind": "reach"
+            }
+          },
+          "chain": true
+        },
+        {
+          "id": "c3_mike",
+          "title": "墙上的门",
+          "place": "霍金斯中学 · 体育馆",
+          "stage": {
+            "kind": "interior",
+            "room": "gym",
+            "w": 12,
+            "d": 9,
+            "mood": "ud"
+          },
+          "field": {
+            "x": -150,
+            "z": -18,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 1,
+                "face": "mike"
+              },
+              "face": "mike"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 2.6,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 1.6,
+                "s": 2.2,
+                "face": "mike"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 0.8,
+                "s": -1.8,
+                "face": "nancy"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c3_mike_01",
+              "speaker": "hopper",
+              "text": "这里的空气不对。所有人都退后。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_mike_02",
+              "speaker": "nancy",
+              "text": "快看，墙在动！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "surprised"
+            },
+            {
+              "id": "c3_mike_03",
+              "speaker": "mike",
+              "text": "它开了……是大门！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "surprised"
+            },
+            {
+              "id": "c3_mike_04",
+              "speaker": "lucas",
+              "text": "迈克，你上次就是这么消失的！",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "scared"
+            },
+            {
+              "id": "c3_mike_05",
+              "speaker": "mike",
+              "text": "这次我们一起。威尔还在里面。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_mike_06",
+              "speaker": "hopper",
+              "text": "南希，带孩子们站到门边。我先过去。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c3_mike_07",
+              "speaker": "nancy",
+              "text": "警长——",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c3_mike_08",
+              "speaker": "hopper",
+              "text": "我数到三。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c4_sewer",
+            "objective": {
+              "text": "穿过裂隙，跟随威尔的求救声",
+              "kind": "reach"
+            },
+            "chapter": "ch4"
+          },
+          "chain": true
+        }
+      ]
+    },
+    {
+      "id": "ch4",
+      "num": 4,
+      "title": "火与水",
+      "scenes": [
+        {
+          "id": "c4_sewer",
+          "title": "封死的下水道",
+          "place": "霍金斯镇南 · 下水道入口",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "day"
+          },
+          "field": {
+            "x": -78,
+            "z": -174,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "mike"
+              },
+              "face": "mike"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 1.9,
+                "s": 0.8,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.6,
+                "s": -1.2,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2.6,
+                "s": -0.2,
+                "face": "mike"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "will",
+              "scale": 0.84,
+              "look": {
+                "skin": "#b08f76",
+                "hair": "#2a211b",
+                "shirt": "#7c6a4a",
+                "pants": "#2e3238",
+                "shoe": "#1b1918"
+              },
+              "radio": true,
+              "at": {
+                "f": 5,
+                "s": 2.5,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c4_sewer_01",
+              "speaker": "mike",
+              "text": "门被封死了，管子也太窄。我们怎么进去？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c4_sewer_02",
+              "speaker": "lucas",
+              "text": "炸开它。用炸药。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_sewer_03",
+              "speaker": "nancy",
+              "text": "你背包里正好有炸药？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "tired"
+            },
+            {
+              "id": "c4_sewer_04",
+              "speaker": "hopper",
+              "text": "采石场有。以前矿上剩下的。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_sewer_05",
+              "speaker": "narrator",
+              "text": "对讲机里忽然传来一阵刺耳的电流声。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_sewer_06",
+              "speaker": "will",
+              "text": "（无线电杂音）……有人吗……水……水太急了……",
+              "audio": "",
+              "gesture": "radio",
+              "emote": "scared"
+            },
+            {
+              "id": "c4_sewer_07",
+              "speaker": "hopper",
+              "text": "威尔！坚持住，我们马上到。先去采石场！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c4_quarry",
+            "objective": {
+              "text": "去旧采石场取炸药",
+              "kind": "fight",
+              "enemies": [
+                {
+                  "x": -3,
+                  "z": 3,
+                  "hp": 90
+                },
+                {
+                  "x": 4,
+                  "z": -3,
+                  "hp": 90
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c4_quarry",
+          "title": "采石场的炸药",
+          "place": "旧采石场",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "day"
+          },
+          "field": {
+            "x": 28,
+            "z": 167,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "lucas"
+              },
+              "face": "lucas"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.8,
+                "s": 0.6,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2.4,
+                "s": -0.9,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c4_quarry_01",
+              "speaker": "lucas",
+              "text": "炸药！太酷了！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "surprised"
+            },
+            {
+              "id": "c4_quarry_02",
+              "speaker": "hopper",
+              "text": "别碰。这不是玩具。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_quarry_03",
+              "speaker": "nancy",
+              "text": "警长，引线够长吗？我们得跑到安全距离。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c4_quarry_04",
+              "speaker": "hopper",
+              "text": "够。拿上东西，回下水道。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_quarry_05",
+              "speaker": "lucas",
+              "text": "威尔还在等我们。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c4_quarry_06",
+              "speaker": "hopper",
+              "text": "所以动作要快。走。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c4_blast",
+            "objective": {
+              "text": "带着炸药返回下水道入口",
+              "kind": "reach"
+            }
+          }
+        },
+        {
+          "id": "c4_blast",
+          "title": "轰开铁门",
+          "place": "霍金斯镇南 · 下水道入口",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "dusk"
+          },
+          "field": {
+            "x": -78,
+            "z": -174,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": -1.2,
+                "face": "lucas"
+              },
+              "face": "lucas"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 2.4,
+                "s": 1.2,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 3,
+                "s": 2.4,
+                "face": "lucas"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2.8,
+                "s": 3.4,
+                "face": "mike"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c4_blast_01",
+              "speaker": "hopper",
+              "text": "所有人退后！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_blast_02",
+              "speaker": "lucas",
+              "text": "三……二……一！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "surprised"
+            },
+            {
+              "id": "c4_blast_03",
+              "speaker": "narrator",
+              "text": "一声闷响，铁门被掀开，尘土和污水一起冲了出来。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_blast_04",
+              "speaker": "nancy",
+              "text": "趴下！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "scared"
+            },
+            {
+              "id": "c4_blast_05",
+              "speaker": "mike",
+              "text": "门开了！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "surprised"
+            },
+            {
+              "id": "c4_blast_06",
+              "speaker": "hopper",
+              "text": "我先进。你们跟在我后面，别走散。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_blast_07",
+              "speaker": "lucas",
+              "text": "这下面黑得像坟墓。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "scared"
+            },
+            {
+              "id": "c4_blast_08",
+              "speaker": "hopper",
+              "text": "那就把嘴闭上，把灯打开。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "tired"
+            }
+          ],
+          "outcome": {
+            "next": "c4_sewer_in",
+            "objective": {
+              "text": "进入下水道，找到威尔",
+              "kind": "reach"
+            }
+          }
+        },
+        {
+          "id": "c4_sewer_in",
+          "title": "水声里的威尔",
+          "place": "霍金斯下水道 · 深处",
+          "stage": {
+            "kind": "interior",
+            "room": "sewer",
+            "w": 11,
+            "d": 8,
+            "mood": "night"
+          },
+          "field": {
+            "x": -78,
+            "z": -174,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "will"
+              },
+              "face": "will"
+            },
+            {
+              "id": "will",
+              "scale": 0.84,
+              "look": {
+                "skin": "#b08f76",
+                "hair": "#2a211b",
+                "shirt": "#7c6a4a",
+                "pants": "#2e3238",
+                "shoe": "#1b1918"
+              },
+              "at": {
+                "f": 1.8,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.2,
+                "s": -1.5,
+                "face": "will"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c4_sewer_in_01",
+              "speaker": "will",
+              "text": "谢谢你们……水流太快，我被困住了。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c4_sewer_in_02",
+              "speaker": "hopper",
+              "text": "能走吗？",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "worried"
+            },
+            {
+              "id": "c4_sewer_in_03",
+              "speaker": "will",
+              "text": "可以。但是这里有个人……他疯了，见什么砸什么。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "scared"
+            },
+            {
+              "id": "c4_sewer_in_04",
+              "speaker": "lucas",
+              "text": "是实验室的守卫？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c4_sewer_in_05",
+              "speaker": "will",
+              "text": "他一直在喊「门要开了」……",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "scared"
+            },
+            {
+              "id": "c4_sewer_in_06",
+              "speaker": "hopper",
+              "text": "我们得先出去。威尔，抓住我的手臂。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c4_sewer_in_07",
+              "speaker": "will",
+              "text": "达斯汀呢？他跟着指南针去了图书馆。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c4_sewer_in_08",
+              "speaker": "hopper",
+              "text": "那我们就去图书馆。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c5_library",
+            "objective": {
+              "text": "前往图书馆，找到达斯汀",
+              "kind": "reach"
+            },
+            "chapter": "ch5"
+          },
+          "chain": true
+        }
+      ]
+    },
+    {
+      "id": "ch5",
+      "num": 5,
+      "title": "图书馆之谜",
+      "scenes": [
+        {
+          "id": "c5_library",
+          "title": "锁上的图书馆",
+          "place": "霍金斯图书馆 · 正门",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "day"
+          },
+          "field": {
+            "x": -90,
+            "z": -78,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "will"
+              },
+              "face": "will"
+            },
+            {
+              "id": "will",
+              "scale": 0.84,
+              "look": {
+                "skin": "#b08f76",
+                "hair": "#2a211b",
+                "shirt": "#7c6a4a",
+                "pants": "#2e3238",
+                "shoe": "#1b1918"
+              },
+              "at": {
+                "f": 2,
+                "s": 0.6,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 1.4,
+                "s": -1.4,
+                "face": "will"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2.4,
+                "s": -1.2,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c5_library_01",
+              "speaker": "will",
+              "text": "门锁着。怎么进去？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c5_library_02",
+              "speaker": "hopper",
+              "text": "我知道一个办法。图书馆员玛丽莎就住在附近。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_library_03",
+              "speaker": "lucas",
+              "text": "你跟她很熟？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "surprised"
+            },
+            {
+              "id": "c5_library_04",
+              "speaker": "hopper",
+              "text": "……曾经很熟。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "tired"
+            },
+            {
+              "id": "c5_library_05",
+              "speaker": "nancy",
+              "text": "警长，你需要一束花。街角就有一家花店。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_library_06",
+              "speaker": "hopper",
+              "text": "花？现在？",
+              "audio": "",
+              "gesture": "shrug",
+              "emote": "surprised"
+            },
+            {
+              "id": "c5_library_07",
+              "speaker": "nancy",
+              "text": "相信我。道歉得有点诚意。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c5_marissa",
+            "objective": {
+              "text": "去玛丽莎家借图书馆钥匙",
+              "kind": "reach"
+            }
+          }
+        },
+        {
+          "id": "c5_marissa",
+          "title": "玛丽莎的门廊",
+          "place": "玛丽莎家 · 门廊",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "day"
+          },
+          "field": {
+            "x": -66,
+            "z": -154,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "marissa"
+              },
+              "face": "marissa"
+            },
+            {
+              "id": "marissa",
+              "scan": "claudia",
+              "tint": "#ffd0b0",
+              "at": {
+                "f": 1.8,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 3,
+                "s": -1.2,
+                "face": "hoppper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c5_marissa_01",
+              "speaker": "marissa",
+              "text": "图书馆今天关门。我也需要休息，警长。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_marissa_02",
+              "speaker": "hopper",
+              "text": "玛丽莎，我需要进去。孩子们可能在里面。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_marissa_03",
+              "speaker": "marissa",
+              "text": "你记得我家在哪，却记不住我的电话号码？",
+              "audio": "",
+              "gesture": "point",
+              "emote": "sad"
+            },
+            {
+              "id": "c5_marissa_04",
+              "speaker": "hopper",
+              "text": "……对不起。是我不好。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "sad"
+            },
+            {
+              "id": "c5_marissa_05",
+              "speaker": "marissa",
+              "text": "就这样？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_marissa_06",
+              "speaker": "hopper",
+              "text": "这个周末我请你吃饭。我保证，这次不失约。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c5_marissa_07",
+              "speaker": "marissa",
+              "text": "哼。钥匙拿去。别忘了你说过的话。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "tired"
+            }
+          ],
+          "outcome": {
+            "next": "c5_library_in",
+            "objective": {
+              "text": "回到图书馆，打开大门",
+              "kind": "reach"
+            }
+          }
+        },
+        {
+          "id": "c5_library_in",
+          "title": "指南针指向地下",
+          "place": "霍金斯图书馆 · 大厅",
+          "stage": {
+            "kind": "interior",
+            "room": "library",
+            "w": 12,
+            "d": 8.6,
+            "mood": "night"
+          },
+          "field": {
+            "x": -90,
+            "z": -78,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "dustin"
+              },
+              "face": "dustin"
+            },
+            {
+              "id": "dustin",
+              "scale": 0.88,
+              "look": {
+                "skin": "#c0a084",
+                "hair": "#3a2c20",
+                "shirt": "#4a6a58",
+                "pants": "#333a44",
+                "shoe": "#201d1b"
+              },
+              "at": {
+                "f": 1.9,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 1.4,
+                "s": -1.5,
+                "face": "dustin"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "will",
+              "scale": 0.84,
+              "look": {
+                "skin": "#b08f76",
+                "hair": "#2a211b",
+                "shirt": "#7c6a4a",
+                "pants": "#2e3238",
+                "shoe": "#1b1918"
+              },
+              "at": {
+                "f": 2.6,
+                "s": 1.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c5_library_in_01",
+              "speaker": "dustin",
+              "text": "伙计们！见到你们真是太好了！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "surprised"
+            },
+            {
+              "id": "c5_library_in_02",
+              "speaker": "mike",
+              "text": "达斯汀！你没事吧？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c5_library_in_03",
+              "speaker": "dustin",
+              "text": "实验室那帮疯子切断了电源，把这里围得水泄不通。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_library_in_04",
+              "speaker": "will",
+              "text": "现在呢？他们走了吗？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c5_library_in_05",
+              "speaker": "dustin",
+              "text": "他们撤了。可我的指南针一直指着地下——不是北。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_library_in_06",
+              "speaker": "hopper",
+              "text": "地下？实验室下面还有东西？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "serious"
+            },
+            {
+              "id": "c5_library_in_07",
+              "speaker": "dustin",
+              "text": "有一座掩体，深得离谱。所有新大门都是从那儿冒出来的。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "scared"
+            },
+            {
+              "id": "c5_library_in_08",
+              "speaker": "hopper",
+              "text": "那我们就下去，把源头掐断。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c6_bunker",
+            "objective": {
+              "text": "前往地下掩体入口",
+              "kind": "reach"
+            },
+            "chapter": "ch6"
+          },
+          "chain": true
+        }
+      ]
+    },
+    {
+      "id": "ch6",
+      "num": 6,
+      "title": "九头蛇",
+      "scenes": [
+        {
+          "id": "c6_bunker",
+          "title": "掩体深处",
+          "place": "霍金斯实验室 · 地下掩体",
+          "stage": {
+            "kind": "interior",
+            "room": "bunker",
+            "w": 12,
+            "d": 8.6,
+            "mood": "ud"
+          },
+          "field": {
+            "x": 114,
+            "z": -182,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "dustin"
+              },
+              "face": "dustin"
+            },
+            {
+              "id": "dustin",
+              "scale": 0.88,
+              "look": {
+                "skin": "#c0a084",
+                "hair": "#3a2c20",
+                "shirt": "#4a6a58",
+                "pants": "#333a44",
+                "shoe": "#201d1b"
+              },
+              "at": {
+                "f": 2,
+                "s": 0.5,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "will",
+              "scale": 0.84,
+              "look": {
+                "skin": "#b08f76",
+                "hair": "#2a211b",
+                "shirt": "#7c6a4a",
+                "pants": "#2e3238",
+                "shoe": "#1b1918"
+              },
+              "at": {
+                "f": 1.5,
+                "s": -1.5,
+                "face": "dustin"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2.8,
+                "s": 1.5,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 2.2,
+                "s": -2.2,
+                "face": "will"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c6_bunker_01",
+              "speaker": "dustin",
+              "text": "这地方被什么东西啃过。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_bunker_02",
+              "speaker": "will",
+              "text": "颠倒世界……已经到这里了。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_bunker_03",
+              "speaker": "nancy",
+              "text": "像寄生藤蔓。它在吞噬这栋楼。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "worried"
+            },
+            {
+              "id": "c6_bunker_04",
+              "speaker": "mike",
+              "text": "威尔，你听得到它吗？",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "worried"
+            },
+            {
+              "id": "c6_bunker_05",
+              "speaker": "will",
+              "text": "它在叫……它在等我们。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_bunker_06",
+              "speaker": "hopper",
+              "text": "所有人退到我身后。把能拿的东西都拿上。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c6_bunker_07",
+              "speaker": "dustin",
+              "text": "警长，我有一种很不好的预感。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_bunker_08",
+              "speaker": "hopper",
+              "text": "我也是。走。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            }
+          ],
+          "outcome": {
+            "next": "c6_boss",
+            "objective": {
+              "text": "消灭守卫，关闭大门装置（警长：鼠标左键 / J 攻击）",
+              "kind": "fight",
+              "boss": {
+                "x": 14,
+                "z": 0,
+                "hp": 320,
+                "scale": 1.85
+              },
+              "enemies": [
+                {
+                  "x": 0,
+                  "z": 4,
+                  "hp": 320,
+                  "scale": 1.85,
+                  "boss": true
+                },
+                {
+                  "x": -5,
+                  "z": 7,
+                  "hp": 100
+                },
+                {
+                  "x": 5,
+                  "z": 6,
+                  "hp": 100
+                },
+                {
+                  "x": 0,
+                  "z": -6,
+                  "hp": 100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c6_boss",
+          "title": "魔王倒下之后",
+          "place": "颠倒世界 · 大门废墟",
+          "stage": {
+            "kind": "outdoor",
+            "mood": "ud"
+          },
+          "field": {
+            "x": -162,
+            "z": -50,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "eleven"
+              },
+              "face": "eleven"
+            },
+            {
+              "id": "eleven",
+              "scan": "carla",
+              "tint": "#ffd8d8",
+              "at": {
+                "f": 2,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 1.4,
+                "s": -1.6,
+                "face": "eleven"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "lucas",
+              "scale": 0.84,
+              "look": {
+                "skin": "#9c7457",
+                "hair": "#1c1512",
+                "shirt": "#c8a23a",
+                "pants": "#2c3340",
+                "shoe": "#1c1a18"
+              },
+              "at": {
+                "f": 2.6,
+                "s": -1.3,
+                "face": "eleven"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c6_boss_01",
+              "speaker": "eleven",
+              "text": "它在门后面。我能感觉到。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c6_boss_02",
+              "speaker": "hopper",
+              "text": "小十一？你怎么会在这里？",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "surprised"
+            },
+            {
+              "id": "c6_boss_03",
+              "speaker": "eleven",
+              "text": "我来帮你们。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c6_boss_04",
+              "speaker": "mike",
+              "text": "不！艾尔，太危险了！",
+              "audio": "",
+              "gesture": "point",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_boss_05",
+              "speaker": "eleven",
+              "text": "你们救了我。现在轮到我。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c6_boss_06",
+              "speaker": "hopper",
+              "text": "听着，我们一起把它按回去。你只管关门，别逞强。",
+              "audio": "",
+              "gesture": "point",
+              "emote": "serious"
+            },
+            {
+              "id": "c6_boss_07",
+              "speaker": "eleven",
+              "text": "……好。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "sad"
+            }
+          ],
+          "outcome": {
+            "next": "c6_end",
+            "objective": {
+              "text": "走向大门，和十一一起结束这一切",
+              "kind": "reach"
+            }
+          },
+          "chain": true
+        },
+        {
+          "id": "c6_end",
+          "title": "再见，小十一",
+          "place": "颠倒世界 · 门核",
+          "stage": {
+            "kind": "interior",
+            "room": "lair",
+            "w": 12,
+            "d": 9,
+            "mood": "ud"
+          },
+          "field": {
+            "x": -162,
+            "z": -50,
+            "radius": 7.5
+          },
+          "cast": [
+            {
+              "id": "hopper",
+              "role": "player",
+              "at": {
+                "f": 0,
+                "s": 0,
+                "face": "eleven"
+              },
+              "face": "eleven"
+            },
+            {
+              "id": "eleven",
+              "scan": "carla",
+              "tint": "#ffe0e0",
+              "at": {
+                "f": 2.2,
+                "s": 0.4,
+                "face": "hopper"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "mike",
+              "scan": "mike",
+              "scale": 0.86,
+              "at": {
+                "f": 1.6,
+                "s": -1.7,
+                "face": "eleven"
+              },
+              "face": "hopper"
+            },
+            {
+              "id": "nancy",
+              "scan": "claudia",
+              "tint": "#c8d8ff",
+              "at": {
+                "f": 2.8,
+                "s": -1.4,
+                "face": "eleven"
+              },
+              "face": "hopper"
+            }
+          ],
+          "lines": [
+            {
+              "id": "c6_end_01",
+              "speaker": "narrator",
+              "text": "魔王倒下了，可大门还在张开。裂缝深处传来低沉的鸣响。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c6_end_02",
+              "speaker": "eleven",
+              "text": "门必须关上。只能我来。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c6_end_03",
+              "speaker": "mike",
+              "text": "不！艾尔，别去！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_end_04",
+              "speaker": "eleven",
+              "text": "迈克……朋友，不说谎。",
+              "audio": "",
+              "gesture": "explain",
+              "emote": "sad"
+            },
+            {
+              "id": "c6_end_05",
+              "speaker": "hopper",
+              "text": "孩子——！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_end_06",
+              "speaker": "nancy",
+              "text": "十一！",
+              "audio": "",
+              "gesture": "surprised",
+              "emote": "scared"
+            },
+            {
+              "id": "c6_end_07",
+              "speaker": "narrator",
+              "text": "她转身走向魔王残骸，伸出了手。白光吞没了她，也吞没了那个怪物。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "serious"
+            },
+            {
+              "id": "c6_end_08",
+              "speaker": "narrator",
+              "text": "大地重新安静下来。门关上了。霍金斯得救了。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "sad"
+            },
+            {
+              "id": "c6_end_09",
+              "speaker": "hopper",
+              "text": "……结束了。孩子们，回家吧。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "sad"
+            },
+            {
+              "id": "c6_end_10",
+              "speaker": "narrator",
+              "text": "小十一，再也没有回来。《怪奇物语》第一季 · 完。",
+              "audio": "",
+              "gesture": "stand",
+              "emote": "sad"
+            }
+          ],
+          "outcome": {
+            "ending": true,
+            "endText": "故事到此结束",
+            "endSub": "谨以此作致敬《怪奇物语》第一季"
+          },
+          "chain": true
+        }
+      ]
+    }
+  ]
+}

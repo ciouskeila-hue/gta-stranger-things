@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hawkins — 关卡重建 / 源图对比</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05070a;
+    font-family: -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif; color: #d8e0e8; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  #top { position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 10;
+    display: flex; align-items: center; gap: 14px; padding: 0 16px;
+    background: linear-gradient(180deg, rgba(5,10,16,.96), rgba(5,10,16,.72));
+    border-bottom: 1px solid rgba(120,180,220,.16); }
+  #top .brand { font-size: 12px; letter-spacing: .34em; color: #7fd4ff;
+    text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+  select, button { background: #0e1620; color: #cfe2ee; border: 1px solid rgba(120,180,220,.28);
+    border-radius: 4px; padding: 6px 10px; font-size: 12px; font-family: inherit; cursor: pointer; }
+  select:hover, button:hover { border-color: rgba(127,212,255,.6); }
+  button.on { background: #12354a; border-color: #7fd4ff; color: #bfeaff; }
+  #top .grow { flex: 1; }
+  #top .stat { font-size: 11px; color: #7d8f9e; font-variant-numeric: tabular-nums; }
+
+  /* side-by-side comparison */
+  #cmp { position: fixed; inset: 52px 0 0 0; z-index: 9; display: none;
+    grid-template-columns: 1fr 1fr; background: #05070a; }
+  #cmp.on { display: grid; }
+  #cmp .pane { position: relative; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; border-right: 1px solid rgba(120,180,220,.14);
+    overflow: hidden; }
+  #cmp .pane:last-child { border-right: 0; }
+  #cmp .label { position: absolute; top: 12px; left: 14px; font-size: 10px;
+    letter-spacing: .28em; text-transform: uppercase; color: #7fd4ff; z-index: 2; }
+  #cmp .sub { position: absolute; bottom: 12px; left: 14px; font-size: 10px;
+    color: #6f8393; letter-spacing: .08em; }
+  /* Source sprites are only ~160x104 px. Nearest-neighbour upscaling keeps the
+     tile edges crisp, which is what makes the cell-by-cell match readable. */
+  #src { image-rendering: pixelated; width: 86%; max-height: 80%; object-fit: contain;
+    background: #000; box-shadow: 0 12px 48px rgba(0,0,0,.7);
+    border: 1px solid rgba(120,180,220,.2); }
+  #cmpCanvas { max-width: 92%; max-height: 84%; background: #0a0f14;
+    border: 1px solid rgba(120,180,220,.2); box-shadow: 0 12px 48px rgba(0,0,0,.7); }
+
+  #legend { position: fixed; left: 16px; bottom: 14px; z-index: 10; font-size: 10.5px;
+    color: #6f8393; line-height: 1.9; letter-spacing: .04em; pointer-events: none; }
+  #legend b { color: #9fb4c4; font-weight: 500; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px;
+    margin-right: 6px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="top">
+  <div class="brand">Hawkins · Level Rebuild</div>
+  <select id="locSel"></select>
+  <select id="roomSel"></select>
+  <button id="btnCmp">对比 源图 / 3D</button>
+  <button id="btnTop">俯视</button>
+  <button id="btnFirst">第一人称</button>
+  <div class="grow"></div>
+  <div class="stat" id="stat"></div>
+</div>
+
+<div id="cmp">
+  <div class="pane">
+    <div class="label">Source sprite · 原始资产</div>
+    <img id="src" alt="source room sprite">
+    <div class="sub" id="srcSub"></div>
+  </div>
+  <div class="pane">
+    <div class="label">Rebuilt 3D · 同角度重建</div>
+    <canvas id="cmpCanvas" width="640" height="480"></canvas>
+    <div class="sub" id="cmpSub"></div>
+  </div>
+</div>
+
+<div id="legend">
+  <span class="dot" style="background:#8a7a5c"></span><b>地面</b> — 由源图像素采样<br>
+  <span class="dot" style="background:#2a3240"></span><b>墙体</b> — 源图 #212937 结构色<br>
+  <span class="dot" style="background:#1a2028"></span><b>虚空</b> — 源图黑色区域
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { LEVELS, CELL_M, WALL_H } from './levels.js';
+
+// ---------------------------------------------------------------- renderer
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0f14);
+scene.fog = new THREE.FogExp2(0x0a0f14, 0.012);
+
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.05, 400);
+
+// ---------------------------------------------------------------- lights
+const hemi = new THREE.HemisphereLight(0xbcd6e8, 0x2a2620, 1.05);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff0d6, 2.1);
+sun.position.set(18, 26, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 90;
+scene.add(sun);
+scene.add(sun.target);
+
+const fill = new THREE.DirectionalLight(0x7fb8e8, 0.55);
+fill.position.set(-16, 12, -18);
+scene.add(fill);
+
+// ---------------------------------------------------------------- materials
+function floorTexture(hex) {
+  // Reproduce the source sprite's floor: a 2x2 checkerboard in the sampled
+  // floor colour and a slightly darker sibling. The sprite tiles are exactly
+  // that pattern, so the 3D floor reads as the same material.
+  const c = new THREE.Color(hex);
+  const dark = c.clone().multiplyScalar(0.82);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#' + c.getHexString();
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#' + dark.getHexString();
+  g.fillRect(0, 0, 32, 32);
+  g.fillRect(32, 32, 32, 32);
+  // faint grout line, matching the tile edges visible in the sprites
+  g.strokeStyle = 'rgba(0,0,0,.16)';
+  g.lineWidth = 1;
+  g.strokeRect(0.5, 0.5, 63, 63);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+const wallMat = new THREE.MeshStandardMaterial({
+  color: 0x59636f, roughness: 0.82, metalness: 0.04,
+});
+const slabMat = new THREE.MeshStandardMaterial({
+  color: 0x1d242c, roughness: 0.95, metalness: 0.0,
+});
+
+// ---------------------------------------------------------------- level build
+let levelRoot = new THREE.Group();
+scene.add(levelRoot);
+
+function decodeRLEToGrid(b64, gw, gh) {
+  const bin = atob(b64);
+  const g = new Uint8Array(gw * gh);
+  for (let i = 0; i < g.length && i < bin.length; i++) g[i] = bin.charCodeAt(i);
+  return g;
+}
+
+function buildRoom(room) {
+  const g = new THREE.Group();
+  const { gw, gh } = room;
+  const walk = decodeRLEToGrid(room.walk, gw, gh);
+  const wall = decodeRLEToGrid(room.wall, gw, gh);
+
+  const W = gw * CELL_M, D = gh * CELL_M;
+  // centre the plan on the origin
+  const ox = -W / 2 + CELL_M / 2;
+  const oz = -D / 2 + CELL_M / 2;
+
+  // ---- floor slab: one box, textured with the sampled floor colour ----
+  let minX = gw, maxX = -1, minY = gh, maxY = -1;
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      if (walk[y * gw + x] || wall[y * gw + x]) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return g;
+
+  const tex = floorTexture(room.floor);
+  tex.repeat.set((maxX - minX + 1) * CELL_M / 0.84, (maxY - minY + 1) * CELL_M / 0.84);
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: tex, roughness: 0.74, metalness: 0.03, color: 0xffffff,
+  });
+
+  const fw = (maxX - minX + 1) * CELL_M;
+  const fd = (maxY - minY + 1) * CELL_M;
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.16, fd), floorMat);
+  floor.position.set(ox + (minX + maxX) / 2 * CELL_M, -0.08, oz + (minY + maxY) / 2 * CELL_M);
+  floor.receiveShadow = true;
+  g.add(floor);
+
+  // ---- walls: one InstancedMesh, exact cell placement from the mask ----
+  const cells = [];
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      if (wall[y * gw + x]) cells.push(x, y);
+    }
+  }
+  if (cells.length) {
+    const geo = new THREE.BoxGeometry(CELL_M, WALL_H, CELL_M);
+    const inst = new THREE.InstancedMesh(geo, wallMat, cells.length / 2);
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < cells.length; i += 2) {
+      m.makeTranslation(ox + cells[i] * CELL_M, WALL_H / 2, oz + cells[i + 1] * CELL_M);
+      inst.setMatrixAt(i / 2, m);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    g.add(inst);
+  }
+
+  // ---- thin ceiling slab so the room reads as an interior ----
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.12, fd), slabMat);
+  ceil.position.set(floor.position.x, WALL_H + 0.06, floor.position.z);
+  ceil.receiveShadow = true;
+  g.add(ceil);
+
+  g.userData = { W: fw, D: fd, walk, wall, gw, gh, ox, oz, ceil, floor };
+  return g;
+}
+
+let current = null;
+
+function loadRoom(li, ri) {
+  if (current) { levelRoot.remove(current); }
+  const loc = LEVELS[li];
+  const room = loc.rooms[ri];
+  current = buildRoom(room);
+  levelRoot.add(current);
+  frameCamera(current.userData);
+  updateHUD(loc, room, current);
+}
+
+// ---------------------------------------------------------------- controls
+const state = { yaw: Math.PI * 0.25, pitch: 0.62, dist: 22, auto: true, mode: 'orbit' };
+const target = new THREE.Vector3();
+
+function frameCamera(u) {
+  const span = Math.max(u.W, u.D);
+  state.dist = span * 0.95;
+  target.set(0, 1.4, 0);
+  if (state.mode === 'first') {
+    // stand in the largest open area
+    const { walk, gw, gh, ox, oz } = u;
+    let best = -1, bx = gw / 2, by = gh / 2;
+    for (let y = 2; y < gh - 2; y += 2) {
+      for (let x = 2; x < gw - 2; x += 2) {
+        let open = 0;
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++)
+            if (walk[(y + dy) * gw + (x + dx)]) open++;
+        if (open > best) { best = open; bx = x; by = y; }
+      }
+    }
+    camera.position.set(ox + bx * CELL_M, 1.62, oz + by * CELL_M);
+    state.yaw = Math.PI * 0.25; state.pitch = 0;
+  }
+}
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  state.auto = false;
+  state.dragging = true;
+  state.px = e.clientX; state.py = e.clientY;
+});
+addEventListener('pointerup', () => { state.dragging = false; });
+addEventListener('pointermove', e => {
+  if (!state.dragging) return;
+  const dx = e.clientX - state.px, dy = e.clientY - state.py;
+  state.px = e.clientX; state.py = e.clientY;
+  if (state.mode === 'first') {
+    state.yaw -= dx * 0.005;
+    state.pitch = Math.max(-0.6, Math.min(0.6, state.pitch - dy * 0.004));
+  } else {
+    state.yaw -= dx * 0.006;
+    state.pitch = Math.max(0.08, Math.min(1.45, state.pitch + dy * 0.005));
+  }
+});
+addEventListener('wheel', e => {
+  if (state.mode === 'first') return;
+  state.dist = Math.max(3, Math.min(160, state.dist * (1 + Math.sign(e.deltaY) * 0.12)));
+}, { passive: true });
+
+// WASD walking in first-person mode
+const keys = Object.create(null);
+addEventListener('keydown', e => { keys[e.code] = true; });
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+function updateCamera(dt) {
+  // The ceiling only belongs in first-person; from outside it hides the plan.
+  if (current) current.userData.ceil.visible = (state.mode === 'first');
+
+  if (state.mode === 'first') {
+    const sp = (keys.ShiftLeft ? 5.2 : 2.4) * dt;
+    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+    const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    camera.position.x += (-Math.sin(state.yaw) * f + Math.cos(state.yaw) * s) * sp;
+    camera.position.z += (-Math.cos(state.yaw) * f - Math.sin(state.yaw) * s) * sp;
+    camera.position.y = 1.62;
+    camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+    return;
+  }
+  if (state.auto) state.yaw += dt * 0.11;
+  const r = state.dist;
+  camera.position.set(
+    target.x + Math.sin(state.yaw) * Math.cos(state.pitch) * r,
+    target.y + Math.sin(state.pitch) * r,
+    target.z + Math.cos(state.yaw) * Math.cos(state.pitch) * r
+  );
+  camera.lookAt(target);
+}
+
+// ---------------------------------------------------------------- HUD
+const locSel = document.getElementById('locSel');
+const roomSel = document.getElementById('roomSel');
+const statEl = document.getElementById('stat');
+
+LEVELS.forEach((l, i) => {
+  const o = document.createElement('option');
+  o.value = i; o.textContent = l.location;
+  locSel.appendChild(o);
+});
+
+function fillRooms(li) {
+  roomSel.innerHTML = '';
+  LEVELS[li].rooms.forEach((r, i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = r.name;
+    roomSel.appendChild(o);
+  });
+}
+
+function updateHUD(loc, room, g) {
+  const u = g.userData;
+  let wallCells = 0;
+  for (let i = 0; i < u.wall.length; i++) wallCells += u.wall[i];
+  statEl.textContent =
+    `${u.gw}×${u.gh} 格 · ${u.W.toFixed(1)}×${u.D.toFixed(1)} m · ` +
+    `${wallCells} 墙体实例 · ${loc.rooms.length} 房间`;
+}
+
+locSel.addEventListener('change', () => {
+  fillRooms(+locSel.value);
+  current && levelRoot.remove(current);
+  current = null;
+  loadRoom(+locSel.value, 0);
+});
+roomSel.addEventListener('change', () => loadRoom(+locSel.value, +roomSel.value));
+
+// ---------------------------------------------------------------- comparison
+let cmpOn = false;
+let cmpRenderer = null;
+const cmpEl = document.getElementById('cmp');
+const srcImg = document.getElementById('src');
+const cmpCv = document.getElementById('cmpCanvas');
+
+document.getElementById('btnCmp').addEventListener('click', e => {
+  cmpOn = !cmpOn;
+  cmpEl.classList.toggle('on', cmpOn);
+  e.target.classList.toggle('on', cmpOn);
+  if (cmpOn) renderComparison();
+});
+
+document.getElementById('btnTop').addEventListener('click', e => {
+  state.mode = 'orbit'; state.auto = false;
+  state.pitch = 1.45; state.yaw = 0;
+  state.dist = Math.max(current?.userData.W || 20, current?.userData.D || 20) * 0.78;
+  document.getElementById('btnFirst').classList.remove('on');
+  e.target.classList.add('on');
+});
+
+document.getElementById('btnFirst').addEventListener('click', e => {
+  state.mode = 'first';
+  state.auto = false;
+  if (current) frameCamera(current.userData);
+  document.getElementById('btnTop').classList.remove('on');
+  e.target.classList.add('on');
+});
+
+// Render the current room from directly above into a second canvas, so it can
+// be laid beside the source sprite at the same footprint.
+function renderComparison() {
+  const li = +locSel.value, ri = +roomSel.value;
+  const loc = LEVELS[li], room = loc.rooms[ri];
+  const srcPath = `./assets/buildings/${loc.location}/${room.name}.png`;
+  srcImg.src = srcPath;
+  document.getElementById('srcSub').textContent =
+    `${room.name}.png · ${room.gw * 2}×${room.gh * 2} px · 地面 ${room.floor}`;
+
+  const u = current.userData;
+  const W = cmpCv.width, H = cmpCv.height;
+
+  // Fit the plan so that neither axis clips: start from the width fit, then
+  // grow if the depth would not fit in the frame's height.
+  let vw = u.W * 1.06;
+  let vh = vw * (H / W);
+  if (vh < u.D * 1.06) { vh = u.D * 1.06; vw = vh * (W / H); }
+
+  const ortho = new THREE.OrthographicCamera(-vw / 2, vw / 2, vh / 2, -vh / 2, 0.1, 200);
+  ortho.position.set(0, 60, 0);
+  ortho.up.set(0, 0, -1);
+  ortho.lookAt(0, 0, 0);
+
+  const ceil = u.ceil;
+  const wasVisible = ceil ? ceil.visible : true;
+  if (ceil) ceil.visible = false;   // look down into the room
+
+  // A second, persistent context bound to the comparison canvas. Creating and
+  // disposing one per click would rebuild the shadow map every time and eats
+  // into the browser's WebGL context budget.
+  if (!cmpRenderer) {
+    cmpRenderer = new THREE.WebGLRenderer({ canvas: cmpCv, antialias: true });
+    cmpRenderer.setPixelRatio(1);
+    cmpRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    cmpRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    cmpRenderer.toneMappingExposure = 1.3;
+    cmpRenderer.setClearColor(0x0a0f14, 1);
+    cmpRenderer.shadowMap.enabled = true;
+    cmpRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
+  cmpRenderer.setSize(W, H, false);
+  cmpRenderer.render(scene, ortho);
+
+  if (ceil) ceil.visible = wasVisible;
+
+  document.getElementById('cmpSub').textContent =
+    `正交俯视 · ${u.gw}×${u.gh} 格 · 1 格 = ${CELL_M} m`;
+}
+
+// ---------------------------------------------------------------- loop
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  updateCamera(dt);
+  renderer.render(scene, camera);
+}
+
+// ---------------------------------------------------------------- boot
+const qp = new URLSearchParams(location.search);
+
+// prefer the requested location, else the one with the most rooms
+let startLoc = 0;
+const qLoc = qp.get('loc');
+if (qLoc) {
+  const i = LEVELS.findIndex(l => l.location.toLowerCase() === qLoc.toLowerCase());
+  if (i >= 0) startLoc = i;
+} else {
+  let bestRooms = -1;
+  LEVELS.forEach((l, i) => { if (l.rooms.length > bestRooms) { bestRooms = l.rooms.length; startLoc = i; } });
+}
+locSel.value = startLoc;
+fillRooms(startLoc);
+
+const startRoom = Math.max(0, Math.min(LEVELS[startLoc].rooms.length - 1, parseInt(qp.get('room') || '0', 10) || 0));
+roomSel.value = startRoom;
+loadRoom(startLoc, startRoom);
+
+// ?view=top|first|orbit
+const qView = qp.get('view');
+if (qView === 'top') document.getElementById('btnTop').click();
+else if (qView === 'first') document.getElementById('btnFirst').click();
+else if (qView === 'orbit') { state.auto = false; }
+
+if (qp.get('cmp') === '1') document.getElementById('btnCmp').click();
+
+frame();
+window.__ready = true;</script>
+</body>
+</html>

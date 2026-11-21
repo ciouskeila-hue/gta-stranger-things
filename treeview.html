@@ -1,0 +1,133 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>tree viewer</title>
+<style>
+  html, body { margin: 0; background: #cfd8dd; }
+  #grid { display: block; }
+</style>
+</head>
+<body>
+<canvas id="grid"></canvas>
+<script type="importmap">
+{ "imports": {
+  "three": "/web/vendor/three.module.min.js",
+  "three/addons/": "/tmp_threex/package/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// Render a grid of glTF/GLB models as a single PNG data URL.
+//   ?models=/a.gltf,/b.glb&size=320&views=0,45,90&bg=cfd8dd&scale=1
+const q = new URLSearchParams(location.search);
+const models = (q.get('models') || '').split(',').filter(Boolean);
+const size = +(q.get('size') || 320);
+const views = (q.get('views') || '25').split(',').map(Number);
+const bg = '#' + (q.get('bg') || 'cfd8dd');
+const cols = +(q.get('cols') || Math.min(4, models.length));
+const rows = +(q.get('rows') || Math.ceil(models.length / cols));
+const zoom = +(q.get('zoom') || 1);
+const gridMode = q.get('mode') || 'views';
+
+const W = size * (gridMode === 'sheet' ? 1 : views.length);
+const H = size * (gridMode === 'sheet' ? 1 : views.length);
+
+const canvas = document.getElementById('grid');
+canvas.width = cols * size;
+canvas.height = rows * size;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(cols * size, rows * size, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const loader = new GLTFLoader();
+
+window.__loadModel = async (url) => {
+  const gltf = await loader.loadAsync(url);
+  gltf.scene.traverse(o => {
+    if (o.isMesh) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        m.side = THREE.DoubleSide;
+        if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+      }
+    }
+  });
+  return gltf.scene;
+};
+
+window.__renderOne = (obj, viewDeg, box) => {
+  const scene = new THREE.Scene();
+  const center = box.getCenter(new THREE.Vector3());
+  const radius = box.getSize(new THREE.Vector3()).length() / 2;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x4a4238, 1.4));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2);
+  sun.position.set(4, 7, 5);
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xa8c4dd, 0.9);
+  fill.position.set(-6, 3, -4);
+  scene.add(fill);
+  scene.add(obj);
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.01, radius * 30);
+  const a = viewDeg * Math.PI / 180;
+  const d = radius * 3.0 / zoom;
+  cam.position.set(center.x + Math.sin(a) * d, center.y + d * 0.35, center.z + Math.cos(a) * d);
+  cam.lookAt(center);
+  scene.add(cam);
+  renderer.setClearColor(bg, 1);
+  renderer.render(scene, cam);
+  return true;
+};
+
+window.__renderGrid = async () => {
+  const boxes = [];
+  for (const url of models) {
+    try {
+      const obj = await window.__loadModel(url);
+      const box = new THREE.Box3().setFromObject(obj);
+      boxes.push({ obj, box, url });
+    } catch (e) {
+      boxes.push({ err: String(e && e.message || e), url });
+    }
+  }
+  const cellH = size, cellW = size;
+  renderer.setScissorTest(true);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      const x = c * cellW, y = (rows - 1 - r) * cellH;
+      renderer.setViewport(x, y, cellW, cellH);
+      renderer.setScissor(x, y, cellW, cellH);
+      renderer.setClearColor(bg, 1);
+      renderer.clear();
+      if (i >= boxes.length) continue;
+      const b = boxes[i];
+      if (b.err) {
+        // draw nothing; caller inspects window.__errors
+        continue;
+      }
+      window.__renderOne(b.obj, parseFloat(q.get('view') || '25'), b.box);
+    }
+  }
+  window.__errors = boxes.filter(b => b.err).map(b => b.url + ': ' + b.err);
+  window.__boxes = boxes.filter(b => !b.err).map(b => ({
+    url: b.url,
+    min: b.box.min.toArray().map(v => +v.toFixed(3)),
+    max: b.box.max.toArray().map(v => +v.toFixed(3)),
+  }));
+  window.__tris = boxes.filter(b => !b.err).map(b => {
+    let t = 0;
+    b.obj.traverse(o => { if (o.isMesh && o.geometry.index) t += o.geometry.index.count / 3; });
+    return { url: b.url, tris: t };
+  });
+  window.__png = canvas.toDataURL('image/png');
+  return true;
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,6878 @@
+[
+ {
+  "header": "MiddleSchoolVertical / SchoolBell",
+  "chapter": null,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It rings every 3 seconds, weird.",
+    "chapter": null,
+    "scene": "MiddleSchoolVertical / SchoolBell"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolVertical / ObjectSchoolDoor",
+  "chapter": null,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's locked. I need another Keycard.",
+    "chapter": null,
+    "scene": "MiddleSchoolVertical / ObjectSchoolDoor"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / Telephone",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's late. This better be good.",
+    "chapter": 1,
+    "scene": "HopperIntroInside / Telephone"
+   },
+   {
+    "speaker": "Flo",
+    "text": "Emergency, chief. Four children have gone missing. It's that Byers boy and his friends.",
+    "chapter": 1,
+    "scene": "HopperIntroInside / Telephone"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Okay, Flo. I'll look into it.",
+    "chapter": 1,
+    "scene": "HopperIntroInside / Telephone"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / Telephone",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Who ya gonna call?",
+    "chapter": 1,
+    "scene": "HopperIntroInside / Telephone"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroOutside / OfficerPowell",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "We got a tip that some kid was spotted poking around that lab on Randolph.",
+    "chapter": 1,
+    "scene": "HopperIntroOutside / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLabNight / OfficerPowell",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "Take this Keycard, you'll need it to get inside.",
+    "chapter": 1,
+    "scene": "HawkinsLabNight / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLabNight / OfficerPowell",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "I'll be out here if you need me, chief.",
+    "chapter": 1,
+    "scene": "HawkinsLabNight / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLabNight / ObjectSchoolDoor",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Looks like it's locked. Better get the Keycard from Powell.",
+    "chapter": 1,
+    "scene": "HawkinsLabNight / ObjectSchoolDoor"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / Telephone",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Who ya gonna call?",
+    "chapter": 1,
+    "scene": "HopperIntroInside_ReEnter / Telephone"
+   }
+  ]
+ },
+ {
+  "header": "LucasCollectible",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "What are you doing here, kid?",
+    "chapter": 1,
+    "scene": "LucasCollectible"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "We gotta stop the scientist running this place. He's evil! I'm coming to help.",
+    "chapter": 1,
+    "scene": "LucasCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Lucas has joined the party! Tap Hopper's face on your menu bar to switch characters.",
+    "chapter": 1,
+    "scene": "LucasCollectible"
+   }
+  ]
+ },
+ {
+  "header": "Eggo000_Collect",
+  "chapter": 1,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 1,
+    "scene": "Eggo000_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Okay, kid. Where are your friends?",
+    "chapter": 1,
+    "scene": "Eggo000_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "I don't know. I got separated after those guards showed up.",
+    "chapter": 1,
+    "scene": "Eggo000_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "Maybe Mike's sister knows. I bet she's hanging out with that douchebag Steve over at his house.",
+    "chapter": 1,
+    "scene": "Eggo000_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "That's northeast of here. Let's get out of this lab and go there.",
+    "chapter": 1,
+    "scene": "Eggo000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap4B / Steve",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Chief, you gotta help me. It's Nancy, she just... disappeared in the woods!",
+    "chapter": 2,
+    "scene": "WorldMap4B / Steve"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Calm down. What direction was she headed?",
+    "chapter": 2,
+    "scene": "WorldMap4B / Steve"
+   },
+   {
+    "speaker": "Steve",
+    "text": "Nancy ran into the woods down the dirt path. Please, find her!",
+    "chapter": 2,
+    "scene": "WorldMap4B / Steve"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap4B / Steve",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Why are you talking to me? Go find Nancy!",
+    "chapter": 2,
+    "scene": "WorldMap4B / Steve"
+   }
+  ]
+ },
+ {
+  "header": "UpsidedownPortalMirkwood",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "Whoa! Is this a Gate to the Upside Down?",
+    "chapter": 2,
+    "scene": "UpsidedownPortalMirkwood"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Yeah. I bet this is where Nancy went.",
+    "chapter": 2,
+    "scene": "UpsidedownPortalMirkwood"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "Well? What are we waiting for? We need to go rescue her!",
+    "chapter": 2,
+    "scene": "UpsidedownPortalMirkwood"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "That place is toxic. We can't go in there without a Hazmat suit.",
+    "chapter": 2,
+    "scene": "UpsidedownPortalMirkwood"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "The Morgue in town has some suits we can use.",
+    "chapter": 2,
+    "scene": "UpsidedownPortalMirkwood"
+   }
+  ]
+ },
+ {
+  "header": "UpsideDownGeneric",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "That place is toxic. We can't go in there without a Hazmat suit.",
+    "chapter": 2,
+    "scene": "UpsideDownGeneric"
+   }
+  ]
+ },
+ {
+  "header": "HazmatSuit_Collect",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "This should protect me in the Upside Down.",
+    "chapter": 2,
+    "scene": "HazmatSuit_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "Cool, is there one for me?",
+    "chapter": 2,
+    "scene": "HazmatSuit_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Sorry, adults only. Let's get back to the Gate and find Nancy.",
+    "chapter": 2,
+    "scene": "HazmatSuit_Collect"
+   }
+  ]
+ },
+ {
+  "header": "UpsidedownPortalMirkwood",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "That Gate is creepy. You gonna be okay?",
+    "chapter": 2,
+    "scene": "UpsidedownPortalMirkwood"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Don't sweat it, kid. I've done this before.",
+    "chapter": 2,
+    "scene": "UpsidedownPortalMirkwood"
+   }
+  ]
+ },
+ {
+  "header": "NancyCollectible",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "Were you hiding from those lab jerks, too?",
+    "chapter": 2,
+    "scene": "NancyCollectible"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "I saw a Gate and I thought, maybe Barb... Then, these guys all showed up, so I hid.",
+    "chapter": 2,
+    "scene": "NancyCollectible"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "We need to stop the guards in this forest. They're definitely up to no good.",
+    "chapter": 2,
+    "scene": "NancyCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Nancy has joined the party! Tap your character's face on your menu bar to switch characters.",
+    "chapter": 2,
+    "scene": "NancyCollectible"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap4B / Steve",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Nancy! Thank goodness you're safe.",
+    "chapter": 2,
+    "scene": "WorldMap4B / Steve"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "It's okay, Steve. I'm fine. I'm going to be helping the Chief for a while.",
+    "chapter": 2,
+    "scene": "WorldMap4B / Steve"
+   }
+  ]
+ },
+ {
+  "header": "Eggo001_Collect",
+  "chapter": 2,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 2,
+    "scene": "Eggo001_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Nancy, do you know where your brother is?",
+    "chapter": 2,
+    "scene": "Eggo001_Collect"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "He's been spending time after school using that radio... trying to contact Eleven.",
+    "chapter": 2,
+    "scene": "Eggo001_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "What are we waiting for? Let's go.",
+    "chapter": 2,
+    "scene": "Eggo001_Collect"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "Is Mike in trouble? I'm coming to the middle school with you.",
+    "chapter": 2,
+    "scene": "Eggo001_Collect"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "No school today, kids. Apparently, there's a gas leak.",
+    "chapter": 3,
+    "scene": "MrClarke"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "No way! Chief, those repairmen in the white van...",
+    "chapter": 3,
+    "scene": "MrClarke"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Thanks for the heads up. Stay out here, Mr. Clarke, for your own safety.",
+    "chapter": 3,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap2C / Van",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "You know that gas leak is bull, right?",
+    "chapter": 3,
+    "scene": "WorldMap2C / Van"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Gee, you think so?",
+    "chapter": 3,
+    "scene": "WorldMap2C / Van"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "Let's find a way inside. Mike might still be in there.",
+    "chapter": 3,
+    "scene": "WorldMap2C / Van"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolUD / HamRadio",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Is someone speaking Russian?",
+    "chapter": 3,
+    "scene": "MiddleSchoolUD / HamRadio"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / HamRadio",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "Hello, Australia! Over!",
+    "chapter": 3,
+    "scene": "MiddleSchoolDungeon / HamRadio"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / HamRadio",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "Hello, can anyone hear me? It's cold... and dark.",
+    "chapter": 3,
+    "scene": "MiddleSchoolDungeon / HamRadio"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "Mike? We're coming, we'll find you!",
+    "chapter": 3,
+    "scene": "MiddleSchoolDungeon / HamRadio"
+   }
+  ]
+ },
+ {
+  "header": "MikeCollectible",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "Mike, you idiot! What are you doing here?",
+    "chapter": 3,
+    "scene": "MikeCollectible"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "You're an idiot, too! Weren't you doing the same thing?",
+    "chapter": 3,
+    "scene": "MikeCollectible"
+   },
+   {
+    "speaker": "Mike",
+    "text": "I was on the radio when the Gate appeared. I thought it was El.",
+    "chapter": 3,
+    "scene": "MikeCollectible"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Look, we can decide who the idiot is once we find our way out of here.",
+    "chapter": 3,
+    "scene": "MikeCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Mike has joined the party! Tap your character's face on your menu bar to switch characters.",
+    "chapter": 3,
+    "scene": "MikeCollectible"
+   }
+  ]
+ },
+ {
+  "header": "TeachStun",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "If we can get that guy to stand still maybe he can keep the door open.",
+    "chapter": 3,
+    "scene": "TeachStun"
+   },
+   {
+    "speaker": "Mike",
+    "text": "My super-deluxe floodlight might blind him for a bit.",
+    "chapter": 3,
+    "scene": "TeachStun"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Tap on an enemy as Mike to temporarily stun them. Enemies stunned on pressure plates can trigger them.",
+    "chapter": 3,
+    "scene": "TeachStun"
+   }
+  ]
+ },
+ {
+  "header": "Eggo002_Collect",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "You guys totally bailed on me!",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   },
+   {
+    "speaker": "Mike",
+    "text": "We didn't bail. We were performing reconnaissance!",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   },
+   {
+    "speaker": "Will",
+    "text": "*radio static* Mayday, mayday! Is anyone there?",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   },
+   {
+    "speaker": "Will",
+    "text": "I'm ***** the sewers. There's ******** water. I'm trapped. Help!",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Will, this is the Chief. Hang on, kid! We're coming to get you.",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   },
+   {
+    "speaker": "Mike",
+    "text": "I can get there right away on my bike!",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Tap the Bike button as Mike to switch to Bike Mode. You can move extra fast, but can't attack.",
+    "chapter": 3,
+    "scene": "Eggo002_Collect"
+   }
+  ]
+ },
+ {
+  "header": "BossSchoolDoor",
+  "chapter": 3,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "No way am I going out there again! There's probably another van waiting for me.",
+    "chapter": 3,
+    "scene": "BossSchoolDoor"
+   }
+  ]
+ },
+ {
+  "header": "SewerLocked",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "We need dynamite to blow up the Sewer door.",
+    "chapter": 4,
+    "scene": "SewerLocked"
+   }
+  ]
+ },
+ {
+  "header": "SewerLocked",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "How do we get in? The door is sealed and we can't fit in that pipe.",
+    "chapter": 4,
+    "scene": "SewerLocked"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "We blow it up. With dynamite.",
+    "chapter": 4,
+    "scene": "SewerLocked"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "I suppose you have some in your backpack?",
+    "chapter": 4,
+    "scene": "SewerLocked"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "The quarry. There's dynamite at the quarry.",
+    "chapter": 4,
+    "scene": "SewerLocked"
+   }
+  ]
+ },
+ {
+  "header": "SewerLocked",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's locked. Why would anyone want to break into the sewers?",
+    "chapter": 4,
+    "scene": "SewerLocked"
+   }
+  ]
+ },
+ {
+  "header": "Dynamite_Collect",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "Dynamite. Awesome!",
+    "chapter": 4,
+    "scene": "Dynamite_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "I'll hold onto this. Let's get back to the Sewer entrance.",
+    "chapter": 4,
+    "scene": "Dynamite_Collect"
+   }
+  ]
+ },
+ {
+  "header": "SewerExplode",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "All right... everybody stand back!",
+    "chapter": 4,
+    "scene": "SewerExplode"
+   }
+  ]
+ },
+ {
+  "header": "Plunger",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "All right... everybody stand back!",
+    "chapter": 4,
+    "scene": "Plunger"
+   }
+  ]
+ },
+ {
+  "header": "WillCollectible",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "Thanks, guys... I got stuck here after the water started rushing too fast.",
+    "chapter": 4,
+    "scene": "WillCollectible"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Let's get out of here. Where is Dustin?",
+    "chapter": 4,
+    "scene": "WillCollectible"
+   },
+   {
+    "speaker": "Will",
+    "text": "Wait! There's a crazy guard down here. He's gone nuts and is attacking everything!",
+    "chapter": 4,
+    "scene": "WillCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Will has joined the party! Tap your character's face on your menu bar to switch characters.",
+    "chapter": 4,
+    "scene": "WillCollectible"
+   }
+  ]
+ },
+ {
+  "header": "Eggo003_Collect",
+  "chapter": 4,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 4,
+    "scene": "Eggo003_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "Holy #@&&#37;, were those grenades?",
+    "chapter": 4,
+    "scene": "Eggo003_Collect"
+   },
+   {
+    "speaker": "Mike",
+    "text": "This is getting heavy.",
+    "chapter": 4,
+    "scene": "Eggo003_Collect"
+   },
+   {
+    "speaker": "Will",
+    "text": "We should find Dustin. He was following his compass. He said it pointed him to the Library.",
+    "chapter": 4,
+    "scene": "Eggo003_Collect"
+   }
+  ]
+ },
+ {
+  "header": "LibraryEntrance",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "This place is locked up. How do we get in?",
+    "chapter": 5,
+    "scene": "LibraryEntrance"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "I know a way, but it won't be fun. Come on, the librarian's house is nearby.",
+    "chapter": 5,
+    "scene": "LibraryEntrance"
+   }
+  ]
+ },
+ {
+  "header": "LibraryEntrance",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "We need to talk to the librarian to get inside.",
+    "chapter": 5,
+    "scene": "LibraryEntrance"
+   }
+  ]
+ },
+ {
+  "header": "LibraryEntrance",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This place is locked up tight.",
+    "chapter": 5,
+    "scene": "LibraryEntrance"
+   }
+  ]
+ },
+ {
+  "header": "Marissa",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Marissa",
+    "text": "The Library is closed. A girl has to have a day off once in awhile.",
+    "chapter": 5,
+    "scene": "Marissa"
+   }
+  ]
+ },
+ {
+  "header": "Marissa",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Marissa",
+    "text": "Don't forget to call me, Hop.",
+    "chapter": 5,
+    "scene": "Marissa"
+   }
+  ]
+ },
+ {
+  "header": "Marissa",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Marissa",
+    "text": "Tell you what, Hop. Give me real apology, and I'll give you the key.",
+    "chapter": 5,
+    "scene": "Marissa"
+   }
+  ]
+ },
+ {
+  "header": "Marissa",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Marissa",
+    "text": "So you remember where my house is, but not my phone number?",
+    "chapter": 5,
+    "scene": "Marissa"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "We, uhh need to get into the Library. Could you give us a hand?",
+    "chapter": 5,
+    "scene": "Marissa"
+   },
+   {
+    "speaker": "Marissa",
+    "text": "Tell you what, Hop. Give me real apology, and I'll give you the key.",
+    "chapter": 5,
+    "scene": "Marissa"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "The librarian? You're going to need some flowers. There's a place around the corner.",
+    "chapter": 5,
+    "scene": "Marissa"
+   }
+  ]
+ },
+ {
+  "header": "Quest.TalkMarissa2.Collected",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "These flowers look perfect. Ready for that apology, Chief?",
+    "chapter": 5,
+    "scene": "Quest.TalkMarissa2.Collected"
+   }
+  ]
+ },
+ {
+  "header": "QuestFlowers_Collect",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "These flowers look perfect. Ready for that apology, Chief?",
+    "chapter": 5,
+    "scene": "QuestFlowers_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Marissa",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Marissa",
+    "text": "Come crawling back? Well, what do you have to say for yourself?",
+    "chapter": 5,
+    "scene": "Marissa"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "Look... I'm really sorry. I'll call you this weekend. I promise.",
+    "chapter": 5,
+    "scene": "Marissa"
+   },
+   {
+    "speaker": "Marissa",
+    "text": "Hmph. All right, this Library Key should get you inside. Don't forget.",
+    "chapter": 5,
+    "scene": "Marissa"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / LockedDoor",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Closed for restocking",
+    "chapter": 5,
+    "scene": "WorldMap3B / LockedDoor"
+   }
+  ]
+ },
+ {
+  "header": "DustinCollectible",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Dustin",
+    "text": "Guys! Holy crap am I glad it's you.",
+    "chapter": 5,
+    "scene": "DustinCollectible"
+   },
+   {
+    "speaker": "Mike",
+    "text": "What's going on. Why is it dark?",
+    "chapter": 5,
+    "scene": "DustinCollectible"
+   },
+   {
+    "speaker": "Dustin",
+    "text": "Those psychos from the lab cut the power and surrounded the place.",
+    "chapter": 5,
+    "scene": "DustinCollectible"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "There are too many of them. We have to get out of here without being spotted.",
+    "chapter": 5,
+    "scene": "DustinCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Dustin has joined the party! Tap your character's face on your menu bar to switch characters.",
+    "chapter": 5,
+    "scene": "DustinCollectible"
+   }
+  ]
+ },
+ {
+  "header": "Library / TeachPudding",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "How are we gonna get past those guys? They aren't moving.",
+    "chapter": 5,
+    "scene": "Library / TeachPudding"
+   },
+   {
+    "speaker": "Dustin",
+    "text": "Everybody loves pudding! I'll bet I can draw them out with some from my pack.",
+    "chapter": 5,
+    "scene": "Library / TeachPudding"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Tap the Pudding button as Dustin then tap again on the ground to toss a pudding and lure away enemies.",
+    "chapter": 5,
+    "scene": "Library / TeachPudding"
+   }
+  ]
+ },
+ {
+  "header": "Eggo004_Collect",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 5,
+    "scene": "Eggo004_Collect"
+   },
+   {
+    "speaker": "Dustin",
+    "text": "You guys, this is major. We have to go back to the lab. There must be something there.",
+    "chapter": 5,
+    "scene": "Eggo004_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "The Chief and I were in the Lab, we didn't see anything.",
+    "chapter": 5,
+    "scene": "Eggo004_Collect"
+   },
+   {
+    "speaker": "Mike",
+    "text": "The Upside Down is the problem. The original Gate was there. Did you find it?",
+    "chapter": 5,
+    "scene": "Eggo004_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "There's another building - a bunker. It goes deep underground.",
+    "chapter": 5,
+    "scene": "Eggo004_Collect"
+   },
+   {
+    "speaker": "Mike",
+    "text": "We have to go there. We have to stop whatever is making all these new Gates appear.",
+    "chapter": 5,
+    "scene": "Eggo004_Collect"
+   }
+  ]
+ },
+ {
+  "header": "BookReturn",
+  "chapter": 5,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "There are 5 Overdue Books. Find all 5 and return them for a reward. -- Marissa",
+    "chapter": 5,
+    "scene": "BookReturn"
+   }
+  ]
+ },
+ {
+  "header": "Eggo005_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 6,
+    "scene": "Eggo005_Collect"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "What was that thing? Was it creating the Gates?",
+    "chapter": 6,
+    "scene": "Eggo005_Collect"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "Is that it? Did we beat the monster?",
+    "chapter": 6,
+    "scene": "Eggo005_Collect"
+   },
+   {
+    "speaker": "Mike",
+    "text": "I can't believe it! We won!",
+    "chapter": 6,
+    "scene": "Eggo005_Collect"
+   },
+   {
+    "speaker": "Will",
+    "text": "Yeah... it's  gone... for now.",
+    "chapter": 6,
+    "scene": "Eggo005_Collect"
+   },
+   {
+    "speaker": "Dustin",
+    "text": "You guys, that was awesome!",
+    "chapter": 6,
+    "scene": "Eggo005_Collect"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "All right. Let's get you kids home.",
+    "chapter": 6,
+    "scene": "Eggo005_Collect"
+   }
+  ]
+ },
+ {
+  "header": "UDCreep",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Dustin",
+    "text": "What's up with this place? Someone made a gnarly mess down here.",
+    "chapter": 6,
+    "scene": "UDCreep"
+   },
+   {
+    "speaker": "Will",
+    "text": "It's like the Upside Down is... here.",
+    "chapter": 6,
+    "scene": "UDCreep"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "This is bad. It's taking over like some sort of parasite.",
+    "chapter": 6,
+    "scene": "UDCreep"
+   },
+   {
+    "speaker": "Dustin",
+    "text": "I've got a bad feeling about this.",
+    "chapter": 6,
+    "scene": "UDCreep"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "You look like you've been banged up. Here, let me help you.",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Oh my, are you hurt? Here, I think I've got some bandages around here somewhere.",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Oh, thank you! Now I can prepare next week's test.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Excellent! You know, I can't imagine TVs working without Cathode Ray Tubes. Can you?",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "I've got a problem. I think a student has stolen my teacher's edition science book.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   },
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Please, return my textbook if you find it.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "Quest.BookEm.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Advanced Science: Teacher's Edition. The name Scott Clarke is written on the inside.",
+    "chapter": 6,
+    "scene": "Quest.BookEm.Collected"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Please, return my textbook if you find it.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Do you know what a Cathode Ray Tube is? It's the technology behind your television.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   },
+   {
+    "speaker": "Mr. Clarke",
+    "text": "I would like to run an experiment with one in class.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   },
+   {
+    "speaker": "Mr. Clarke",
+    "text": "If you find a Cathode Ray Tube, please bring me one.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "Quest.DownTheTubes.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Cathode Ray Tube! Mr. Clarke might like to see this.",
+    "chapter": 6,
+    "scene": "Quest.DownTheTubes.Collected"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "If you find a Cathode Ray Tube, please bring me one.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Chief, do you have any idea what's going on in the school?",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Eleanor, was it? Tell me, how is Sweden?",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "The School is closed while that gas leak gets fixed.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "I look forward to seeing you in my classroom.",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "MrClarke",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mr. Clarke",
+    "text": "Are you boys ready for next week's test?",
+    "chapter": 6,
+    "scene": "MrClarke"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Where are they? I'm going to be late for work!",
+    "chapter": 6,
+    "scene": "Joyce"
+   },
+   {
+    "speaker": "Joyce",
+    "text": "... OH! Don't sneak up on me like that. But since you're here...",
+    "chapter": 6,
+    "scene": "Joyce"
+   },
+   {
+    "speaker": "Joyce",
+    "text": "I've misplaced my keys. I NEED to find them. If you see them, can you return them to me?",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Quest.OffKey.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A Keychain. There's a photo of Will and Jonathan Byers attached.",
+    "chapter": 6,
+    "scene": "Quest.OffKey.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Ahh, thanks. I was going crazy looking for these.",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "I've misplaced my keys. I NEED to find them. If you see them, can you return them to me?",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Boys, I know it's crazy, but this stupid phone has shorted out again.",
+    "chapter": 6,
+    "scene": "Joyce"
+   },
+   {
+    "speaker": "Joyce",
+    "text": "Can you please go to the store and buy me another phone?",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Quest.CallMe.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've got a brand new Phone! Now to find someone who has been having phone trouble.",
+    "chapter": 6,
+    "scene": "Quest.CallMe.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "You're a lifesaver! I wouldn't want to miss a call from Bob.",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Can you please go to the store and buy me another phone?",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "I was taking some outdoor photography and I must have misplaced my UV filter when I was packing up.",
+    "chapter": 6,
+    "scene": "Jonathan"
+   },
+   {
+    "speaker": "Jonathan",
+    "text": "If you find my Lens Filter, could you return it to me?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Quest.NoFilter.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Lens Filter for a fancy camera. The initials \"JB\" are on the edge.",
+    "chapter": 6,
+    "scene": "Quest.NoFilter.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "Hey, thanks. Now I can finish my photography project.",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "If you find my Lens Filter, could you return it to me?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "Uhh, hey there. Do you have any tapes? I wanted to make a mixtape for a... friend.",
+    "chapter": 6,
+    "scene": "Jonathan"
+   },
+   {
+    "speaker": "Jonathan",
+    "text": "If you find a Blank Cassette, could you bring it by?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Quest.MixAndMatch.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A Blank Cassette. Maybe someone with some life-changing music can make a tape with it.",
+    "chapter": 6,
+    "scene": "Quest.MixAndMatch.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "Here you go. So, who is this tape for?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   },
+   {
+    "speaker": "Jonathan",
+    "text": "Nancy? Nobody! It's no big deal... really.",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "If you find a Blank Cassette, could you bring it by?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "I hate to ask, but I'm working on a casserole for dinner and the kids used the last of the milk.",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   },
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Could you stop by the store and get me a Carton of Milk?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "Quest.ItDoesABodyGood.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This Carton of Milk has Will's face on it. How fresh is it exactly?",
+    "chapter": 6,
+    "scene": "Quest.ItDoesABodyGood.Collected"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Thanks. If you see the kids can you let them know dinner will be ready at seven?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Could you stop by the store and get me a Carton of Milk?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Mike wanted to carve a jack-o-lantern, but I went to the store and they were completely out of pumpkins!",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   },
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "If you find a fresh Pumpkin, could you bring one by?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "Quest.JackOLanterns.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Strangely, this seems to be the only Pumpkin that hasn't gone bad.",
+    "chapter": 6,
+    "scene": "Quest.JackOLanterns.Collected"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Thank you! Mike wanted to carve that \"Slimeball\" character from that ghost movie into this.",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "If you find a fresh Pumpkin, could you bring one by?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Have you heard about the latest toy craze?",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   },
+   {
+    "speaker": "Clerk",
+    "text": "They're a bunch of vehicles that turn into robots!",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   },
+   {
+    "speaker": "Clerk",
+    "text": "Let me know if you find one of those Robot Toys.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "Quest.MoreThanMeetsTheEye.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Is it a truck or a Robot Toy? Either way, keep it in the box so it appreciates in value!",
+    "chapter": 6,
+    "scene": "Quest.MoreThanMeetsTheEye.Collected"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "This is great! I'll bet this toy will be valuable someday.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Let me know if you find one of those Robot Toys.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Are you a fan of video games?",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   },
+   {
+    "speaker": "Clerk",
+    "text": "I heard there's a video game so bad, every copy was taken to the dump.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   },
+   {
+    "speaker": "Clerk",
+    "text": "Let me know if you find a copy of that Game Cartridge.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "Quest.SubTerrestrial.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Game Cartridge starring an alien from a popular movie.",
+    "chapter": 6,
+    "scene": "Quest.SubTerrestrial.Collected"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Thanks! I bet this will be a collector's item someday.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Let me know if you find a copy of that Game Cartridge.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Look - we don't have any Eggos, I swear!",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Sorry, we're sold out of Eggos today.",
+    "chapter": 6,
+    "scene": "GroceryStore / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "FlowerShop / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "We just got a fresh batch of roses from the greenhouse!",
+    "chapter": 6,
+    "scene": "FlowerShop / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "What are you reading there, Flo?",
+    "chapter": 6,
+    "scene": "Flo"
+   },
+   {
+    "speaker": "Flo",
+    "text": "Oh, this? I'm a sucker for a good love story. I'm looking for a new book, though.",
+    "chapter": 6,
+    "scene": "Flo"
+   },
+   {
+    "speaker": "Flo",
+    "text": "If you find a good Romance Novel, could you let me know?",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "Quest.LoveInPaperback.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A Romance Novel with a busty lady and long-haired hunk on the cover.",
+    "chapter": 6,
+    "scene": "Quest.LoveInPaperback.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Flo",
+    "text": "How sweet of you. I know it's silly, but I just can't get enough of these romance novels.",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Flo",
+    "text": "If you find a good Romance Novel, could you let me know?",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Flo",
+    "text": "I've almost got everything ready for our Halloween party. Just one thing...",
+    "chapter": 6,
+    "scene": "Flo"
+   },
+   {
+    "speaker": "Flo",
+    "text": "I'd like a Rubber Skeleton to decorate the room. Would you pick one up, Chief?",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "Quest.ABoneToPick.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This Rubber Skeleton would make a perfect Halloween Decoration.",
+    "chapter": 6,
+    "scene": "Quest.ABoneToPick.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Flo",
+    "text": "Chief, should we expect you at the Halloween party this year?",
+    "chapter": 6,
+    "scene": "Flo"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "If there's food, I'll be there.",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Flo",
+    "text": "I'd like a Rubber Skeleton to decorate the room. Would you pick one up, Chief?",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "This is a little embarrassing. I seem to have lost my badge a while back.",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   },
+   {
+    "speaker": "Callahan",
+    "text": "It probably happened when I fell on some rocks searching for those kids at the quarry.",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   },
+   {
+    "speaker": "Callahan",
+    "text": "If you find my Police Badge, I really need it back.",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "Quest.Badges.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Police Badge. The name \"Callahan\" is printed on it.",
+    "chapter": 6,
+    "scene": "Quest.Badges.Collected"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "Thanks, a lot! Oh, and don't let Powell know about this, okay?",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "If you find my Police Badge, I really need it back.",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "That Hawkins Lab place is making space lasers, I just know it.",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   },
+   {
+    "speaker": "Callahan",
+    "text": "If you find any proof, like a Blueprint or something, can you bring it to me?",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "Quest.LaserFocused.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Blueprint for one of the Lab's defense lasers. Callahan might like to see this.",
+    "chapter": 6,
+    "scene": "Quest.LaserFocused.Collected"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "It's a space laser, I knew it! Powell is gonna flip when he sees this!",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "If you find any proof, like a Blueprint or something, can you bring it to me?",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "Hey Chief, the brakes on the squad car have been squeaking lately.",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   },
+   {
+    "speaker": "Callahan",
+    "text": "Could we get some new Brake Pads for the squad car?",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "Quest.CallahanBrakePads.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Some shiny new Brake Pads. They fit a standard police vehicle.",
+    "chapter": 6,
+    "scene": "Quest.CallahanBrakePads.Collected"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "Hey, this is great. Although there's no guarantee on the box.",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "Could we get some new Brake Pads for the squad car?",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Did you want something, Steve?",
+    "chapter": 6,
+    "scene": "Steve"
+   },
+   {
+    "speaker": "Steve",
+    "text": "Yeah, I was thinking about asking Nancy to the movies tonight.",
+    "chapter": 6,
+    "scene": "Steve"
+   },
+   {
+    "speaker": "Steve",
+    "text": "Can you stop by The Hawk and get me Movie Tickets?",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "Quest.TicketHawking.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Two Movie Tickets. These would be great for a date night.",
+    "chapter": 6,
+    "scene": "Quest.TicketHawking.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Awesome. Nancy, what do you say? Are you up for a movie later tonight?",
+    "chapter": 6,
+    "scene": "Steve"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "Sure, I guess I can study tomorrow night.",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Can you stop by The Hawk and get me Movie Tickets?",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Hey, I'm working on a little shop project and I need something.",
+    "chapter": 6,
+    "scene": "Steve"
+   },
+   {
+    "speaker": "Steve",
+    "text": "Could you bring me some large Nails for my project?",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "Quest.NailedIt.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A bunch of large Nails. Useful if you are doing some carpentry.",
+    "chapter": 6,
+    "scene": "Quest.NailedIt.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Hey Nancy, you got a minute?",
+    "chapter": 6,
+    "scene": "Steve"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "Sure Steve, whats up?",
+    "chapter": 6,
+    "scene": "Steve"
+   },
+   {
+    "speaker": "Steve",
+    "text": "Look, I don't know what you're doing, but I know I couldn't stop you if I tried.",
+    "chapter": 6,
+    "scene": "Steve"
+   },
+   {
+    "speaker": "Steve",
+    "text": "I made this for you. You take care of yourself, okay?",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Could you bring me some large Nails for my project?",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "Melvald",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Melvald",
+    "text": "I care about Joyce, but during all that trouble last year, well, she ran up quite a bill here.",
+    "chapter": 6,
+    "scene": "Melvald"
+   },
+   {
+    "speaker": "Melvald",
+    "text": "Funny thing is, I can't seem to find the shop's ledger from that time.",
+    "chapter": 6,
+    "scene": "Melvald"
+   },
+   {
+    "speaker": "Melvald",
+    "text": "If you happen to find my Ledger, could you bring it back to me?",
+    "chapter": 6,
+    "scene": "Melvald"
+   }
+  ]
+ },
+ {
+  "header": "Quest.TabOut.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It looks like some sort of shop Ledger. Somebody sold a lot of Christmas lights.",
+    "chapter": 6,
+    "scene": "Quest.TabOut.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Melvald",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Melvald",
+    "text": "I'm grateful for this. I'll remind Joyce about the bill... eventually.",
+    "chapter": 6,
+    "scene": "Melvald"
+   }
+  ]
+ },
+ {
+  "header": "Melvald",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Melvald",
+    "text": "If you happen to find my Ledger, could you bring it back to me?",
+    "chapter": 6,
+    "scene": "Melvald"
+   }
+  ]
+ },
+ {
+  "header": "HuntingCampingClerk",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hunting Clerk",
+    "text": "I saw you staring - admiring my taxidermy work, ain't ya?",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   },
+   {
+    "speaker": "Hunting Clerk",
+    "text": "The thing is, I have a couple of carcasses in back. I need something to preserve them right quick.",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   },
+   {
+    "speaker": "Hunting Clerk",
+    "text": "You wouldn't happen to know where I could get a large Bag of Salt, would you?",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   }
+  ]
+ },
+ {
+  "header": "Quest.OldSalt.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A huge Bag of Salt. Enough to preserve a large carcass of some sort.",
+    "chapter": 6,
+    "scene": "Quest.OldSalt.Collected"
+   }
+  ]
+ },
+ {
+  "header": "HuntingCampingClerk",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hunting Clerk",
+    "text": "I appreciate ya. You want to come on back and see me work?",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Uhhh, no thanks.",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   }
+  ]
+ },
+ {
+  "header": "HuntingCampingClerk",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hunting Clerk",
+    "text": "You wouldn't happen to know where I could get a large Bag of Salt, would you?",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   }
+  ]
+ },
+ {
+  "header": "TommyH",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "Ugh, what you want, Nancy?",
+    "chapter": 6,
+    "scene": "TommyH"
+   },
+   {
+    "speaker": "Tommy H.",
+    "text": "Calm down, Carol. Hey, Nancy, your douche of a boyfriend has my property. He kept it after the party.",
+    "chapter": 6,
+    "scene": "TommyH"
+   },
+   {
+    "speaker": "Tommy H.",
+    "text": "Get me my Pocket Knife back from Steve's house.",
+    "chapter": 6,
+    "scene": "TommyH"
+   }
+  ]
+ },
+ {
+  "header": "Quest.CutAndRun.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Pocket Knife. The name \"Tommy\" is written on it.",
+    "chapter": 6,
+    "scene": "Quest.CutAndRun.Collected"
+   }
+  ]
+ },
+ {
+  "header": "TommyH",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Tommy H.",
+    "text": "Thanks. Oh, and Nancy, tell your boyfriend to watch his back.",
+    "chapter": 6,
+    "scene": "TommyH"
+   }
+  ]
+ },
+ {
+  "header": "TommyH",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Tommy H.",
+    "text": "Get me my Pocket Knife back from Steve's house.",
+    "chapter": 6,
+    "scene": "TommyH"
+   }
+  ]
+ },
+ {
+  "header": "TommyH",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Tommy H.",
+    "text": "Hey, kid. Making out with my woman here has made me a bit thirsty.",
+    "chapter": 6,
+    "scene": "TommyH"
+   },
+   {
+    "speaker": "Tommy H.",
+    "text": "Bring me a Bottle of Pop and I'll make it worth your while.",
+    "chapter": 6,
+    "scene": "TommyH"
+   }
+  ]
+ },
+ {
+  "header": "Quest.PopQuiz.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "An old Bottle of Pop. Top it off with some water and it will look good as new.",
+    "chapter": 6,
+    "scene": "Quest.PopQuiz.Collected"
+   }
+  ]
+ },
+ {
+  "header": "TommyH",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Tommy H.",
+    "text": "The pop is a bit flat, but good enough. Now get out of here. We need some \"alone time.\"",
+    "chapter": 6,
+    "scene": "TommyH"
+   }
+  ]
+ },
+ {
+  "header": "TommyH",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Tommy H.",
+    "text": "Bring me a Bottle of Pop and I'll make it worth your while.",
+    "chapter": 6,
+    "scene": "TommyH"
+   }
+  ]
+ },
+ {
+  "header": "TommyH",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Tommy H.",
+    "text": "Back off. I'm kind of busy here at the moment.",
+    "chapter": 6,
+    "scene": "TommyH"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "Tommy - my hair! It took me an hour to do this morning!",
+    "chapter": 6,
+    "scene": "Carol"
+   },
+   {
+    "speaker": "Tommy H.",
+    "text": "I don't know why you bother, Carol. You know I'm just gonna mess it up again.",
+    "chapter": 6,
+    "scene": "Carol"
+   },
+   {
+    "speaker": "Carol",
+    "text": "I need to fix this. Could you bring me some Hair Spray? It's an emergency.",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "Quest.FullBodied.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A can of Hair Spray. With Plenty of CFCs for extra hold and body.",
+    "chapter": 6,
+    "scene": "Quest.FullBodied.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "Only one can? I guess this will last a couple of days.",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "I need to fix this. Could you bring me some Hair Spray? It's an emergency.",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "Dammit, I'm all out of my favorite lipstick.",
+    "chapter": 6,
+    "scene": "Carol"
+   },
+   {
+    "speaker": "Tommy H.",
+    "text": "That's because I sucked it all off your face!",
+    "chapter": 6,
+    "scene": "Carol"
+   },
+   {
+    "speaker": "Carol",
+    "text": "Oh, shut up, Tommy!",
+    "chapter": 6,
+    "scene": "Carol"
+   },
+   {
+    "speaker": "Carol",
+    "text": "Could you be a doll and get me some new Lipstick? Pleeeease? And make sure it's pink!",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "Quest.UglyInPink.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a tube of pink Lipstick. Knock off the dirty bits and nobody will notice.",
+    "chapter": 6,
+    "scene": "Quest.UglyInPink.Collected"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "Well, it's not my brand, but it will have do to. Thanks, I guess... What's the smell?",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "Could you be a doll and get me some new Lipstick? Pleeeease? And make sure it's pink!",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolGirl",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jennfer",
+    "text": "I'm glad you're okay.",
+    "chapter": 6,
+    "scene": "MiddleSchoolGirl"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "Waiting out here all night, I never had a chance to get breakfast.",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   },
+   {
+    "speaker": "Powell",
+    "text": "I'd sure appreciate it if you could bring by some Donuts.",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "Quest.DirtyDozen.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Delicious Donuts! The local police might appreciate these as a pick-me-up.",
+    "chapter": 6,
+    "scene": "Quest.DirtyDozen.Collected"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "Thanks a lot. Say, I found this science thing out here. It looks important.",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "I'd sure appreciate it if you could bring by some Donuts.",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "I hate to admit this, but I misplaced my cuffs while searching the woods last night.",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   },
+   {
+    "speaker": "Powell",
+    "text": "If you find my Handcuffs, I really need them back.",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "Quest.OffTheCuff.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Handcuffs... Hopefully these were misplaced by a police officer - hopefully.",
+    "chapter": 6,
+    "scene": "Quest.OffTheCuff.Collected"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "Thanks for finding these. And uh, don't tell Callahan I lost them, okay?",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "If you find my Handcuffs, I really need them back.",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "MaxCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Hey, I'm Max. I'm new in town.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Mike",
+    "text": "Wait - you're THE Max? The one who's been beating all the high scores?",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Mike",
+    "text": "Wow, I just thought you'd be...",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Max",
+    "text": "What, a boy?",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "Girls can play video games, too, Michael!",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Mike",
+    "text": "Sorry. Look, we're on a mission. It's important. Why don't you come with us?",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Max",
+    "text": "Maybe... but first you're going to need to earn my help.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Max",
+    "text": "I could use some more practice mastering my gaming skills at home.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Max",
+    "text": "Bring me a new Joystick for my game console.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   }
+  ]
+ },
+ {
+  "header": "Quest.NewKid1.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a new Joystick. Maybe with enough practice on this you can get the high score.",
+    "chapter": 6,
+    "scene": "Quest.NewKid1.Collected"
+   }
+  ]
+ },
+ {
+  "header": "MaxCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Thanks! Heh, I'll get my top score even higher after this.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   }
+  ]
+ },
+ {
+  "header": "MaxCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Bring me a new Joystick for my game console.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   }
+  ]
+ },
+ {
+  "header": "MaxCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Look, I'd come with you, but my board is busted.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Max",
+    "text": "Find me a Skateboard Wheel, and I'll consider joining up with you.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   }
+  ]
+ },
+ {
+  "header": "Quest.NewKid2.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Skateboard Wheel. Now to find a skater friend that needs one.",
+    "chapter": 6,
+    "scene": "Quest.NewKid2.Collected"
+   }
+  ]
+ },
+ {
+  "header": "MaxCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Rad, now I can fix my board!",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "Max",
+    "text": "Alright, I guess I'll hang out with you.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Max has joined the party! Tap your character's face on your menu bar to switch characters.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   }
+  ]
+ },
+ {
+  "header": "MaxCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Find me a Skateboard Wheel, and I'll consider joining up with you.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   }
+  ]
+ },
+ {
+  "header": "MaxCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Alright, I guess I'll hang out with you.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Max has joined the party! Tap your character's face on your menu bar to switch characters.",
+    "chapter": 6,
+    "scene": "MaxCollectible"
+   }
+  ]
+ },
+ {
+  "header": "FlowerShop / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Have you heard of the latest craze?",
+    "chapter": 6,
+    "scene": "FlowerShop / Shopkeeper01"
+   },
+   {
+    "speaker": "Clerk",
+    "text": "There's this colored cube that is a tough puzzle.",
+    "chapter": 6,
+    "scene": "FlowerShop / Shopkeeper01"
+   },
+   {
+    "speaker": "Clerk",
+    "text": "If you can get your hands on a Rubix Cube I'll make it worth your while.",
+    "chapter": 6,
+    "scene": "FlowerShop / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "Quest.HipToBeCube.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's a Rubix Cube. And what luck, it's already solved!",
+    "chapter": 6,
+    "scene": "Quest.HipToBeCube.Collected"
+   }
+  ]
+ },
+ {
+  "header": "FlowerShop / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "Thanks! Wow, this looks tough. It's gonna take me a while to figure this out.",
+    "chapter": 6,
+    "scene": "FlowerShop / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "FlowerShop / Shopkeeper01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Clerk",
+    "text": "If you can get your hands on a Rubix Cube I'll make it worth your while.",
+    "chapter": 6,
+    "scene": "FlowerShop / Shopkeeper01"
+   }
+  ]
+ },
+ {
+  "header": "TheatreAttendant",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Theater Attendant",
+    "text": "We had some more vandals spray graffiti on the building.",
+    "chapter": 6,
+    "scene": "TheatreAttendant"
+   },
+   {
+    "speaker": "Theater Attendant",
+    "text": "Could you find me a Scrub Brush to clean up the graffiti?",
+    "chapter": 6,
+    "scene": "TheatreAttendant"
+   }
+  ]
+ },
+ {
+  "header": "Quest.DirtyDeeds.Collected",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a Scrub Brush, perfect for cleaning up the graffiti of misguided vandals.",
+    "chapter": 6,
+    "scene": "Quest.DirtyDeeds.Collected"
+   }
+  ]
+ },
+ {
+  "header": "TheatreAttendant",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Theater Attendant",
+    "text": "Thanks! You wouldn't happen to know who keeps doing this, would you?",
+    "chapter": 6,
+    "scene": "TheatreAttendant"
+   }
+  ]
+ },
+ {
+  "header": "TheatreAttendant",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Theater Attendant",
+    "text": "Could you find me a Scrub Brush to clean up the graffiti?",
+    "chapter": 6,
+    "scene": "TheatreAttendant"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "Need any help with the search, Chief?",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3D / OfficerPowell",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Powell",
+    "text": "Shouldn't you be getting home?",
+    "chapter": 6,
+    "scene": "WorldMap3D / OfficerPowell"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Hi, Hop. What are you doing here?",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Remind me to call the doctor and get that cough of yours checked out.",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "I haven't seen you before. Are you new in town?",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Joyce",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Joyce",
+    "text": "Hey there, is Will with you?",
+    "chapter": 6,
+    "scene": "Joyce"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "Hi, Chief. Is everything okay?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "Make sure you get home on time tonight. Don't make Mom worry.",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "Hey, Nancy. How's it going?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "Are you a friend of Will's?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "Jonathan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jonathan",
+    "text": "How is Will doing?",
+    "chapter": 6,
+    "scene": "Jonathan"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "What do you need, Chief? Are the kids in trouble?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Is everything okay? You know you can talk to me.",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Is everything okay? You know you can talk to me.",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Hello, are you one of Mike's friends?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "Hello, are you one of Mike's friends?",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "MrsWheeler",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mrs. Wheeler",
+    "text": "There's food in the refrigerator if you're hungry.",
+    "chapter": 6,
+    "scene": "MrsWheeler"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "Have you found those kids yet?",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "OfficerCallahan",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Callahan",
+    "text": "What's the matter, bike get stolen or something?",
+    "chapter": 6,
+    "scene": "OfficerCallahan"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Take care of yourself, Nance.",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Man, I can't wait for Halloween. I've got the best costume.",
+    "chapter": 6,
+    "scene": "Steve"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolGirl",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jennfer",
+    "text": "I'm glad you're okay.",
+    "chapter": 6,
+    "scene": "MiddleSchoolGirl"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolGirl",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Jennfer",
+    "text": "Is Will with you?",
+    "chapter": 6,
+    "scene": "MiddleSchoolGirl"
+   }
+  ]
+ },
+ {
+  "header": "Melvald",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Melvald",
+    "text": "Tell your mother, thank you for working this weekend.",
+    "chapter": 6,
+    "scene": "Melvald"
+   }
+  ]
+ },
+ {
+  "header": "Melvald",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Melvald",
+    "text": "We have a new line of telephones in this week.",
+    "chapter": 6,
+    "scene": "Melvald"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "What do you want Miss Perfect?",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "Carol",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Carol",
+    "text": "*sigh* What do you want?",
+    "chapter": 6,
+    "scene": "Carol"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Flo",
+    "text": "Have you found all of those missing boys yet?",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "Flo",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Flo",
+    "text": "Have you told your parents where you are?",
+    "chapter": 6,
+    "scene": "Flo"
+   }
+  ]
+ },
+ {
+  "header": "HuntingCampingClerk",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hunting Clerk",
+    "text": "Hunt any monsters lately?",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   }
+  ]
+ },
+ {
+  "header": "HuntingCampingClerk",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hunting Clerk",
+    "text": "Our Army Surplus sale is back.",
+    "chapter": 6,
+    "scene": "HuntingCampingClerk"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap4B / Steve",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Man, I can't wait for Halloween. I've got the best costume.",
+    "chapter": 6,
+    "scene": "WorldMap4B / Steve"
+   }
+  ]
+ },
+ {
+  "header": "Tentacle",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to hurt every tentacle at once to get rid of them for good.",
+    "chapter": 6,
+    "scene": "Tentacle"
+   }
+  ]
+ },
+ {
+  "header": "UpsidedownPortalMirkwood",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Better let me handle this.",
+    "chapter": 6,
+    "scene": "UpsidedownPortalMirkwood"
+   }
+  ]
+ },
+ {
+  "header": "UpsidedownPortalMiddleschool",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Better let me handle this.",
+    "chapter": 6,
+    "scene": "UpsidedownPortalMiddleschool"
+   }
+  ]
+ },
+ {
+  "header": "UpsidedownPortalMiddleschool",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Yeah. I bet this is where Nancy went.",
+    "chapter": 6,
+    "scene": "UpsidedownPortalMiddleschool"
+   }
+  ]
+ },
+ {
+  "header": "Van",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I can't get past this right now.",
+    "chapter": 6,
+    "scene": "Van"
+   }
+  ]
+ },
+ {
+  "header": "Sawhorse",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I can't get past this right now.",
+    "chapter": 6,
+    "scene": "Sawhorse"
+   }
+  ]
+ },
+ {
+  "header": "SawhorseLocked",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I can't get past this right now.",
+    "chapter": 6,
+    "scene": "SawhorseLocked"
+   }
+  ]
+ },
+ {
+  "header": "ObjectSchoolDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's locked. I need a Keycard to open it.",
+    "chapter": 6,
+    "scene": "ObjectSchoolDoor"
+   }
+  ]
+ },
+ {
+  "header": "BunkerDoorKeycard",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's locked. I need a Keycard to open it.",
+    "chapter": 6,
+    "scene": "BunkerDoorKeycard"
+   }
+  ]
+ },
+ {
+  "header": "ObjectSchoolDoorNoKeycard",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "There must be a switch to open this nearby.",
+    "chapter": 6,
+    "scene": "ObjectSchoolDoorNoKeycard"
+   }
+  ]
+ },
+ {
+  "header": "BossDoorSplit",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "There must be a switch to open this nearby.",
+    "chapter": 6,
+    "scene": "BossDoorSplit"
+   }
+  ]
+ },
+ {
+  "header": "GateSwitch",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "There must be a switch to open this nearby.",
+    "chapter": 6,
+    "scene": "GateSwitch"
+   }
+  ]
+ },
+ {
+  "header": "GateDouble",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "There must be a switch to open this nearby.",
+    "chapter": 6,
+    "scene": "GateDouble"
+   }
+  ]
+ },
+ {
+  "header": "LibraryInsideDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This door seems to be barricaded.",
+    "chapter": 6,
+    "scene": "LibraryInsideDoor"
+   }
+  ]
+ },
+ {
+  "header": "ObjectSchoolDoorEnemyRoom",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to defeat all the enemies before it will open.",
+    "chapter": 6,
+    "scene": "ObjectSchoolDoorEnemyRoom"
+   }
+  ]
+ },
+ {
+  "header": "GateEnemyRoom",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to defeat all the enemies before it will open.",
+    "chapter": 6,
+    "scene": "GateEnemyRoom"
+   }
+  ]
+ },
+ {
+  "header": "Gate",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's locked. I need a Keycard to open it.",
+    "chapter": 6,
+    "scene": "Gate"
+   }
+  ]
+ },
+ {
+  "header": "GateSewer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "It's locked. I need a Keycard to open it.",
+    "chapter": 6,
+    "scene": "GateSewer"
+   }
+  ]
+ },
+ {
+  "header": "BreakableLog",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "BreakableLog"
+   }
+  ]
+ },
+ {
+  "header": "BreakableLogSmall",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "BreakableLogSmall"
+   }
+  ]
+ },
+ {
+  "header": "CaveDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "CaveDoor"
+   }
+  ]
+ },
+ {
+  "header": "WillPipe",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "No way I'm fitting in there.",
+    "chapter": 6,
+    "scene": "WillPipe"
+   }
+  ]
+ },
+ {
+  "header": "SewersNancyDoorDouble",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "SewersNancyDoorDouble"
+   }
+  ]
+ },
+ {
+  "header": "InteriorNancyDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "InteriorNancyDoor"
+   }
+  ]
+ },
+ {
+  "header": "SewersNancyDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "SewersNancyDoor"
+   }
+  ]
+ },
+ {
+  "header": "BunkerNancyDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "BunkerNancyDoor"
+   }
+  ]
+ },
+ {
+  "header": "BikeRamp",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Need to find someone who can do a sweet jump over this ramp.",
+    "chapter": 6,
+    "scene": "BikeRamp"
+   }
+  ]
+ },
+ {
+  "header": "Beehive",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I can't reach that.",
+    "chapter": 6,
+    "scene": "Beehive"
+   }
+  ]
+ },
+ {
+  "header": "Pinecone",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I can't reach that.",
+    "chapter": 6,
+    "scene": "Pinecone"
+   }
+  ]
+ },
+ {
+  "header": "LaserMirror",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Some kind of rotating mirror. It must be controlled by a switch around here.",
+    "chapter": 6,
+    "scene": "LaserMirror"
+   }
+  ]
+ },
+ {
+  "header": "ElevenPool",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Maybe if I had some crazy psychic powers I could use this.",
+    "chapter": 6,
+    "scene": "ElevenPool"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap4C / QuarrySign",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "- Danger! Rockslide Area -",
+    "chapter": 6,
+    "scene": "WorldMap4C / QuarrySign"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "I bet if I'm careful I could take a shortcut down here.",
+    "chapter": 6,
+    "scene": "WorldMap4C / QuarrySign"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / ObjectSchoolDoorHoppersHouse",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I should answer the phone.",
+    "chapter": 6,
+    "scene": "HopperIntroInside / ObjectSchoolDoorHoppersHouse"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I chose the wrong week to quit smoking.",
+    "chapter": 6,
+    "scene": "HopperIntroInside / Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / TV2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Nothing's on. It's too late.",
+    "chapter": 6,
+    "scene": "HopperIntroInside / TV2"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / Leftovers",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I'll clean up tomorrow.",
+    "chapter": 6,
+    "scene": "HopperIntroInside / Leftovers"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / WallClock1b",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "1:30? Where can I get coffee at this hour?",
+    "chapter": 6,
+    "scene": "HopperIntroInside / WallClock1b"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's just the yellow pages.",
+    "chapter": 6,
+    "scene": "HopperIntroInside / Book1"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / Book2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "My Athletics Demonstrated swimsuit editions.",
+    "chapter": 6,
+    "scene": "HopperIntroInside / Book2"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I should throw out these old TV Guides.",
+    "chapter": 6,
+    "scene": "HopperIntroInside / Book3"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I chose the wrong week to quit smoking.",
+    "chapter": 6,
+    "scene": "HopperIntroInside_ReEnter / Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / TV2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Nothing's on. It's too late.",
+    "chapter": 6,
+    "scene": "HopperIntroInside_ReEnter / TV2"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / Leftovers",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I'll clean up tomorrow.",
+    "chapter": 6,
+    "scene": "HopperIntroInside_ReEnter / Leftovers"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / WallClock1b",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "1:30? Where can I get coffee at this hour?",
+    "chapter": 6,
+    "scene": "HopperIntroInside_ReEnter / WallClock1b"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's just the yellow pages.",
+    "chapter": 6,
+    "scene": "HopperIntroInside_ReEnter / Book1"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / Book2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "My Athletics Demonstrated swimsuit editions.",
+    "chapter": 6,
+    "scene": "HopperIntroInside_ReEnter / Book2"
+   }
+  ]
+ },
+ {
+  "header": "HopperIntroInside_ReEnter / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I should throw out these old TV Guides.",
+    "chapter": 6,
+    "scene": "HopperIntroInside_ReEnter / Book3"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I chose the wrong week to quit smoking.",
+    "chapter": 6,
+    "scene": "HopperHome / Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "These buddy cop shows are so inaccurate.",
+    "chapter": 6,
+    "scene": "HopperHome / TV"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Leftovers",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I'll clean up tomorrow.",
+    "chapter": 6,
+    "scene": "HopperHome / Leftovers"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / WallClock1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's 5 o'clock somewhere.",
+    "chapter": 6,
+    "scene": "HopperHome / WallClock1"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's just the yellow pages.",
+    "chapter": 6,
+    "scene": "HopperHome / Book1"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Book2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "My Athletics Demonstrated swimsuit editions.",
+    "chapter": 6,
+    "scene": "HopperHome / Book2"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I should throw out these old TV Guides.",
+    "chapter": 6,
+    "scene": "HopperHome / Book3"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "My favorite music video is on.",
+    "chapter": 6,
+    "scene": "HopperHome / TV"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Eleven",
+    "text": "They're here...",
+    "chapter": 6,
+    "scene": "HopperHome / TV"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "They're here...",
+    "chapter": 6,
+    "scene": "HopperHome / TV"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Telephone",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Boooooop....",
+    "chapter": 6,
+    "scene": "HopperHome / Telephone"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Telephone",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Who ya gonna call?",
+    "chapter": 6,
+    "scene": "HopperHome / Telephone"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That explains one of the smells in here...",
+    "chapter": 6,
+    "scene": "HopperHome / Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "When do cartoons come on?",
+    "chapter": 6,
+    "scene": "HopperHome / TV"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Leftovers",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Gross, Hopper.",
+    "chapter": 6,
+    "scene": "HopperHome / Leftovers"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / WallClock1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I should be in class.",
+    "chapter": 6,
+    "scene": "HopperHome / WallClock1"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A phone book. At least something in here isn't trash.",
+    "chapter": 6,
+    "scene": "HopperHome / Book1"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Book2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Wow, Hopper has quite the collection.",
+    "chapter": 6,
+    "scene": "HopperHome / Book2"
+   }
+  ]
+ },
+ {
+  "header": "HopperHome / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This looks like a fire hazard.",
+    "chapter": 6,
+    "scene": "HopperHome / Book3"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The new security lasers have been installed. Make sure to switch them off when navigating the lab.",
+    "chapter": 6,
+    "scene": "HawkinsLab / Computer"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / Computer2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The new guards we hired are tough, but they're just as dumb. I saw one of the big guys walk right into a security laser yesterday.",
+    "chapter": 6,
+    "scene": "HawkinsLab / Computer2"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Tell them to spend less time flexing their muscles and more time paying attention to their surroundings.",
+    "chapter": 6,
+    "scene": "HawkinsLab / Computer2"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / LabDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "We gotta stop the scientist running this place. He's evil!",
+    "chapter": 6,
+    "scene": "HawkinsLab / LabDoor"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / LabDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I still have work to do here.",
+    "chapter": 6,
+    "scene": "HawkinsLab / LabDoor"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / HawkinsNancyDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find someone who can break this.",
+    "chapter": 6,
+    "scene": "HawkinsLab / HawkinsNancyDoor"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / HazardSign03",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Warning: Laser Security Grid",
+    "chapter": 6,
+    "scene": "HawkinsLab / HazardSign03"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / Telephone",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Who ya gonna call?",
+    "chapter": 6,
+    "scene": "HawkinsLab / Telephone"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "These buddy cop shows are so inaccurate.",
+    "chapter": 6,
+    "scene": "HawkinsLab / TV"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "My favorite music video is on.",
+    "chapter": 6,
+    "scene": "HawkinsLab / TV"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Eleven",
+    "text": "They're here...",
+    "chapter": 6,
+    "scene": "HawkinsLab / TV"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "They're here...",
+    "chapter": 6,
+    "scene": "HawkinsLab / TV"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "When do cartoons come on?",
+    "chapter": 6,
+    "scene": "HawkinsLab / TV"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "A book on theoretical physics.",
+    "chapter": 6,
+    "scene": "HawkinsLab / Book1"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / Book2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Just some old magazines.",
+    "chapter": 6,
+    "scene": "HawkinsLab / Book2"
+   }
+  ]
+ },
+ {
+  "header": "HawkinsLab / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Books on human psychology and neurobiology.",
+    "chapter": 6,
+    "scene": "HawkinsLab / Book3"
+   }
+  ]
+ },
+ {
+  "header": "ForestMaze / HazardSign03",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Caution: Hungry Bear DO NOT RELEASE -- Hawkins Security",
+    "chapter": 6,
+    "scene": "ForestMaze / HazardSign03"
+   }
+  ]
+ },
+ {
+  "header": "ForestMaze / Poster01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Attention Guards: Bear Trap defenses will reset automatically -- Hawkins Lab",
+    "chapter": 6,
+    "scene": "ForestMaze / Poster01"
+   }
+  ]
+ },
+ {
+  "header": "ForestMaze / BearTrap",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "There must be some way to disarm this.",
+    "chapter": 6,
+    "scene": "ForestMaze / BearTrap"
+   }
+  ]
+ },
+ {
+  "header": "ForestMaze / Bramble",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This is too dense for a bat.",
+    "chapter": 6,
+    "scene": "ForestMaze / Bramble"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I'm no good at these games.",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "How are these games educational?",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I should have bought more wagon tongues.",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Aww, a snake bite again?",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Oops, I bought too many lemons.",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Hmm, is it better to buy 48 paper cups or 100?",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I don't like these machines.",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Computer",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Another high score for me!",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Computer"
+   }
+  ]
+ },
+ {
+  "header": "MiddleSchoolDungeon / Note",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Dude, I think our school is haunted. I smashed one of those dumb video carts into the wall and busted it good.",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Note"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Then I turned around it was right back where it started! Weird.",
+    "chapter": 6,
+    "scene": "MiddleSchoolDungeon / Note"
+   }
+  ]
+ },
+ {
+  "header": "Sewers / HazardSign01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "I wish I had my chemistry flash cards.",
+    "chapter": 6,
+    "scene": "Sewers / HazardSign01"
+   }
+  ]
+ },
+ {
+  "header": "Sewers / HazardSign01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Some sort of dangerous chemical.",
+    "chapter": 6,
+    "scene": "Sewers / HazardSign01"
+   }
+  ]
+ },
+ {
+  "header": "Sewers / HazardSign02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "Flammable and inflammable mean the same thing?",
+    "chapter": 6,
+    "scene": "Sewers / HazardSign02"
+   }
+  ]
+ },
+ {
+  "header": "Sewers / HazardSign02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I don't want to think about what might ignite down here.",
+    "chapter": 6,
+    "scene": "Sewers / HazardSign02"
+   }
+  ]
+ },
+ {
+  "header": "Sewers / HazardSign03",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Caution: Rushing Water -- Hawkins Water and Sewer Authority",
+    "chapter": 6,
+    "scene": "Sewers / HazardSign03"
+   }
+  ]
+ },
+ {
+  "header": "Library / BookStack",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "Library / BookStack"
+   }
+  ]
+ },
+ {
+  "header": "Library / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "Library / Book1"
+   }
+  ]
+ },
+ {
+  "header": "Library / Book2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "Library / Book2"
+   }
+  ]
+ },
+ {
+  "header": "Library / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "Library / Book3"
+   }
+  ]
+ },
+ {
+  "header": "LibraryLit / BookStack",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "LibraryLit / BookStack"
+   }
+  ]
+ },
+ {
+  "header": "LibraryLit / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "LibraryLit / Book1"
+   }
+  ]
+ },
+ {
+  "header": "LibraryLit / Book2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "LibraryLit / Book2"
+   }
+  ]
+ },
+ {
+  "header": "LibraryLit / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Someone has been doing a lot of research here.",
+    "chapter": 6,
+    "scene": "LibraryLit / Book3"
+   }
+  ]
+ },
+ {
+  "header": "Elevator",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I need to find the button that calls this elevator.",
+    "chapter": 6,
+    "scene": "Elevator"
+   }
+  ]
+ },
+ {
+  "header": "BunkerDoor",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "There must be a switch to open this nearby.",
+    "chapter": 6,
+    "scene": "BunkerDoor"
+   }
+  ]
+ },
+ {
+  "header": "LabBunker / BunkerConsole",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I'll bet one of these lasers could destroy this.",
+    "chapter": 6,
+    "scene": "LabBunker / BunkerConsole"
+   }
+  ]
+ },
+ {
+  "header": "Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I chose the wrong week to quit smoking.",
+    "chapter": 6,
+    "scene": "Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Gross.",
+    "chapter": 6,
+    "scene": "Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Just say \"NO\" to smoking.",
+    "chapter": 6,
+    "scene": "Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Just say \"NO\" to smoking.",
+    "chapter": 6,
+    "scene": "Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "Ashtray",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Winners don't use cigarettes.",
+    "chapter": 6,
+    "scene": "Ashtray"
+   }
+  ]
+ },
+ {
+  "header": "Morgue / Poster01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Please remember, I need to be present for ALL autopsies that are performed. I won't have any more foul-ups like the one with that Byers boy. --Gary",
+    "chapter": 6,
+    "scene": "Morgue / Poster01"
+   }
+  ]
+ },
+ {
+  "header": "DnDBoard",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "Aw man, we didn't have time to finish my campaign.",
+    "chapter": 6,
+    "scene": "DnDBoard"
+   }
+  ]
+ },
+ {
+  "header": "DnDBoard",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "I rolled an 18!",
+    "chapter": 6,
+    "scene": "DnDBoard"
+   }
+  ]
+ },
+ {
+  "header": "DnDBoard",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This is no time for games.",
+    "chapter": 6,
+    "scene": "DnDBoard"
+   }
+  ]
+ },
+ {
+  "header": "Spaceship",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "This is my spaceship. It's from one of my favorite movies.",
+    "chapter": 6,
+    "scene": "Spaceship"
+   }
+  ]
+ },
+ {
+  "header": "Spaceship",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Eleven",
+    "text": "Want me to make this fly?",
+    "chapter": 6,
+    "scene": "Spaceship"
+   }
+  ]
+ },
+ {
+  "header": "Spaceship",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's a toy spaceship.",
+    "chapter": 6,
+    "scene": "Spaceship"
+   }
+  ]
+ },
+ {
+  "header": "Spaceship",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "It's a toy spaceship.",
+    "chapter": 6,
+    "scene": "Spaceship"
+   }
+  ]
+ },
+ {
+  "header": "Spaceship",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Cool spaceship toy.",
+    "chapter": 6,
+    "scene": "Spaceship"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "These are my favorite comics.",
+    "chapter": 6,
+    "scene": "CastleByers / Book3"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Dustin",
+    "text": "Man, I can't believe you won that comic from me.",
+    "chapter": 6,
+    "scene": "CastleByers / Book3"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "Cool, this comic is my favorite!",
+    "chapter": 6,
+    "scene": "CastleByers / Book3"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "Cool, this comic is my favorite!",
+    "chapter": 6,
+    "scene": "CastleByers / Book3"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "Cool, this comic is my favorite!",
+    "chapter": 6,
+    "scene": "CastleByers / Book3"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That's a lot of comic books.",
+    "chapter": 6,
+    "scene": "CastleByers / Book3"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Drawing",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "I saw this. In the sky.",
+    "chapter": 6,
+    "scene": "CastleByers / Drawing"
+   }
+  ]
+ },
+ {
+  "header": "CastleByers / Drawing",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Creepy drawing.",
+    "chapter": 6,
+    "scene": "CastleByers / Drawing"
+   }
+  ]
+ },
+ {
+  "header": "ByersHouse / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "These are my favorite comics.",
+    "chapter": 6,
+    "scene": "ByersHouse / Book1"
+   }
+  ]
+ },
+ {
+  "header": "ByersHouse / Book1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That's a lot of comic books.",
+    "chapter": 6,
+    "scene": "ByersHouse / Book1"
+   }
+  ]
+ },
+ {
+  "header": "ByersHouse / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Will",
+    "text": "These are my favorite comics.",
+    "chapter": 6,
+    "scene": "ByersHouse / Book3"
+   }
+  ]
+ },
+ {
+  "header": "ByersHouse / Book3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That's a lot of comic books.",
+    "chapter": 6,
+    "scene": "ByersHouse / Book3"
+   }
+  ]
+ },
+ {
+  "header": "ByersHouse / ABCWall",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Did somebody have trouble learning their ABC's?",
+    "chapter": 6,
+    "scene": "ByersHouse / ABCWall"
+   }
+  ]
+ },
+ {
+  "header": "ByersHouse / ABCWall",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That paint really stains.",
+    "chapter": 6,
+    "scene": "ByersHouse / ABCWall"
+   }
+  ]
+ },
+ {
+  "header": "Movie1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Oh, I can't wait to watch this one.",
+    "chapter": 6,
+    "scene": "Movie1"
+   }
+  ]
+ },
+ {
+  "header": "Movie2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Movie?",
+    "chapter": 6,
+    "scene": "Movie2"
+   }
+  ]
+ },
+ {
+  "header": "Movie3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Movie?",
+    "chapter": 6,
+    "scene": "Movie3"
+   }
+  ]
+ },
+ {
+  "header": "Movie4",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Movie?",
+    "chapter": 6,
+    "scene": "Movie4"
+   }
+  ]
+ },
+ {
+  "header": "Movie5",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Movie?",
+    "chapter": 6,
+    "scene": "Movie5"
+   }
+  ]
+ },
+ {
+  "header": "Movie6",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Movie?",
+    "chapter": 6,
+    "scene": "Movie6"
+   }
+  ]
+ },
+ {
+  "header": "Movie2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Maybe I'll ask Steve to watch this one.",
+    "chapter": 6,
+    "scene": "Movie2"
+   }
+  ]
+ },
+ {
+  "header": "Movie3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Maybe I'll ask Steve to watch this one.",
+    "chapter": 6,
+    "scene": "Movie3"
+   }
+  ]
+ },
+ {
+  "header": "Movie4",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Maybe I'll ask Steve to watch this one.",
+    "chapter": 6,
+    "scene": "Movie4"
+   }
+  ]
+ },
+ {
+  "header": "Movie5",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This is so historically inaccurate.",
+    "chapter": 6,
+    "scene": "Movie5"
+   }
+  ]
+ },
+ {
+  "header": "Movie6",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Maybe I'll ask Steve to watch this one.",
+    "chapter": 6,
+    "scene": "Movie6"
+   }
+  ]
+ },
+ {
+  "header": "Movie2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This movie cracks me up.",
+    "chapter": 6,
+    "scene": "Movie2"
+   }
+  ]
+ },
+ {
+  "header": "Movie2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This movie looks so cool!",
+    "chapter": 6,
+    "scene": "Movie2"
+   }
+  ]
+ },
+ {
+  "header": "Movie3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I think I've seen enough scary movies.",
+    "chapter": 6,
+    "scene": "Movie3"
+   }
+  ]
+ },
+ {
+  "header": "Movie3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This might be too scary.",
+    "chapter": 6,
+    "scene": "Movie3"
+   }
+  ]
+ },
+ {
+  "header": "Movie3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This one looks great!",
+    "chapter": 6,
+    "scene": "Movie3"
+   }
+  ]
+ },
+ {
+  "header": "Movie3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This one is soo scary!",
+    "chapter": 6,
+    "scene": "Movie3"
+   }
+  ]
+ },
+ {
+  "header": "Movie4",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Booooring!",
+    "chapter": 6,
+    "scene": "Movie4"
+   }
+  ]
+ },
+ {
+  "header": "Movie4",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Kids flying on bikes? Yeah, right.",
+    "chapter": 6,
+    "scene": "Movie4"
+   }
+  ]
+ },
+ {
+  "header": "Movie5",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Booooring!",
+    "chapter": 6,
+    "scene": "Movie5"
+   }
+  ]
+ },
+ {
+  "header": "Movie6",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I think I've seen enough scary movies.",
+    "chapter": 6,
+    "scene": "Movie6"
+   }
+  ]
+ },
+ {
+  "header": "Movie6",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This might be too scary.",
+    "chapter": 6,
+    "scene": "Movie6"
+   }
+  ]
+ },
+ {
+  "header": "Movie6",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This one looks great!",
+    "chapter": 6,
+    "scene": "Movie6"
+   }
+  ]
+ },
+ {
+  "header": "Movie6",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This one is soo scary!",
+    "chapter": 6,
+    "scene": "Movie6"
+   }
+  ]
+ },
+ {
+  "header": "CaseFiles",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "These are all reports of owl attacks.",
+    "chapter": 6,
+    "scene": "CaseFiles"
+   }
+  ]
+ },
+ {
+  "header": "CaseFiles2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Wow, this guy has his gnomes stolen a LOT.",
+    "chapter": 6,
+    "scene": "CaseFiles2"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I'm no good at these games.",
+    "chapter": 6,
+    "scene": "ArcadeMachines"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "How can Mike spend all his time playing these things?",
+    "chapter": 6,
+    "scene": "ArcadeMachines"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "What is this?",
+    "chapter": 6,
+    "scene": "ArcadeMachines"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Haha, still number one!",
+    "chapter": 6,
+    "scene": "ArcadeMachines"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Aw man, Max beat my high score again!",
+    "chapter": 6,
+    "scene": "ArcadeMachines"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I'm no good at these games.",
+    "chapter": 6,
+    "scene": "ArcadeMachines2"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "How can Mike spend all his time playing these things?",
+    "chapter": 6,
+    "scene": "ArcadeMachines2"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "What is this?",
+    "chapter": 6,
+    "scene": "ArcadeMachines2"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Haha, still number one!",
+    "chapter": 6,
+    "scene": "ArcadeMachines2"
+   }
+  ]
+ },
+ {
+  "header": "ArcadeMachines2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Aw man, Max beat my high score again!",
+    "chapter": 6,
+    "scene": "ArcadeMachines2"
+   }
+  ]
+ },
+ {
+  "header": "Map",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Hmm, I can't seem to find Hawkins anywhere.",
+    "chapter": 6,
+    "scene": "Map"
+   }
+  ]
+ },
+ {
+  "header": "Coffee",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "No time for coffee and contemplation.",
+    "chapter": 6,
+    "scene": "Coffee"
+   }
+  ]
+ },
+ {
+  "header": "Coffee",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I'd rather drink a cold bottle of pop.",
+    "chapter": 6,
+    "scene": "Coffee"
+   }
+  ]
+ },
+ {
+  "header": "Mirror",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Pretty?",
+    "chapter": 6,
+    "scene": "Mirror"
+   }
+  ]
+ },
+ {
+  "header": "Mirror",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "And me without my hairbrush.",
+    "chapter": 6,
+    "scene": "Mirror"
+   }
+  ]
+ },
+ {
+  "header": "Mirror",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Gotta practice my scary faces.",
+    "chapter": 6,
+    "scene": "Mirror"
+   }
+  ]
+ },
+ {
+  "header": "Mirror",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Lookin' good!",
+    "chapter": 6,
+    "scene": "Mirror"
+   }
+  ]
+ },
+ {
+  "header": "Telephone",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Boooooop....",
+    "chapter": 6,
+    "scene": "Telephone"
+   }
+  ]
+ },
+ {
+  "header": "Telephone",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Who ya gonna call?",
+    "chapter": 6,
+    "scene": "Telephone"
+   }
+  ]
+ },
+ {
+  "header": "TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "These buddy cop shows are so inaccurate.",
+    "chapter": 6,
+    "scene": "TV"
+   }
+  ]
+ },
+ {
+  "header": "TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Nancy",
+    "text": "My favorite music video is on.",
+    "chapter": 6,
+    "scene": "TV"
+   }
+  ]
+ },
+ {
+  "header": "TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Eleven",
+    "text": "They're here...",
+    "chapter": 6,
+    "scene": "TV"
+   }
+  ]
+ },
+ {
+  "header": "TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Max",
+    "text": "They're here...",
+    "chapter": 6,
+    "scene": "TV"
+   }
+  ]
+ },
+ {
+  "header": "TV",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "When do cartoons come on?",
+    "chapter": 6,
+    "scene": "TV"
+   }
+  ]
+ },
+ {
+  "header": "WallClock2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's 5 o'clock somewhere.",
+    "chapter": 6,
+    "scene": "WallClock2"
+   }
+  ]
+ },
+ {
+  "header": "WallClock2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Eleven",
+    "text": "Three one five. Three one five...",
+    "chapter": 6,
+    "scene": "WallClock2"
+   }
+  ]
+ },
+ {
+  "header": "WallClock2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I should be in class.",
+    "chapter": 6,
+    "scene": "WallClock2"
+   }
+  ]
+ },
+ {
+  "header": "WallClock1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "It's 5 o'clock somewhere.",
+    "chapter": 6,
+    "scene": "WallClock1"
+   }
+  ]
+ },
+ {
+  "header": "WallClock1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Eleven",
+    "text": "Three one five. Three one five...",
+    "chapter": 6,
+    "scene": "WallClock1"
+   }
+  ]
+ },
+ {
+  "header": "WallClock1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I should be in class.",
+    "chapter": 6,
+    "scene": "WallClock1"
+   }
+  ]
+ },
+ {
+  "header": "TheatreAttendant",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Theater Attendant",
+    "text": "We have a film showing on Screen 1.",
+    "chapter": 6,
+    "scene": "TheatreAttendant"
+   }
+  ]
+ },
+ {
+  "header": "TheatreAttendant",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Theater Attendant",
+    "text": "The film isn't quite ready yet. Collect more tapes to complete it.",
+    "chapter": 6,
+    "scene": "TheatreAttendant"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / TownspersonMale03",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Where are all the Hospital gowns going?",
+    "chapter": 6,
+    "scene": "WorldMap3B / TownspersonMale03"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I just got the new action movie on Betamax. It's the wave of the future!",
+    "chapter": 6,
+    "scene": "WorldMap3B / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Go Hoosiers!",
+    "chapter": 6,
+    "scene": "WorldMap3B / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / TownspersonMale04",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I'll never forget you, Barb.",
+    "chapter": 6,
+    "scene": "WorldMap3B / TownspersonMale04"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / TownspersonMale05",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Everyone seems to be into the Halloween spirit this year.",
+    "chapter": 6,
+    "scene": "WorldMap3B / TownspersonMale05"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / TownspersonMale06",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That gang of hooligans in the van is scary. Stay away from them!",
+    "chapter": 6,
+    "scene": "WorldMap3B / TownspersonMale06"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3B / TownspersonMale07",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The new guy at the electronics store is nice. I hear he's dating Joyce.",
+    "chapter": 6,
+    "scene": "WorldMap3B / TownspersonMale07"
+   }
+  ]
+ },
+ {
+  "header": "Arcade / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Okay, I'm gonna beat Max's high score this time.",
+    "chapter": 6,
+    "scene": "Arcade / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "Arcade / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I'll slay you this time, dragon!",
+    "chapter": 6,
+    "scene": "Arcade / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "Arcade / TownspersonMale03",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Have you got your costumes ready for Halloween?",
+    "chapter": 6,
+    "scene": "Arcade / TownspersonMale03"
+   }
+  ]
+ },
+ {
+  "header": "Arcade / TownspersonMale04",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The scarecrow in that pumpkin patch gives me the creeps.",
+    "chapter": 6,
+    "scene": "Arcade / TownspersonMale04"
+   }
+  ]
+ },
+ {
+  "header": "Arcade / TownspersonMale05",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Have you seen who's driving that rad Camaro?",
+    "chapter": 6,
+    "scene": "Arcade / TownspersonMale05"
+   }
+  ]
+ },
+ {
+  "header": "Arcade / TownspersonMale06",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Everyone seems to be into the Halloween spirit this year.",
+    "chapter": 6,
+    "scene": "Arcade / TownspersonMale06"
+   }
+  ]
+ },
+ {
+  "header": "Arcade / TownspersonMale07",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The new guy at the electronics store is nice. I hear he's dating Joyce.",
+    "chapter": 6,
+    "scene": "Arcade / TownspersonMale07"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap1B / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The scarecrow in that pumpkin patch gives me the creeps.",
+    "chapter": 6,
+    "scene": "WorldMap1B / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap1B / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Something seems off with the pumpkins this year.",
+    "chapter": 6,
+    "scene": "WorldMap1B / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3A / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The scarecrow in that pumpkin patch gives me the creeps.",
+    "chapter": 6,
+    "scene": "WorldMap3A / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap2C / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Something seems off with the pumpkins this year.",
+    "chapter": 6,
+    "scene": "WorldMap2C / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap2C / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That gang of hooligans in the van is scary. Stay away from them!",
+    "chapter": 6,
+    "scene": "WorldMap2C / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "WorldMap3A / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Have you seen who's driving that rad Camaro?",
+    "chapter": 6,
+    "scene": "WorldMap3A / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Something seems off with the pumpkins this year.",
+    "chapter": 6,
+    "scene": "GroceryStore / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Have you seen who's driving that rad Camaro?",
+    "chapter": 6,
+    "scene": "GroceryStore / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "GroceryStore / TownspersonMale03",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "That gang of hooligans in the van is scary. Stay away from them!",
+    "chapter": 6,
+    "scene": "GroceryStore / TownspersonMale03"
+   }
+  ]
+ },
+ {
+  "header": "HuntingStore / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I found some strange ooze behind my house, must be a sick animal.",
+    "chapter": 6,
+    "scene": "HuntingStore / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "HuntingStore / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Do you sell compasses here? My old one must be broken.",
+    "chapter": 6,
+    "scene": "HuntingStore / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "FlowerShop / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Where are all the Hospital gowns going?",
+    "chapter": 6,
+    "scene": "FlowerShop / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "FlowerShop / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Have you got your costumes ready for Halloween?",
+    "chapter": 6,
+    "scene": "FlowerShop / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "MelvaldsStore / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Do you sell compasses here? My old one must be broken.",
+    "chapter": 6,
+    "scene": "MelvaldsStore / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "MelvaldsStore / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "The new guy at the electronics store is nice. I hear he's dating Joyce.",
+    "chapter": 6,
+    "scene": "MelvaldsStore / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "MDHI01 / TownspersonMale01",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "I just got the new action movie on Betamax. It's the wave of the future!",
+    "chapter": 6,
+    "scene": "MDHI01 / TownspersonMale01"
+   }
+  ]
+ },
+ {
+  "header": "MDHI02 / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Go Hoosiers!",
+    "chapter": 6,
+    "scene": "MDHI02 / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "MDHI03 / TownspersonMale02",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Have you got your costumes ready for Halloween?",
+    "chapter": 6,
+    "scene": "MDHI03 / TownspersonMale02"
+   }
+  ]
+ },
+ {
+  "header": "LockedDoor2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "This place is locked up tight.",
+    "chapter": 6,
+    "scene": "LockedDoor2"
+   }
+  ]
+ },
+ {
+  "header": "BossVanIntro",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "I think we made it out safely.",
+    "chapter": 6,
+    "scene": "BossVanIntro"
+   }
+  ]
+ },
+ {
+  "header": "BossVanIntro",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Lucas",
+    "text": "It's that Van again! We gotta make a break for it. To the bikes!",
+    "chapter": 6,
+    "scene": "BossVanIntro"
+   }
+  ]
+ },
+ {
+  "header": "GnomeChest1",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Return 3 of my gnomes for a reward -- Phil Larson",
+    "chapter": 6,
+    "scene": "GnomeChest1"
+   }
+  ]
+ },
+ {
+  "header": "GnomeChest2",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Return 6 of my gnomes for a reward -- Phil Larson",
+    "chapter": 6,
+    "scene": "GnomeChest2"
+   }
+  ]
+ },
+ {
+  "header": "GnomeChest3",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Return 9 of my gnomes for a reward -- Phil Larson",
+    "chapter": 6,
+    "scene": "GnomeChest3"
+   }
+  ]
+ },
+ {
+  "header": "GnomeChest4",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Return 12 of my gnomes for a reward -- Phil Larson",
+    "chapter": 6,
+    "scene": "GnomeChest4"
+   }
+  ]
+ },
+ {
+  "header": "HopperUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Canadian Tuxedo. Hopper Damage +1 and charge range increased!",
+    "chapter": 6,
+    "scene": "HopperUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "LucasUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Camo Backpack. Lucas max Rock capacity is increased by 25!",
+    "chapter": 6,
+    "scene": "LucasUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "LucasUpgrade001_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Camo Backpack. Lucas max Rock capacity is increased by 25!",
+    "chapter": 6,
+    "scene": "LucasUpgrade001_Collect"
+   }
+  ]
+ },
+ {
+  "header": "LucasUpgrade002_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Camo Backpack. Lucas max Rock capacity is increased by 25!",
+    "chapter": 6,
+    "scene": "LucasUpgrade002_Collect"
+   }
+  ]
+ },
+ {
+  "header": "NancyUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got an Aluminum Bat. Nancy Damage increased to 2!",
+    "chapter": 6,
+    "scene": "NancyUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "NancyUpgrade001_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Spiked Bat. Nancy Damage increased to 3!",
+    "chapter": 6,
+    "scene": "NancyUpgrade001_Collect"
+   }
+  ]
+ },
+ {
+  "header": "MikeUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a D-Cell Flashlight. Mike stun duration doubled!",
+    "chapter": 6,
+    "scene": "MikeUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "WillUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Lucky D20. Will attack does critical hits!",
+    "chapter": 6,
+    "scene": "WillUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "DustinUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Lunchbox. Dustin max Pudding capacity is increased by 50!",
+    "chapter": 6,
+    "scene": "DustinUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "ElevenUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got some Maple Syrup. Eleven Damage +1!",
+    "chapter": 6,
+    "scene": "ElevenUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "MaxUpgrade000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You got a Hockey Mask. Max Damage +1!",
+    "chapter": 6,
+    "scene": "MaxUpgrade000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Lockbox",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I think I found all of them.",
+    "chapter": 6,
+    "scene": "Lockbox"
+   }
+  ]
+ },
+ {
+  "header": "Lockbox",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Hopper",
+    "text": "I don't have enough Eggos yet.",
+    "chapter": 6,
+    "scene": "Lockbox"
+   }
+  ]
+ },
+ {
+  "header": "ElevenCollectible",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Eleven",
+    "text": "I'm hungry...",
+    "chapter": 6,
+    "scene": "ElevenCollectible"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "You've unlocked Eleven! Eleven will be in your party in this save and any new save that you start.",
+    "chapter": 6,
+    "scene": "ElevenCollectible"
+   }
+  ]
+ },
+ {
+  "header": "Gnome000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "David dreams of one day having his own television show.",
+    "chapter": 6,
+    "scene": "Gnome000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome001_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Bumble got lost hunting truffles after a hungry bear chased him away.",
+    "chapter": 6,
+    "scene": "Gnome001_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome002_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Grumble claims to have visited the Veil of Shadows in a nearby stronghold.",
+    "chapter": 6,
+    "scene": "Gnome002_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome003_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Tumble has always been an active, sporty sort.",
+    "chapter": 6,
+    "scene": "Gnome003_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome004_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Sam never finished school and went back to complete his education.",
+    "chapter": 6,
+    "scene": "Gnome004_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome005_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Pipsy's favorite food is pumpkin pie.",
+    "chapter": 6,
+    "scene": "Gnome005_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome006_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Tipsy had too much blackberry brandy and passed out in the woods.",
+    "chapter": 6,
+    "scene": "Gnome006_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome007_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Keep your eye on Robil, or he'll steal your sandwich.",
+    "chapter": 6,
+    "scene": "Gnome007_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome008_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Bobil loves strong smelling cheeses, which might explain why he was found down in the sewer.",
+    "chapter": 6,
+    "scene": "Gnome008_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome009_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Wigglebum loves rainbows and other colorful lights.",
+    "chapter": 6,
+    "scene": "Gnome009_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome010_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Lord Twinklenose is just a big homebody",
+    "chapter": 6,
+    "scene": "Gnome010_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Gnome011_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Pop loves hiking along mountaintops.",
+    "chapter": 6,
+    "scene": "Gnome011_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film000_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film000_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film001_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film001_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film002_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film002_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film003_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film003_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film004_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film004_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film005_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film005_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film006_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film006_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Film007_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You found a VHS tape! Collect all 8 to watch a Stranger Things trailer with exclusive footage in the Hawk Theater.",
+    "chapter": 6,
+    "scene": "Film007_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Eggo006_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 6,
+    "scene": "Eggo006_Collect"
+   }
+  ]
+ },
+ {
+  "header": "Eggo007_Collect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.",
+    "chapter": 6,
+    "scene": "Eggo007_Collect"
+   }
+  ]
+ },
+ {
+  "header": "SwitchToHopper",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Rocks don't seem to work! Try switching to Hopper by tapping Lucas' head on your menu bar.",
+    "chapter": 6,
+    "scene": "SwitchToHopper"
+   }
+  ]
+ },
+ {
+  "header": "4HeartPiecesCollect",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found a Heart Piece! Your max Health is increased by 1!",
+    "chapter": 6,
+    "scene": "4HeartPiecesCollect"
+   }
+  ]
+ },
+ {
+  "header": "Epilogue001",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Mike",
+    "text": "Something is coming... something big...",
+    "chapter": 6,
+    "scene": "Epilogue001"
+   },
+   {
+    "speaker": "Will",
+    "text": "What is it?",
+    "chapter": 6,
+    "scene": "Epilogue001"
+   },
+   {
+    "speaker": "Dustin",
+    "text": "It's the Slime King I just know it.",
+    "chapter": 6,
+    "scene": "Epilogue001"
+   },
+   {
+    "speaker": "Lucas",
+    "text": "It's not the Slime King.",
+    "chapter": 6,
+    "scene": "Epilogue001"
+   },
+   {
+    "speaker": "Mike",
+    "text": "The Slime King! Will, your action...",
+    "chapter": 6,
+    "scene": "Epilogue001"
+   }
+  ]
+ },
+ {
+  "header": "Epilogue002",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Steve",
+    "text": "Stay a little longer?",
+    "chapter": 6,
+    "scene": "Epilogue002"
+   },
+   {
+    "speaker": "Nancy",
+    "text": "Ten more minutes. Then I really need to study.",
+    "chapter": 6,
+    "scene": "Epilogue002"
+   }
+  ]
+ },
+ {
+  "header": "Epilogue003",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "Marissa",
+    "text": "What should we watch? How about a scary movie?",
+    "chapter": 6,
+    "scene": "Epilogue003"
+   },
+   {
+    "speaker": "Hopper",
+    "text": "I think I've had enough scary movies for a while.",
+    "chapter": 6,
+    "scene": "Epilogue003"
+   }
+  ]
+ },
+ {
+  "header": "Epilogue004",
+  "chapter": 6,
+  "lines": [
+   {
+    "speaker": "NARRATOR",
+    "text": "Who are you?",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "Callahan",
+    "text": "Hey, look! It's the boy who came back to life.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Heh, heh. This will scare the crap out of those guys.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "Flo",
+    "text": "Is your friend Jonathan staying out of trouble?",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "You've found a Heart Piece! Collect 4 to increase your Health by 1.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Were they really experimenting on kids in that laboratory?",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "Powell",
+    "text": "Well, if it isn't the boy who came back to life.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Dear punks, You took my gnomes, so I took some of your stuff. Return my gnomes to me and you can have back what's yours. -- Phil Larson",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "What's going on. Why are we all here?",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Something is wrong... The Upside Down is growing. I can feel it.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "You're crazy. The Demogorgon is gone. It's over.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Will is right. My compass is going crazy. It's like there are Gates popping up all over.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "We need to go get answers. And we don't come back until we find them.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   },
+   {
+    "speaker": "NARRATOR",
+    "text": "Gotta find a way to remove these.",
+    "chapter": 6,
+    "scene": "Epilogue004"
+   }
+  ]
+ }
+]

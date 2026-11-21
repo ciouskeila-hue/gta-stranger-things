@@ -1,0 +1,618 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>霍金斯国家实验室 · 豪华科技园区</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05070a;
+    font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;}
+  #app{position:fixed;inset:0;}
+  canvas{display:block;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;
+    background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 34%,rgba(0,0,0,0.26) 70%,rgba(0,0,0,0.78) 100%);}
+  #grain{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0.05;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    mix-blend-mode:overlay;}
+  #titleWrap{position:fixed;left:6vw;bottom:11vh;z-index:8;pointer-events:none;
+    opacity:0;transform:translateY(26px);transition:opacity 2.4s ease,transform 2.4s cubic-bezier(.2,.8,.2,1);}
+  #titleWrap.show{opacity:1;transform:translateY(0);}
+  #kicker{font-size:11px;letter-spacing:0.62em;color:#7fe9ff;text-transform:uppercase;
+    margin-bottom:14px;font-weight:600;text-shadow:0 0 18px rgba(80,220,255,.6);}
+  #mainTitle{font-size:clamp(30px,5.2vw,74px);font-weight:200;letter-spacing:0.14em;color:#f4f7fa;
+    text-shadow:0 2px 44px rgba(0,0,0,.85),0 0 90px rgba(120,200,255,.18);line-height:1.02;}
+  #mainTitle b{font-weight:700;color:#ffe6b8;letter-spacing:0.05em;}
+  #subTitle{margin-top:16px;font-size:clamp(10px,1.1vw,14px);letter-spacing:0.34em;
+    color:#9fb4c4;text-transform:uppercase;}
+  #rule{width:132px;height:1px;margin-top:22px;
+    background:linear-gradient(90deg,rgba(255,214,150,.95),rgba(255,214,150,0));}
+  #hint{position:fixed;right:5vw;bottom:5vh;z-index:8;font-size:10px;letter-spacing:0.3em;
+    color:rgba(200,220,235,.42);text-transform:uppercase;pointer-events:none;}
+  #loading{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:#05070a;transition:opacity 1s ease;color:#8fd8f0;font-size:11px;letter-spacing:0.5em;}
+  #loading.done{opacity:0;pointer-events:none;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="vignette"></div>
+<div id="grain"></div>
+<div id="titleWrap">
+  <div id="kicker">Hawkins National Laboratory · Reimagined 1983</div>
+  <div id="mainTitle">霍金斯 <b>科技园区</b> 主楼</div>
+  <div id="subTitle">Glass Tower · Cantilevered Podium · Helipad · Sunken Court</div>
+  <div id="rule"></div>
+</div>
+<div id="hint">拖拽旋转 · 滚轮缩放</div>
+<div id="loading">LOADING</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   0. 渲染器 / 场景 / 相机
+   ============================================================ */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  stencil: false,
+  depth: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.autoClear = true;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0d1620, 0.0056);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1200);
+camera.position.set(110, 62, 130);
+
+/* ============================================================
+   1. 程序化环境贴图 (自实现 RoomEnvironment)
+   ============================================================ */
+function createRoomEnvironment() {
+  const envScene = new THREE.Scene();
+
+  // 天空穹顶
+  const skyGeo = new THREE.SphereGeometry(500, 40, 28);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: {
+      topColor:     { value: new THREE.Color(0x1a3a60) },
+      midColor:     { value: new THREE.Color(0x5a7f9c) },
+      horizonColor: { value: new THREE.Color(0xffb46b) },
+      groundColor:  { value: new THREE.Color(0x090d10) }
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main(){
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 topColor; uniform vec3 midColor; uniform vec3 horizonColor; uniform vec3 groundColor;
+      varying vec3 vDir;
+      void main(){
+        float h = normalize(vDir).y;
+        vec3 c;
+        if(h > 0.0){
+          c = mix(horizonColor, midColor, smoothstep(0.0,0.42,h));
+          c = mix(c, topColor, smoothstep(0.32,1.0,pow(h,0.65)));
+        } else {
+          c = mix(horizonColor*0.40, groundColor, smoothstep(0.0,0.62,pow(-h,0.5)));
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }`
+  });
+  envScene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // 太阳
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(30, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe0b0 })
+  );
+  sun.position.set(-210, 140, -260);
+  envScene.add(sun);
+
+  // 冷色补光板
+  const cool = new THREE.Mesh(
+    new THREE.PlaneGeometry(340, 200),
+    new THREE.MeshBasicMaterial({ color: 0x2f6f8f, side: THREE.DoubleSide })
+  );
+  cool.position.set(200, 70, 210);
+  cool.lookAt(0, 40, 0);
+  envScene.add(cool);
+
+  // 地面
+  const gnd = new THREE.Mesh(
+    new THREE.CircleGeometry(420, 48),
+    new THREE.MeshBasicMaterial({ color: 0x12191f })
+  );
+  gnd.rotation.x = -Math.PI / 2;
+  gnd.position.y = -70;
+  envScene.add(gnd);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+
+  envScene.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+      else o.material.dispose();
+    }
+  });
+  return rt.texture;
+}
+
+scene.environment = createRoomEnvironment();
+
+/* ============================================================
+   2. 灯光
+   ============================================================ */
+const hemi = new THREE.HemisphereLight(0x9ec6e8, 0x241a12, 0.60);
+scene.add(hemi);
+
+const sunLight = new THREE.DirectionalLight(0xffcf9a, 3.4);
+sunLight.position.set(-118, 96, -86);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 420;
+sunLight.shadow.camera.left = -150;
+sunLight.shadow.camera.right = 150;
+sunLight.shadow.camera.top = 150;
+sunLight.shadow.camera.bottom = -150;
+sunLight.shadow.bias = -0.0006;
+sunLight.shadow.normalBias = 0.9;
+scene.add(sunLight);
+sunLight.target.position.set(6, 16, 2);
+scene.add(sunLight.target);
+
+const fillCool = new THREE.DirectionalLight(0x4fa8d8, 0.80);
+fillCool.position.set(120, 52, 140);
+scene.add(fillCool);
+
+const pointLights = [];
+function addPoint(color, intensity, dist, x, y, z) {
+  const p = new THREE.PointLight(color, intensity, dist, 2.0);
+  p.position.set(x, y, z);
+  scene.add(p);
+  pointLights.push(p);
+}
+addPoint(0xffb464, 55, 74, -30, 9, 34);
+addPoint(0x59e6ff, 44, 64, 30, 7, -30);
+addPoint(0xffd79a, 34, 46, 0, 26, 0);
+addPoint(0x6ce8ff, 26, 40, -44, 5, -18);
+addPoint(0xff9a52, 22, 34, 40, 4, 36);
+
+/* ============================================================
+   3. 材质库
+   ============================================================ */
+const MAT = {};
+
+MAT.glass = new THREE.MeshPhysicalMaterial({
+  color: 0x9fd0e6, metalness: 0.0, roughness: 0.045,
+  transmission: 0.86, thickness: 1.4, ior: 1.52,
+  clearcoat: 1.0, clearcoatRoughness: 0.03,
+  transparent: true, opacity: 0.94,
+  envMapIntensity: 2.4, side: THREE.DoubleSide,
+  emissive: 0x0d2634, emissiveIntensity: 0.55
+});
+
+MAT.glassDeep = new THREE.MeshPhysicalMaterial({
+  color: 0x4e88a6, metalness: 0.0, roughness: 0.06,
+  transmission: 0.70, thickness: 2.6, ior: 1.50,
+  clearcoat: 1.0, clearcoatRoughness: 0.05,
+  transparent: true, opacity: 0.90,
+  envMapIntensity: 2.0, side: THREE.DoubleSide,
+  emissive: 0x123a4a, emissiveIntensity: 0.40
+});
+
+MAT.aluminium = new THREE.MeshPhysicalMaterial({
+  color: 0xb9c3cc, metalness: 0.96, roughness: 0.24,
+  clearcoat: 0.3, clearcoatRoughness: 0.4, envMapIntensity: 1.9
+});
+
+MAT.aluminiumDark = new THREE.MeshPhysicalMaterial({
+  color: 0x59626b, metalness: 0.92, roughness: 0.34,
+  clearcoat: 0.25, clearcoatRoughness: 0.4, envMapIntensity: 1.6
+});
+
+MAT.brushed = new THREE.MeshPhysicalMaterial({
+  color: 0x8e979f, metalness: 0.98, roughness: 0.40,
+  clearcoat: 0.15, clearcoatRoughness: 0.3, envMapIntensity: 1.5
+});
+
+MAT.stone = new THREE.MeshPhysicalMaterial({
+  color: 0xc4bdaf, metalness: 0.04, roughness: 0.82,
+  clearcoat: 0.1, clearcoatRoughness: 0.55, envMapIntensity: 0.85
+});
+
+MAT.stoneDark = new THREE.MeshPhysicalMaterial({
+  color: 0x6f6a61, metalness: 0.05, roughness: 0.88,
+  clearcoat: 0.08, clearcoatRoughness: 0.6, envMapIntensity: 0.7
+});
+
+MAT.concrete = new THREE.MeshPhysicalMaterial({
+  color: 0x90949a, metalness: 0.02, roughness: 0.95,
+  clearcoat: 0.05, clearcoatRoughness: 0.7, envMapIntensity: 0.5
+});
+
+MAT.concreteDark = new THREE.MeshPhysicalMaterial({
+  color: 0x4d5257, metalness: 0.03, roughness: 0.96,
+  clearcoat: 0.05, clearcoatRoughness: 0.7, envMapIntensity: 0.42
+});
+
+MAT.neonWarm = new THREE.MeshStandardMaterial({
+  color: 0xffd9a1, emissive: 0xffb05a, emissiveIntensity: 4.2,
+  roughness: 0.3, metalness: 0.1
+});
+
+MAT.neonCyan = new THREE.MeshStandardMaterial({
+  color: 0x9ff4ff, emissive: 0x39dcff, emissiveIntensity: 4.6,
+  roughness: 0.3, metalness: 0.1
+});
+
+MAT.windowGlow = new THREE.MeshStandardMaterial({
+  color: 0x1a2a33, emissive: 0xffc07a, emissiveIntensity: 0.85,
+  roughness: 0.55, metalness: 0.05
+});
+
+MAT.windowGlowCool = new THREE.MeshStandardMaterial({
+  color: 0x16262e, emissive: 0x63dcff, emissiveIntensity: 0.80,
+  roughness: 0.55, metalness: 0.05
+});
+
+MAT.water = new THREE.MeshPhysicalMaterial({
+  color: 0x1d5468, metalness: 0.28, roughness: 0.035,
+  transmission: 0.55, thickness: 1.0, ior: 1.33,
+  clearcoat: 1.0, clearcoatRoughness: 0.02,
+  transparent: true, opacity: 0.92, envMapIntensity: 2.2
+});
+
+MAT.wetGround = new THREE.MeshPhysicalMaterial({
+  color: 0x1b2128, metalness: 0.72, roughness: 0.12,
+  clearcoat: 1.0, clearcoatRoughness: 0.055,
+  envMapIntensity: 1.9
+});
+
+MAT.paving = new THREE.MeshPhysicalMaterial({
+  color: 0x3b4047, metalness: 0.28, roughness: 0.55,
+  clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.1
+});
+
+MAT.grass = new THREE.MeshStandardMaterial({
+  color: 0x2c3a24, metalness: 0.0, roughness: 0.98, envMapIntensity: 0.3
+});
+
+MAT.helipadTop = new THREE.MeshPhysicalMaterial({
+  color: 0x2a3138, metalness: 0.35, roughness: 0.68,
+  clearcoat: 0.2, envMapIntensity: 1.0
+});
+
+MAT.helipadMark = new THREE.MeshStandardMaterial({
+  color: 0xf2f6fa, emissive: 0x88aacc, emissiveIntensity: 0.5,
+  roughness: 0.6, metalness: 0.15
+});
+
+MAT.darkCore = new THREE.MeshPhysicalMaterial({
+  color: 0x20262c, metalness: 0.55, roughness: 0.60,
+  clearcoat: 0.3, envMapIntensity: 0.9
+});
+
+MAT.leaf = new THREE.MeshStandardMaterial({
+  color: 0x3a4a2a, metalness: 0.0, roughness: 0.9, envMapIntensity: 0.5
+});
+
+MAT.trunk = new THREE.MeshStandardMaterial({
+  color: 0x4a3626, metalness: 0.0, roughness: 0.95, envMapIntensity: 0.35
+});
+
+/* ============================================================
+   4. 几何合并工具
+   ============================================================ */
+function mergeGeometriesSafe(list) {
+  const geos = list.map(g => g.index ? g.toNonIndexed() : g);
+  let total = 0;
+  for (let i = 0; i < geos.length; i++) total += geos[i].attributes.position.count;
+  const pos = new Float32Array(total * 3);
+  const nor = new Float32Array(total * 3);
+  const uv = new Float32Array(total * 2);
+  let po = 0, uo = 0;
+  for (let i = 0; i < geos.length; i++) {
+    const g = geos[i];
+    pos.set(g.attributes.position.array, po);
+    if (g.attributes.normal) nor.set(g.attributes.normal.array, po);
+    if (g.attributes.uv) uv.set(g.attributes.uv.array, uo);
+    po += g.attributes.position.count * 3;
+    uo += g.attributes.position.count * 2;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  out.computeBoundingSphere();
+  return out;
+}
+
+class GeoBucket {
+  constructor() { this.list = []; }
+  add(geo, matrix) {
+    const g = geo.clone();
+    if (matrix) g.applyMatrix4(matrix);
+    this.list.push(g);
+    return this;
+  }
+  build(material, cast = true, receive = true) {
+    if (!this.list.length) return null;
+    const merged = mergeGeometriesSafe(this.list);
+    const mesh = new THREE.Mesh(merged, material);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = receive;
+    for (const g of this.list) g.dispose();
+    this.list.length = 0;
+    return mesh;
+  }
+}
+
+const _e = new THREE.Euler();
+const _q = new THREE.Quaternion();
+const _v = new THREE.Vector3();
+const _s = new THREE.Vector3();
+
+function trs(px, py, pz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  _e.set(rx, ry, rz);
+  _q.setFromEuler(_e);
+  _v.set(px, py, pz);
+  _s.set(sx, sy, sz);
+  return new THREE.Matrix4().compose(_v, _q, _s);
+}
+
+const boxCache = new Map();
+function boxGeo(w, h, d) {
+  const k = w + '_' + h + '_' + d;
+  let g = boxCache.get(k);
+  if (!g) { g = new THREE.BoxGeometry(w, h, d); boxCache.set(k, g); }
+  return g;
+}
+
+/* ============================================================
+   5. 场景构建
+   ============================================================ */
+const building = new THREE.Group();
+scene.add(building);
+
+// --- 5.1 地面 / 广场 ---
+{
+  const wet = new THREE.Mesh(new THREE.CircleGeometry(260, 72), MAT.wetGround);
+  wet.rotation.x = -Math.PI / 2;
+  wet.position.y = 0.01;
+  wet.receiveShadow = true;
+  building.add(wet);
+
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(74, 64), MAT.paving);
+  plaza.rotation.x = -Math.PI / 2;
+  plaza.position.y = 0.06;
+  plaza.receiveShadow = true;
+  building.add(plaza);
+
+  // 铺装分缝
+  const seams = new GeoBucket();
+  for (let i = -6; i <= 6; i++) {
+    seams.add(boxGeo(96, 0.02, 0.16), trs(0, 0.075, i * 11));
+    seams.add(boxGeo(0.16, 0.02, 96), trs(i * 11, 0.075, 0));
+  }
+  building.add(seams.build(new THREE.MeshStandardMaterial({
+    color: 0x0e1418, emissive: 0x2a3a44, emissiveIntensity: 0.5,
+    roughness: 0.4, metalness: 0.5
+  }), false, true));
+
+  const grassRing = new THREE.Mesh(new THREE.RingGeometry(74, 130, 64, 1), MAT.grass);
+  grassRing.rotation.x = -Math.PI / 2;
+  grassRing.position.y = 0.03;
+  grassRing.receiveShadow = true;
+  building.add(grassRing);
+}
+
+// --- 5.2 塔楼 ---
+const TOWER = { w: 30, d: 30, h: 76, floors: 19 };
+{
+  const towerGroup = new THREE.Group();
+  towerGroup.position.set(-2, 0, -4);
+  building.add(towerGroup);
+
+  // 核心筒
+  const core = new THREE.Mesh(boxGeo(TOWER.w * 0.42, TOWER.h, TOWER.d * 0.42), MAT.darkCore);
+  core.position.y = TOWER.h / 2;
+  core.castShadow = true;
+  core.receiveShadow = true;
+  towerGroup.add(core);
+
+  // 玻璃幕墙
+  const glassB = new GeoBucket();
+  const fh = TOWER.h / TOWER.floors;
+  for (let f = 0; f < TOWER.floors; f++) {
+    const y = f * fh + fh / 2 + 1.2;
+    const t = 0.55;
+    glassB.add(boxGeo(TOWER.w - 0.6, fh * 0.82, t), trs(0, y,  TOWER.d / 2 - 0.35));
+    glassB.add(boxGeo(TOWER.w - 0.6, fh * 0.82, t), trs(0, y, -TOWER.d / 2 + 0.35));
+    glassB.add(boxGeo(t, fh * 0.82, TOWER.d - 0.6), trs( TOWER.w / 2 - 0.35, y, 0));
+    glassB.add(boxGeo(t, fh * 0.82, TOWER.d - 0.6), trs(-TOWER.w / 2 + 0.35, y, 0));
+  }
+  const glassMesh = glassB.build(MAT.glass, false, false);
+  glassMesh.renderOrder = 2;
+  towerGroup.add(glassMesh);
+
+  // 楼板铝板环带
+  const bandB = new GeoBucket();
+  for (let f = 1; f < TOWER.floors; f++) {
+    const y = f * fh + 0.55;
+    bandB.add(boxGeo(TOWER.w + 1.1, 0.9, 1.1), trs(0, y,  TOWER.d / 2 - 0.2));
+    bandB.add(boxGeo(TOWER.w + 1.1, 0.9, 1.1), trs(0, y, -TOWER.d / 2 + 0.2));
+    bandB.add(boxGeo(1.1, 0.9, TOWER.d + 1.1), trs( TOWER.w / 2 - 0.2, y, 0));
+    bandB.add(boxGeo(1.1, 0.9, TOWER.d + 1.1), trs(-TOWER.w / 2 + 0.2, y, 0));
+  }
+  towerGroup.add(bandB.build(MAT.aluminium));
+
+  // 竖向铝框
+  const mullB = new GeoBucket();
+  const nMull = 7;
+  for (let i = 1; i < nMull; i++) {
+    const off = -TOWER.w / 2 + (TOWER.w / nMull) * i;
+    mullB.add(boxGeo(0.42, TOWER.h, 0.42), trs(off, TOWER.h / 2 + 1.2,  TOWER.d / 2 - 0.15));
+    mullB.add(boxGeo(0.42, TOWER.h, 0.42), trs(off, TOWER.h / 2 + 1.2, -TOWER.d / 2 + 0.15));
+    const off2 = -TOWER.d / 2 + (TOWER.d / nMull) * i;
+    mullB.add(boxGeo(0.42, TOWER.h, 0.42), trs( TOWER.w / 2 - 0.15, TOWER.h / 2 + 1.2, off2));
+    mullB.add(boxGeo(0.42, TOWER.h, 0.42), trs(-TOWER.w / 2 + 0.15, TOWER.h / 2 + 1.2, off2));
+  }
+  towerGroup.add(mullB.build(MAT.aluminiumDark));
+
+  // 内部暖光窗 InstancedMesh
+  const winGeo = boxGeo(TOWER.w / nMull - 1.4, fh * 0.5, 0.2);
+  const winWarm = new THREE.InstancedMesh(winGeo, MAT.windowGlow, 96);
+  const winCool = new THREE.InstancedMesh(winGeo, MAT.windowGlowCool, 96);
+  let wc = 0, cc = 0;
+  for (let f = 1; f < TOWER.floors; f++) {
+    for (let i = 0; i < nMull; i++) {
+      if (Math.random() > 0.42) continue;
+      const off = -TOWER.w / 2 + (TOWER.w / nMull) * (i + 0.5);
+      const y = f * fh + fh / 2 + 1.2;
+      const side = Math.floor(Math.random() * 4);
+      let px, pz, ry;
+      if (side === 0)      { px = off; pz = TOWER.d / 2 - 0.12; ry = 0; }
+      else if (side === 1) { px = off; pz = -TOWER.d / 2 + 0.12; ry = Math.PI; }
+      else if (side === 2) { px = TOWER.w / 2 - 0.12; pz = off; ry = Math.PI / 2; }
+      else                 { px = -TOWER.w / 2 + 0.12; pz = off; ry = -Math.PI / 2; }
+
+      const warm = Math.random() > 0.32;
+      const target = warm ? winWarm : winCool;
+      const idx = warm ? wc++ : cc++;
+      if (idx < 96) {
+        _e.set(0, ry, 0); _q.setFromEuler(_e);
+        _v.set(px, y, pz); _s.set(1, 1, 1);
+        _m4Compose(target, idx, _v, _q, _s);
+      }
+    }
+  }
+  winWarm.count = wc;
+  winCool.count = cc;
+  winWarm.instanceMatrix.needsUpdate = true;
+  winCool.instanceMatrix.needsUpdate = true;
+  winWarm.castShadow = false;
+  winCool.castShadow = false;
+  towerGroup.add(winWarm, winCool);
+
+  // 塔顶结构
+  const crown = new THREE.Mesh(boxGeo(TOWER.w + 2.4, 3.2, TOWER.d + 2.4), MAT.aluminium);
+  crown.position.y = TOWER.h + 1.6;
+  crown.castShadow = true;
+  crown.receiveShadow = true;
+  towerGroup.add(crown);
+
+  const crownGlow = new THREE.Mesh(boxGeo(TOWER.w + 2.6, 0.34, TOWER.d + 2.6), MAT.neonWarm);
+  crownGlow.position.y = TOWER.h + 3.4;
+  towerGroup.add(crownGlow);
+
+  // 冠顶格栅
+  const grille = new GeoBucket();
+  for (let i = -3; i <= 3; i++) {
+    grille.add(boxGeo(0.6, 4.2, 0.6), trs(i * 4.2, TOWER.h + 5.8, 0));
+    grille.add(boxGeo(0.6, 4.2, 0.6), trs(0, TOWER.h + 5.8, i * 4.2));
+  }
+  towerGroup.add(grille.build(MAT.brushed));
+
+  // 天线
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.5, 22, 10), MAT.brushed);
+  mast.position.y = TOWER.h + 18;
+  mast.castShadow = true;
+  towerGroup.add(mast);
+
+  const mastTip = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), MAT.neonWarm);
+  mastTip.position.y = TOWER.h + 29.2;
+  towerGroup.add(mastTip);
+
+  // 底部门洞发光
+  const doorGlow = new THREE.Mesh(boxGeo(9, 5.6, 0.35), new THREE.MeshStandardMaterial({
+    color: 0x101820, emissive: 0xffbe78, emissiveIntensity: 1.6, roughness: 0.4
+  }));
+  doorGlow.position.set(0, 3.2, TOWER.d / 2 + 0.2);
+  towerGroup.add(doorGlow);
+
+  // 雨棚
+  const canopy = new THREE.Mesh(boxGeo(20, 0.7, 8.5), MAT.aluminium);
+  canopy.position.set(0, 6.4, TOWER.d / 2 + 4.6);
+  canopy.castShadow = true;
+  canopy.receiveShadow = true;
+  towerGroup.add(canopy);
+
+  const canopyEdge = new THREE.Mesh(boxGeo(20, 0.18, 8.7), MAT.neonWarm);
+  canopyEdge.position.set(0, 6.02, TOWER.d / 2 + 4.6);
+  towerGroup.add(canopyEdge);
+
+  const colB = new GeoBucket();
+  colB.add(new THREE.CylinderGeometry(0.42, 0.42, 6.4, 12), trs(-8.2, 3.2, TOWER.d / 2 + 8.2));
+  colB.add(new THREE.CylinderGeometry(0.42, 0.42, 6.4, 12), trs( 8.2, 3.2, TOWER.d / 2 + 8.2));
+  towerGroup.add(colB.build(MAT.brushed));
+}
+
+// --- 5.3 裙房（右侧翼 + 悬挑段 + 直升坪） ---
+{
+  const wing = new THREE.Group();
+  wing.position.set(46, 0, 16);
+  building.add(wing);
+
+  const body = new THREE.Mesh(boxGeo(46, 16, 30), MAT.aluminium);
+  body.position.set(0, 8, 0);
+  body.castShadow = true;
+  body.receiveShadow = true;
+  wing.add(body);
+
+  // 裙房玻璃带
+  const gb = new GeoBucket();
+  for (let f = 0; f < 2; f++) {
+    gb.add(boxGeo(46.6, 5.2, 0.4), trs(0, 4.0 + f * 7.2,  15.1));
+    gb.add(boxGeo(46.6, 5.2, 0.4), trs(0, 4.0 + f * 7.2, -15.1));
+  }
+  gb.add(boxGeo(0.4, 5.2, 30.6), trs(23.1, 4.0, 0));
+  wing.add(gb.build(MAT.glassDeep, false, false));
+
+  // 悬挑段
+  const cantilever = new THREE.Mesh(boxGeo(26, 3.4, 20), MAT.aluminiumDark);
+  cantilever.position.set(-28, 14.2, 0);
+  cantilever.castShadow = true;
+  cantilever.receiveShadow = true;
+  wing.add(cantilever);
+
+  const cantGlow = new THREE.Mesh(boxGeo(26.4, 0.3, 20.4), MAT.neonCyan);
+  cantGlow.position.set(-28, 12.4, 0);
+  wing.add(cantGlow);
+
+  // 斜撑
+  const strutB = new GeoBucket();
+  for (let i = -1; i <= 1; i++) {
+    strutB.add(new THREE.CylinderGeometry(0.28, 0.28, 14.5, 8),
+      trs(-30 + i * 8, 7.2, 8.2, Math.PI * 0.24, 0, 0));
+  }
+  wing.add(strutB.build(MAT.brushed));
+
+  // 屋顶直升机坪
+  const

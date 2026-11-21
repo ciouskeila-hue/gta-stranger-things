@@ -1,0 +1,114 @@
+[
+ {
+  "name": "WorldMap1A",
+  "mx": 72,
+  "my": 80,
+  "x": -276.7,
+  "z": -126.6,
+  "shift": 18
+ },
+ {
+  "name": "WorldMap1B",
+  "mx": 68,
+  "my": 232,
+  "x": -268,
+  "z": 40,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap1C",
+  "mx": 84,
+  "my": 296,
+  "x": -252,
+  "z": 104,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap2A",
+  "mx": 260,
+  "my": 16,
+  "x": -68,
+  "z": -180.8,
+  "shift": 8
+ },
+ {
+  "name": "WorldMap2B",
+  "mx": 252,
+  "my": 136,
+  "x": -95.1,
+  "z": -61.8,
+  "shift": 12
+ },
+ {
+  "name": "WorldMap2C",
+  "mx": 176,
+  "my": 212,
+  "x": -160,
+  "z": 20,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap2D",
+  "mx": 236,
+  "my": 368,
+  "x": -100,
+  "z": 176,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap3A",
+  "mx": 300,
+  "my": 40,
+  "x": -27.6,
+  "z": -171.3,
+  "shift": 22
+ },
+ {
+  "name": "WorldMap3B",
+  "mx": 352,
+  "my": 132,
+  "x": 16,
+  "z": -60,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap3C",
+  "mx": 312,
+  "my": 220,
+  "x": -24,
+  "z": 28,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap3D",
+  "mx": 396,
+  "my": 340,
+  "x": 28,
+  "z": 167.2,
+  "shift": 32
+ },
+ {
+  "name": "WorldMap4A",
+  "mx": 544,
+  "my": 100,
+  "x": 208,
+  "z": -92,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap4B",
+  "mx": 600,
+  "my": 156,
+  "x": 264,
+  "z": -36,
+  "shift": -1
+ },
+ {
+  "name": "WorldMap4C",
+  "mx": 512,
+  "my": 296,
+  "x": 193,
+  "z": 123.5,
+  "shift": 24
+ }
+]

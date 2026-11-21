@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><body style="margin:0">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+const r = new THREE.WebGLRenderer({antialias:true});
+r.setSize(1600,900); document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background=new THREE.Color(0x335577);
+const c = new THREE.PerspectiveCamera(60,1600/900,0.1,100); c.position.z=3;
+const m = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshStandardMaterial({color:0xff8844}));
+s.add(m); s.add(new THREE.DirectionalLight(0xffffff,2));
+window.__n=0;
+function f(){ requestAnimationFrame(f); m.rotation.y+=0.01; r.render(s,c); window.__n++; }
+f();
+</script></body></html>

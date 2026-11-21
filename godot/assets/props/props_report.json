@@ -1,0 +1,423 @@
+{
+ "props": [
+  {
+   "slug": "backpack",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\backpack.glb",
+   "verts": 48,
+   "tris": 72,
+   "materials": [
+    "Canvas_Red",
+    "Canvas_Dark",
+    "Steel"
+   ],
+   "dims": [
+    0.48,
+    0.43,
+    0.58
+   ],
+   "want": [
+    0.5,
+    0.4,
+    0.6
+   ],
+   "dev": 0.075,
+   "recentre": [
+    -0.0,
+    0.035,
+    -0.02
+   ],
+   "flags": [
+    "RECENTRED=0.035"
+   ]
+  },
+  {
+   "slug": "bike_ramp",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\bike_ramp.glb",
+   "verts": 22,
+   "tris": 32,
+   "materials": [
+    "Plywood",
+    "Wood_Dark"
+   ],
+   "dims": [
+    2.4,
+    1.64,
+    0.7
+   ],
+   "want": [
+    2.4,
+    1.6,
+    0.7
+   ],
+   "dev": 0.025,
+   "recentre": [
+    -0.0,
+    0.02,
+    -0.0
+   ],
+   "flags": [
+    "RECENTRED=0.020"
+   ]
+  },
+  {
+   "slug": "bush",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\bush.glb",
+   "verts": 90,
+   "tris": 168,
+   "materials": [
+    "Leaf",
+    "Leaf_Dark"
+   ],
+   "dims": [
+    1.42,
+    1.311,
+    1.0
+   ],
+   "want": [
+    1.4,
+    1.4,
+    1.0
+   ],
+   "dev": 0.063,
+   "recentre": [
+    -0.01,
+    0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "chest",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\chest.glb",
+   "verts": 64,
+   "tris": 96,
+   "materials": [
+    "Wood",
+    "Wood_Dark",
+    "Steel_Dark",
+    "Steel"
+   ],
+   "dims": [
+    1.2,
+    0.85,
+    0.9
+   ],
+   "want": [
+    1.2,
+    0.8,
+    0.9
+   ],
+   "dev": 0.063,
+   "recentre": [
+    -0.0,
+    0.015,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "crate",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\crate.glb",
+   "verts": 72,
+   "tris": 108,
+   "materials": [
+    "Wood",
+    "Wood_Dark"
+   ],
+   "dims": [
+    1.1,
+    1.1,
+    1.1
+   ],
+   "want": [
+    1.1,
+    1.1,
+    1.1
+   ],
+   "dev": 0.0,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "fridge",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\fridge.glb",
+   "verts": 56,
+   "tris": 84,
+   "materials": [
+    "Steel_Dark",
+    "White",
+    "Steel"
+   ],
+   "dims": [
+    0.99,
+    0.815,
+    1.86
+   ],
+   "want": [
+    1.0,
+    0.8,
+    1.9
+   ],
+   "dev": 0.021,
+   "recentre": [
+    -0.0,
+    0.027,
+    -0.0
+   ],
+   "flags": [
+    "RECENTRED=0.027"
+   ]
+  },
+  {
+   "slug": "gnome",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\gnome.glb",
+   "verts": 66,
+   "tris": 116,
+   "materials": [
+    "Cloth_Blue",
+    "Skin",
+    "Grey",
+    "Paint_Red"
+   ],
+   "dims": [
+    0.48,
+    0.457,
+    0.89
+   ],
+   "want": [
+    0.5,
+    0.5,
+    0.9
+   ],
+   "dev": 0.087,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "grave",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\grave.glb",
+   "verts": 48,
+   "tris": 80,
+   "materials": [
+    "Stone",
+    "Grey"
+   ],
+   "dims": [
+    0.9,
+    0.5,
+    1.4
+   ],
+   "want": [
+    0.9,
+    0.5,
+    1.4
+   ],
+   "dev": 0.0,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "mailbox",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\mailbox.glb",
+   "verts": 48,
+   "tris": 80,
+   "materials": [
+    "Wood_Dark",
+    "Steel_Dark",
+    "Paint_Red"
+   ],
+   "dims": [
+    0.51,
+    0.46,
+    1.33
+   ],
+   "want": [
+    0.5,
+    0.5,
+    1.3
+   ],
+   "dev": 0.08,
+   "recentre": [
+    -0.005,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "sawhorse",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\sawhorse.glb",
+   "verts": 48,
+   "tris": 72,
+   "materials": [
+    "Wood",
+    "Wood_Dark"
+   ],
+   "dims": [
+    1.9,
+    0.488,
+    0.998
+   ],
+   "want": [
+    1.9,
+    0.5,
+    1.0
+   ],
+   "dev": 0.024,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.002
+   ],
+   "flags": []
+  },
+  {
+   "slug": "sawhorse_locked",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\sawhorse_locked.glb",
+   "verts": 64,
+   "tris": 96,
+   "materials": [
+    "Paint_Yellow",
+    "Paint_Black"
+   ],
+   "dims": [
+    1.9,
+    0.488,
+    1.003
+   ],
+   "want": [
+    1.9,
+    0.5,
+    1.0
+   ],
+   "dev": 0.024,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.002
+   ],
+   "flags": []
+  },
+  {
+   "slug": "tnt_crate",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\tnt_crate.glb",
+   "verts": 32,
+   "tris": 48,
+   "materials": [
+    "Wood",
+    "Paint_Red",
+    "Paint_Black"
+   ],
+   "dims": [
+    1.02,
+    1.05,
+    1.0
+   ],
+   "want": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "dev": 0.05,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "toolbox",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\toolbox.glb",
+   "verts": 40,
+   "tris": 60,
+   "materials": [
+    "Paint_Red",
+    "Steel"
+   ],
+   "dims": [
+    0.82,
+    0.52,
+    0.41
+   ],
+   "want": [
+    0.8,
+    0.5,
+    0.4
+   ],
+   "dev": 0.04,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "trashcan",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\trashcan.glb",
+   "verts": 96,
+   "tris": 176,
+   "materials": [
+    "Steel_Dark"
+   ],
+   "dims": [
+    0.91,
+    0.91,
+    1.1
+   ],
+   "want": [
+    0.9,
+    0.9,
+    1.1
+   ],
+   "dev": 0.011,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  },
+  {
+   "slug": "will_pipe",
+   "file": "C:\\Users\\pc\\gta-web\\godot\\assets\\props\\will_pipe.glb",
+   "verts": 164,
+   "tris": 304,
+   "materials": [
+    "Rust",
+    "Steel",
+    "Paint_Red"
+   ],
+   "dims": [
+    0.7,
+    0.7,
+    1.97
+   ],
+   "want": [
+    0.7,
+    0.7,
+    2.0
+   ],
+   "dev": 0.015,
+   "recentre": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "flags": []
+  }
+ ]
+}

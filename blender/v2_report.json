@@ -1,0 +1,48 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_real.glb",
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "verts_after": 5505,
+   "pruned": {
+    "arm_below_arm_floor": 286,
+    "side_cross": 983
+   }
+  }
+ ],
+ "joint_z": {
+  "hip": 0.6743,
+  "knee": 0.3407,
+  "ankle": 0.0791,
+  "elbow": 0.816,
+  "wrist": 0.7084,
+  "neck": 1.0938,
+  "head": 1.1488,
+  "waist": 0.8505,
+  "chest": 1.0182,
+  "shoulder": 1.0488,
+  "upperarm": 0.9488
+ },
+ "measured": {
+  "hip": 0.6743,
+  "knee": 0.3407,
+  "ankle": 0.0791,
+  "elbow": 0.816,
+  "wrist": 0.7084
+ },
+ "arm_floor_z": 0.7084,
+ "tests": {
+  "upperarm_l": {
+   "moved_ge_5mm": 370,
+   "not_own_family": 285,
+   "worst_m": 0.1807
+  },
+  "upperleg_l": {
+   "moved_ge_5mm": 547,
+   "not_own_family": 182,
+   "worst_m": 0.4012
+  }
+ },
+ "far_from_own_bone_over_0p25": 22,
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_v2.glb"
+}

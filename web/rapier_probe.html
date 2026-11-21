@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Rapier probe</title>
+<style>
+  body { margin: 0; background: #111; color: #dfe; font: 14px/1.6 ui-monospace, monospace; padding: 24px; }
+  h1 { font-size: 16px; color: #9de; }
+  #out { white-space: pre-wrap; }
+  .ok { color: #7e7; }
+  .bad { color: #f88; }
+</style>
+</head>
+<body>
+<h1>Rapier 3D WASM 探针</h1>
+<div id="out">loading…</div>
+<script type="module">
+const out = document.getElementById('out');
+const lines = [];
+const say = (s, cls) => {
+  lines.push(cls ? `<span class="${cls}">${s}</span>` : s);
+  out.innerHTML = lines.join('<br>');
+};
+try {
+  say('importing @dimforge/rapier3d-compat …');
+  const RAPIER = await import('./vendor/rapier/rapier.mjs');
+  say('module imported (no wasm calls yet)', 'ok');
+
+  // init() must run before anything touching the wasm exports — version()
+  // included. Calling it first is what made the earlier probe throw.
+  await RAPIER.init();
+  say('RAPIER.init() resolved', 'ok');
+  say('version = ' + RAPIER.version(), 'ok');
+
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const ground = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 0, 0));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(20, 0.1, 20), ground);
+
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 8, 0));
+  world.createCollider(RAPIER.ColliderDesc.ball(0.5).setRestitution(0.4), body);
+
+  const y0 = body.translation().y;
+  for (let i = 0; i < 180; i++) world.step();
+  const y1 = body.translation().y;
+  say(`ball fell ${y0.toFixed(2)} → ${y1.toFixed(2)} m`, 'ok');
+
+  // raycast sanity — this is what the tree/ground work will rely on
+  const ray = new RAPIER.Ray({ x: 0, y: 5, z: 0 }, { x: 0, y: -1, z: 0 });
+  const hit = world.castRay(ray, 20, true);
+  say('raycast hit at y = ' + (hit ? (5 - hit.timeOfImpact).toFixed(2) : 'none'),
+      hit ? 'ok' : 'bad');
+
+  // character controller — the player physics will use this
+  const cc = world.createCharacterController(0.02);
+  say('character controller created', cc ? 'ok' : 'bad');
+
+  say('ALL GOOD', 'ok');
+  window.__probe = { ok: true, version: RAPIER.version ? RAPIER.version() : null, y0, y1 };
+} catch (e) {
+  say('FAILED: ' + e.message, 'bad');
+  window.__probe = { ok: false, err: String(e) };
+}
+</script>
+</body>
+</html>

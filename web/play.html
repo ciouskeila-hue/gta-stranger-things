@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>HAWKINS — 第一人称试玩</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05070a;
+    font-family: -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    color: #d8e0e8; -webkit-user-select: none; user-select: none; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  /* ---------- crosshair + reticle ---------- */
+  #cross { position: fixed; left: 50%; top: 50%; width: 18px; height: 18px;
+    margin: -9px 0 0 -9px; z-index: 6; pointer-events: none; opacity: .85;
+    transition: transform .12s ease; }
+  #cross::before, #cross::after { content: ''; position: absolute; background: #cfe8f4;
+    box-shadow: 0 0 4px rgba(0,0,0,.9); }
+  #cross::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #cross::after { top: 8px; left: 0; height: 2px; width: 18px; }
+  #cross.hit::before, #cross.hit::after { background: #ff5a4a; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+  .panel { position: absolute; background: rgba(6,12,18,.78);
+    border: 1px solid rgba(120,180,220,.2); border-radius: 5px; padding: 10px 13px;
+    backdrop-filter: blur(6px); font-size: 11.5px; line-height: 1.75; }
+  #tl { left: 16px; top: 16px; min-width: 190px; }
+  #tl .area { font-size: 15px; letter-spacing: .16em; color: #ff6a55;
+    font-weight: 600; margin-bottom: 2px; text-transform: uppercase; }
+  #tl .room { font-size: 10px; letter-spacing: .2em; color: #6f8393; }
+  #tl .coord { margin-top: 7px; color: #8fa3b3; font-variant-numeric: tabular-nums; }
+  #tl .mode { color: #7fd4ff; }
+
+  #tr { right: 16px; top: 16px; text-align: right; font-variant-numeric: tabular-nums;
+    color: #8fa3b3; min-width: 150px; }
+  #tr .big { font-size: 19px; color: #d8ecf7; letter-spacing: .04em; }
+  #tr .lbl { font-size: 9.5px; letter-spacing: .22em; color: #5f7382;
+    text-transform: uppercase; }
+
+  #foot { left: 16px; bottom: 16px; font-size: 10.5px; color: #6f8393;
+    letter-spacing: .05em; line-height: 2; }
+  kbd { display: inline-block; min-width: 20px; padding: 1px 5px; margin: 0 1px;
+    background: #12202c; border: 1px solid rgba(120,180,220,.3); border-radius: 3px;
+    font-family: inherit; font-size: 10px; color: #a8c4d6; text-align: center; }
+
+  /* ---------- damage / upside-down flash ---------- */
+  #flash { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(140,10,20,.55), rgba(0,0,0,.9));
+    transition: opacity .45s ease; }
+  #flash.on { opacity: 1; transition: opacity .06s ease; }
+
+  /* ---------- start overlay ---------- */
+  #start { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 22px; cursor: pointer;
+    background: radial-gradient(ellipse at 50% 42%, #12202c 0%, #05070a 72%); }
+  #start.hidden { display: none; }
+  #start h1 { font-size: clamp(34px, 7vw, 82px); font-weight: 200; letter-spacing: .2em;
+    color: #f0f6fa; text-shadow: 0 0 70px rgba(120,200,255,.28); }
+  #start h1 b { font-weight: 700; color: #e8352a; }
+  #start p { font-size: 11px; letter-spacing: .42em; color: #6f8fa3;
+    text-transform: uppercase; }
+  #start .go { margin-top: 8px; padding: 13px 42px; border: 1px solid rgba(232,53,42,.65);
+    border-radius: 3px; color: #ff8a7a; font-size: 12px; letter-spacing: .34em;
+    text-transform: uppercase; }
+  #start .go:hover { background: rgba(232,53,42,.12); }
+  #start .hint { font-size: 10.5px; color: #4e6373; letter-spacing: .16em; max-width: 560px;
+    text-align: center; line-height: 2; }
+
+  /* ---------- pause ---------- */
+  #pause { position: fixed; inset: 0; z-index: 25; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(3,6,10,.8); backdrop-filter: blur(3px); }
+  #pause.on { display: flex; }
+  #pause .box { text-align: center; }
+  #pause h2 { font-size: 20px; letter-spacing: .3em; color: #cfe2ee; margin-bottom: 18px; }
+  #pause button { padding: 10px 26px; background: #0e1620; color: #cfe2ee;
+    border: 1px solid rgba(120,180,220,.35); border-radius: 4px; font-family: inherit;
+    font-size: 12px; letter-spacing: .16em; cursor: pointer; }
+  #pause button:hover { border-color: #7fd4ff; color: #bfeaff; }
+
+  .vignette { position: fixed; inset: 0; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 40%,
+      rgba(0,0,0,.35) 78%, rgba(0,0,0,.8) 100%); }
+  body.ud #hud { filter: hue-rotate(-24deg) saturate(1.5) brightness(.82); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="vignette"></div>
+<div id="cross"></div>
+
+<div id="hud">
+  <div class="panel" id="tl">
+    <div class="area" id="area">—</div>
+    <div class="room" id="roomName">—</div>
+    <div class="coord" id="coord">x 0.0  z 0.0</div>
+    <div class="mode" id="mode">白昼</div>
+  </div>
+  <div class="panel" id="tr">
+    <div class="lbl">fps</div>
+    <div class="big" id="fps">—</div>
+    <div class="lbl" style="margin-top:6px">draws</div>
+    <div class="big" id="draws">—</div>
+  </div>
+  <div class="panel" id="foot">
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动 ·
+    <kbd>Shift</kbd> 奔跑 · <kbd>空格</kbd> 跳 ·
+    <kbd>F</kbd> 颠倒世界 · <kbd>N</kbd> 夜晚 · <kbd>E</kbd> 手电 · <kbd>R</kbd> 换房间 · <kbd>Esc</kbd> 暂停
+  </div>
+</div>
+
+<div id="flash"></div>
+
+<div id="pause">
+  <div class="box">
+    <h2>已暂停</h2>
+    <button id="resume">继续</button>
+  </div>
+</div>
+
+<div id="start">
+  <h1>HAWKINS <b>1983</b></h1>
+  <p>第一人称 · 房间实景重建 · WebGL2</p>
+  <div class="go" id="go">点击进入</div>
+  <div class="hint">
+    场景全部由 APK 提取的俯视房间图逐格重建：墙面、地面、家具都来自原始像素。<br>
+    鼠标看四周，点击锁定视角。
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+
+<script>
+// Capture module-level failures so a smoke test can read them over CDP even
+// after the page has settled. window.__errs is empty on a clean run.
+window.__errs = [];
+addEventListener('error', e => {
+  window.__errs.push(String(e.message || e.error || 'error'));
+});
+addEventListener('unhandledrejection', e => {
+  window.__errs.push('unhandled: ' + String(e.reason));
+});
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { LEVELS, CELL_M, WALL_H } from './levels.js';
+import {
+  CPed, CPhysical, PEDMOVE_STILL, PEDMOVE_WALK, PEDMOVE_RUN, PEDMOVE_SPRINT,
+  PED_SPEED, PED_JUMP_IMPULSE, GAME_FPS, timeStepOf, limitRadianAngle,
+  TestSphereBox, TestLineBox, ProcessLineBox, closestPointOnBox,
+  CalcPedRoute, PED_MASS, PED_HEADING_RATE,
+} from './engine/gta3.js';
+import { makeMaterialTextures } from './engine/tex.js';
+
+// =========================================================================
+//  renderer
+// =========================================================================
+const appEl = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+appEl.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.04, 220);
+
+// =========================================================================
+//  adaptive quality
+// =========================================================================
+// This machine's Edge reports "Microsoft Basic Render Driver" for WebGL — the
+// D3D11 software rasteriser, not a GPU. Full-rate shading at native resolution
+// costs ~50 ms/frame there, so the renderer measures itself and drops
+// resolution / shadows / AA until frames land under budget. On a real GPU none
+// of this triggers: it starts at full quality and stays there.
+const QUALITY = (() => {
+  let gl = null, gpu = 'unknown';
+  try {
+    gl = renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    gpu = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+  } catch { /* no debug info — assume hardware */ }
+  return {
+    gpu,
+    software: /basic render driver|swiftshader|llvmpipe|software/i.test(gpu),
+    pixelRatio: 1,
+    maxPixelRatio: 1,
+    shadows: true,
+    aa: true,
+    level: 0,          // 0 = full, higher = leaner
+  };
+})();
+
+// Levels tried in order. Each entry is (pixelBudget, shadows, shadowMapSize).
+// A software rasteriser pays for every shaded pixel, so resolution is the
+// first thing to give; shadows only matter once geometry is cheap.
+const QUALITY_LEVELS = [
+  { pr: 1.00, shadows: true,  sm: 2048 },
+  { pr: 0.80, shadows: true,  sm: 1024 },
+  { pr: 0.66, shadows: false, sm: 0    },
+  { pr: 0.55, shadows: false, sm: 0    },
+];
+
+function applyQuality(i) {
+  const q = QUALITY_LEVELS[Math.min(i, QUALITY_LEVELS.length - 1)];
+  QUALITY.level = i;
+  QUALITY.pixelRatio = Math.min(devicePixelRatio, q.pr * (QUALITY.software ? 1 : 1));
+  QUALITY.shadows = q.shadows;
+
+  renderer.setPixelRatio(Math.max(0.5, QUALITY.pixelRatio));
+  renderer.setSize(innerWidth, innerHeight);
+
+  if (renderer.shadowMap.enabled !== q.shadows) renderer.shadowMap.enabled = q.shadows;
+  if (q.sm) {
+    sun.shadow.mapSize.set(q.sm, q.sm);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
+  renderer.shadowMap.needsUpdate = true;
+  sun.castShadow = q.shadows;
+  scene.traverse(o => {
+    if (o.isMesh) {
+      const a = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of a) if (m) { m.needsUpdate = true; }
+    }
+  });
+}
+
+// =========================================================================
+//  palettes  — day / night / upside-down
+// =========================================================================
+const PAL = {
+  day:   { sky: 0x9fb6c8, fog: 0xb8c6d2, fogD: 0.016, amb: 1.15, sun: 0xfff2dc, sunI: 2.3, exp: 1.05 },
+  night: { sky: 0x0b1220, fog: 0x0d1522, fogD: 0.030, amb: 0.30, sun: 0x8fb0d8, sunI: 0.55, exp: 0.95 },
+  ud:    { sky: 0x150308, fog: 0x1d060c, fogD: 0.045, amb: 0.55, sun: 0xff3a2e, sunI: 1.5, exp: 1.15 },
+};
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x3a3630, 1.0);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.0);
+sun.position.set(14, 30, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 80;
+sun.shadow.camera.left = -26;
+sun.shadow.camera.right = 26;
+sun.shadow.camera.top = 26;
+sun.shadow.camera.bottom = -26;
+sun.shadow.bias = -0.0012;
+scene.add(sun);
+scene.add(sun.target);
+
+// A soft bounce so interiors are not pitch black from behind. The ceiling is
+// lit only from below, so without this it renders as a black slab.
+const bounce = new THREE.DirectionalLight(0x9fb8cc, 0.5);
+bounce.position.set(-12, 8, -14);
+scene.add(bounce);
+
+// Interior lighting model, deliberately not a sun:
+//   sun   — the exterior key; walls facing away from it go dark
+//   fill  — a second directional aimed back at the sun, so no wall is unlit
+//   uplight — upward-directed, so the ceiling receives light like a real room
+const fill = new THREE.DirectionalLight(0xbcd2e4, 0.65);
+fill.position.set(-14, 10, -12);
+scene.add(fill);
+
+const uplight = new THREE.DirectionalLight(0xd8e6f2, 0.55);
+uplight.position.set(0, -1, 0.15);
+uplight.target.position.set(0, 1, 0);
+scene.add(uplight);
+scene.add(uplight.target);
+
+// flashlight
+const torch = new THREE.SpotLight(0xfff0d0, 0, 26, Math.PI / 7, 0.42, 1.1);
+torch.position.set(0, 0, 0);
+scene.add(torch);
+scene.add(torch.target);
+
+const torchLamp = new THREE.PointLight(0xffe4b8, 0, 9, 2);
+scene.add(torchLamp);
+
+// =========================================================================
+//  build a room from the extracted plan
+// =========================================================================
+let root = null;
+let colliders = [];          // grid-space wall occupancy for movement
+let gridInfo = null;
+
+// ---- procedural material maps (see engine/tex.js) ----
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+function texFromCanvas(cv, repeatX, repeatY, srgb = true) {
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = maxAniso;
+  t.repeat.set(repeatX, repeatY);
+  return t;
+}
+
+const PLAS = makeMaterialTextures('plaster', 2.0);
+const CONC = makeMaterialTextures('concrete', 2.8);
+const WOOD = makeMaterialTextures('wood', 2.4);
+const TILE_ = makeMaterialTextures('tile', 1.2);
+const METL = makeMaterialTextures('metal', 1.6);
+const FABR = makeMaterialTextures('fabric', 2.0);
+
+// Wall surface: painted plaster over concrete, with a real height field so
+// grazing light picks out the grain instead of flat per-face colour.
+// Wall UVs are already in metres (see the quad emitter), so the map is set to
+// repeat once per metre — the plaster grain then has a fixed physical size
+// instead of being stretched across a whole wall.
+const WALL_UV_SCALE = 1 / 2.4;   // one texture tile per 2.4 m
+const wallMat = new THREE.MeshStandardMaterial({
+  color: 0x8d97a3, roughness: 0.9, metalness: 0.02,
+  map: texFromCanvas(PLAS.map, WALL_UV_SCALE, WALL_UV_SCALE),
+  normalMap: texFromCanvas(PLAS.normal, WALL_UV_SCALE, WALL_UV_SCALE, false),
+  normalScale: new THREE.Vector2(0.35, 0.35),
+});
+
+const CEIL_UV_SCALE = 1 / 3;
+
+const ceilMat = new THREE.MeshStandardMaterial({
+  color: 0x39424d, roughness: 0.96, metalness: 0.0,
+  map: texFromCanvas(CONC.map, CEIL_UV_SCALE, CEIL_UV_SCALE),
+  normalMap: texFromCanvas(CONC.normal, CEIL_UV_SCALE, CEIL_UV_SCALE, false),
+  normalScale: new THREE.Vector2(0.25, 0.25),
+});
+
+// Cap on top of the wall extrusion — same family as the ceiling but darker so
+// the wall/ceiling junction reads as a shadow line rather than a seam.
+const wallTopMat = new THREE.MeshStandardMaterial({
+  color: 0x2b333c, roughness: 0.95, metalness: 0.0,
+  map: texFromCanvas(CONC.map, CEIL_UV_SCALE, CEIL_UV_SCALE),
+  normalMap: texFromCanvas(CONC.normal, CEIL_UV_SCALE, CEIL_UV_SCALE, false),
+  normalScale: new THREE.Vector2(0.25, 0.25),
+});
+
+// Props are tinted per instance from the source-sprite palette, so their map
+// has to stay neutral — this one is a soft fabric/wood blend.
+const propMat = new THREE.MeshStandardMaterial({
+  color: 0xffffff, roughness: 0.82, metalness: 0.03,
+  map: texFromCanvas(FABR.map, 1, 1),
+  normalMap: texFromCanvas(FABR.normal, 1, 1, false),
+  normalScale: new THREE.Vector2(0.7, 0.7),
+});
+
+/**
+ * Floor: the source sprites show a 2×2 checkerboard in two tones of one colour.
+ * That pattern is kept (it is the art), but the tiles get the procedural
+ * mottle + normal map on top so they read as a real floor rather than flat
+ * vector fill. `tiles` is how many source tiles fit across the slab.
+ */
+function floorMaterial(hex, tilesX, tilesY) {
+  const c = new THREE.Color(hex);
+  const dark = c.clone().multiplyScalar(0.82);
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+
+  // 2x2 checkerboard, one cell per source tile
+  g.fillStyle = '#' + c.getHexString();
+  g.fillRect(0, 0, S, S);
+  g.fillStyle = '#' + dark.getHexString();
+  g.fillRect(0, 0, S / 2, S / 2);
+  g.fillRect(S / 2, S / 2, S / 2, S / 2);
+
+  // procedural mottle multiplied over the checkerboard
+  const mottle = makeMaterialTextures('tile', 1.2);
+  g.globalCompositeOperation = 'multiply';
+  g.globalAlpha = 0.55;
+  g.drawImage(mottle.map, 0, 0, S, S);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+
+  // grout
+  g.strokeStyle = 'rgba(0,0,0,.22)';
+  g.lineWidth = S / 128;
+  for (let i = 0; i <= 2; i++) {
+    const p = i * S / 2;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, S); g.stroke();
+    g.beginPath(); g.moveTo(0, p); g.lineTo(S, p); g.stroke();
+  }
+
+  const t = texFromCanvas(cv, tilesX / 2, tilesY / 2);
+  const nrm = texFromCanvas(mottle.normal, tilesX / 2, tilesY / 2, false);
+  return new THREE.MeshStandardMaterial({
+    map: t, normalMap: nrm, normalScale: new THREE.Vector2(0.35, 0.35),
+    roughness: 0.72, metalness: 0.04,
+  });
+}
+
+// Foot-to-ceiling trim strip. Real interiors have one, and it is what visually
+// separates a wall from the floor — without it the extruded wall reads as an
+// endless flat plane.
+const baseboardMat = new THREE.MeshStandardMaterial({
+  color: 0x2f3742, roughness: 0.7, metalness: 0.02,
+  map: texFromCanvas(WOOD.map, 3, 1),
+  normalMap: texFromCanvas(WOOD.normal, 3, 1, false),
+  normalScale: new THREE.Vector2(0.4, 0.4),
+});
+
+/**
+ * Greedy rectangle merge over equal palette indices.
+ * Returns [{x, y, w, d, pi, height}] in grid cells.
+ *
+ * Merging is capped at MAX_PIECE cells per axis. Without the cap, a whole
+ * counter run with one quantised colour collapses into a single 5 m slab — the
+ * reason the room used to read as "all blocks". A cap keeps pieces at furniture
+ * scale (≤ ~1.3 m) so they look like objects rather than architecture.
+ *
+ * Object heights are derived from the palette index so a given kind of
+ * furniture always has the same height — beds low, shelves tall — and the
+ * result is stable across reloads.
+ */
+const MAX_PIECE = 3;
+
+function mergeRects(obj, gw, gh) {
+  const used = new Uint8Array(gw * gh);
+  const out = [];
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      const p = y * gw + x;
+      if (used[p] || !obj[p]) continue;
+      const pi = obj[p];
+
+      // grow right while the colour matches and the cell is free
+      let w = 1;
+      while (x + w < gw && w < MAX_PIECE &&
+             !used[y * gw + x + w] && obj[y * gw + x + w] === pi) w++;
+
+      // grow down only while *every* cell in the row matches
+      let d = 1;
+      outer: while (y + d < gh && d < MAX_PIECE) {
+        for (let k = 0; k < w; k++) {
+          const q = (y + d) * gw + x + k;
+          if (used[q] || obj[q] !== pi) break outer;
+        }
+        d++;
+      }
+
+      for (let dy = 0; dy < d; dy++)
+        for (let dx = 0; dx < w; dx++) used[(y + dy) * gw + x + dx] = 1;
+
+      const h = 0.30 + ((pi * 37) % 100) / 100 * 0.85;
+      out.push({ x, y, w, d, pi, height: h });
+    }
+  }
+  return out;
+}
+
+function decodeB64(b64) {
+  const bin = atob(b64);
+  const a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return a;
+}
+
+function buildRoom(room) {
+  const g = new THREE.Group();
+  const { gw, gh } = room;
+
+  const walk = decodeB64(room.walk);
+  const wall = decodeB64(room.wall);
+
+  // object grid: ';' separated rows of comma-separated palette indices
+  const obj = new Int16Array(gw * gh);
+  if (room.obj) {
+    const rows = room.obj.split(';');
+    for (let y = 0; y < Math.min(rows.length, gh); y++) {
+      const vals = rows[y].split(',');
+      for (let x = 0; x < Math.min(vals.length, gw); x++) {
+        obj[y * gw + x] = parseInt(vals[x], 10) || 0;
+      }
+    }
+  }
+
+  // ---- bounds of the occupied plan ----
+  let minX = gw, maxX = -1, minY = gh, maxY = -1;
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      if (walk[y * gw + x] || wall[y * gw + x] || obj[y * gw + x]) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) { minX = 0; minY = 0; maxX = gw - 1; maxY = gh - 1; }
+
+  const W = (maxX - minX + 1) * CELL_M;
+  const D = (maxY - minY + 1) * CELL_M;
+  const ox = -W / 2 - minX * CELL_M;
+  const oz = -D / 2 - minY * CELL_M;
+
+  // ---- floor ----
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(W, 0.2, D),
+    floorMaterial(room.floor, W / 0.9, D / 0.9)
+  );
+  floor.position.set(0, -0.1, 0);
+  floor.receiveShadow = true;
+  g.add(floor);
+
+  // ---- walls: extruded interior surfaces, not per-cell cubes ----
+  // The source sprite only says *which cells* are solid. Turning each one into
+  // a box is what made the room read as voxels. A real wall is the boundary
+  // between solid and walkable space, so only the faces that look into the
+  // room are emitted — one continuous quad run per wall, sharing vertices, with
+  // world-space UVs so the plaster never stretches or tiles per cell.
+  const solid = (x, y) =>
+    x < 0 || y < 0 || x >= gw || y >= gh || wall[y * gw + x] === 1;
+  const open = (x, y) =>
+    x >= 0 && y >= 0 && x < gw && y < gh && walk[y * gw + x] === 1 && !wall[y * gw + x];
+
+  const pos = [], nor = [], uv = [], idx = [];
+  const bpos = [], bnor = [], buv = [], bidx = [];   // baseboard strips
+  const tpos = [], tnor = [], tuv = [], tidx = [];   // wall tops
+
+  const BASE_H = 0.11;
+
+  function quad(arrP, arrN, arrU, arrI, ax, az, bx, bz, nx, nz, y0, y1, u0, u1) {
+    const base = arrP.length / 3;
+    arrP.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y1, az);
+    for (let k = 0; k < 4; k++) arrN.push(nx, 0, nz);
+    arrU.push(u0, y0, u1, y0, u1, y1, u0, y1);
+    arrI.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+
+  // walk every solid cell, emit a face for each of its 4 sides that touches floor
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      if (!wall[y * gw + x]) continue;
+      const x0 = ox + x * CELL_M, x1 = x0 + CELL_M;
+      const z0 = oz + y * CELL_M, z1 = z0 + CELL_M;
+
+      // -z face (toward row y-1)
+      if (open(x, y - 1)) {
+        if (BASE_H > 0) quad(bpos, bnor, buv, bidx, x0, z0, x1, z0, 0, -1, 0, BASE_H, x0, x1);
+        quad(pos, nor, uv, idx, x0, z0, x1, z0, 0, -1, BASE_H, WALL_H, x0, x1);
+      }
+      // +z face
+      if (open(x, y + 1)) {
+        if (BASE_H > 0) quad(bpos, bnor, buv, bidx, x1, z1, x0, z1, 0, 1, 0, BASE_H, x1, x0);
+        quad(pos, nor, uv, idx, x1, z1, x0, z1, 0, 1, BASE_H, WALL_H, x1, x0);
+      }
+      // -x face
+      if (open(x - 1, y)) {
+        if (BASE_H > 0) quad(bpos, bnor, buv, bidx, x0, z1, x0, z0, -1, 0, 0, BASE_H, z1, z0);
+        quad(pos, nor, uv, idx, x0, z1, x0, z0, -1, 0, BASE_H, WALL_H, z1, z0);
+      }
+      // +x face
+      if (open(x + 1, y)) {
+        if (BASE_H > 0) quad(bpos, bnor, buv, bidx, x1, z0, x1, z1, 1, 0, 0, BASE_H, z0, z1);
+        quad(pos, nor, uv, idx, x1, z0, x1, z1, 1, 0, BASE_H, WALL_H, z0, z1);
+      }
+
+      // wall top, only where it can be seen from inside
+      if (open(x, y - 1) || open(x, y + 1) || open(x - 1, y) || open(x + 1, y)) {
+        const base = tpos.length / 3;
+        tpos.push(x0, WALL_H, z0, x0, WALL_H, z1, x1, WALL_H, z1, x1, WALL_H, z0);
+        for (let k = 0; k < 4; k++) tnor.push(0, 1, 0);
+        tuv.push(x0, z0, x0, z1, x1, z1, x1, z0);
+        tidx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+  }
+
+  function meshOf(p, n, u, i, mat, cast = true) {
+    if (!i.length) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+    geo.setIndex(i);
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    return m;
+  }
+
+  const wallMesh = meshOf(pos, nor, uv, idx, wallMat);
+  if (wallMesh) g.add(wallMesh);
+  const baseMesh = meshOf(bpos, bnor, buv, bidx, baseboardMat, false);
+  if (baseMesh) g.add(baseMesh);
+  const topMesh = meshOf(tpos, tnor, tuv, tidx, wallTopMat, false);
+  if (topMesh) g.add(topMesh);
+
+  // ---- furniture: merge same-colour cells into rectangles ----
+  // Per-cell boxes were the other half of the "all blocks" look: a 3x2 bed
+  // became six cubes. Greedy rectangle merging gives one box per piece, which
+  // is how the furniture is actually laid out in the source art.
+  const props = mergeRects(obj, gw, gh);
+
+  if (props.length) {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const inst = new THREE.InstancedMesh(geo, propMat, props.length);
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    const c = new THREE.Color();
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const sv = new THREE.Vector3();
+    const pv = new THREE.Vector3();
+    props.forEach((p, i) => {
+      const h = p.height;
+      const pad = 0.03;
+      pv.set(ox + (p.x + p.w / 2) * CELL_M, h / 2,
+             oz + (p.y + p.d / 2) * CELL_M);
+      sv.set(Math.max(0.12, p.w * CELL_M - pad), h,
+             Math.max(0.12, p.d * CELL_M - pad));
+      m.compose(pv, q, sv);
+      inst.setMatrixAt(i, m);
+      c.set(room.palette[p.pi - 1] || '#888888');
+      inst.setColorAt(i, c);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    g.add(inst);
+  }
+
+  // ---- ceiling ----
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(W, 0.14, D), ceilMat);
+  ceil.position.set(0, WALL_H + 0.07, 0);
+  ceil.receiveShadow = true;
+  g.add(ceil);
+
+  // ---- colliders: CColBoxes in *engine* coordinates ----
+  // GTA3 is Z-up: x east, y north, z up. three.js is Y-up. Every box is built
+  // in engine space so the ported collision code can be used unchanged; the
+  // render layer converts back (x, z, y) at the boundary.
+  // Same merged runs the old renderer used, but now they only feed physics.
+  colliders = [];
+  for (let y = 0; y < gh; y++) {
+    for (let x = 0; x < gw; x++) {
+      if (!wall[y * gw + x]) continue;
+      let len = 1;
+      while (x + len < gw && wall[y * gw + x + len]) len++;
+      const tx0 = ox + x * CELL_M, tx1 = ox + (x + len) * CELL_M;
+      const tz0 = oz + y * CELL_M, tz1 = oz + (y + 1) * CELL_M;
+      colliders.push({
+        min: { x: tx0, y: tz0, z: 0 },
+        max: { x: tx1, y: tz1, z: WALL_H },
+      });
+      x += len - 1;
+    }
+  }
+
+  gridInfo = { gw, gh, ox, oz, walk, wall, obj, minX, minY, maxX, maxY, W, D };
+  return g;
+}
+
+// =========================================================================
+//  player — a CPed, actually running the engine's integration
+// =========================================================================
+// `pos` is the ped *root* (feet), exactly like CEntity::GetPosition() in re3.
+// The eye offset is applied only when positioning the camera.
+const player = {
+  pos: new THREE.Vector3(0, 0, 0),
+  vel: new THREE.Vector3(),   // m/s mirror of body.moveSpeed, for the HUD/bob
+  yaw: 0, pitch: 0,
+  onGround: false,
+  eye: 1.62,
+  crouch: false,
+};
+
+const RADIUS = 0.28;
+
+// Single physical body: CPed *is* a CPhysical in re3 (Ped.h:300), so the ped
+// owns position, velocity, mass, turn mass and air resistance. Mass 70 / turn
+// mass 100 / airResistance 0.4/70 come from CPed::CPed (Ped.cpp:153-155).
+const ped = new CPed({ x: 0, y: 0, z: 0 });
+const body = ped;   // alias used by the physics block below
+
+// GTA3 has no feet-vs-wall capsule; collision is a CColModel of spheres tested
+// against CColBoxes. A single 0.28 m sphere one radius above the root gives the
+// same result for an upright ped and is what TestSphereBox is fed below.
+const colliderBoxes = () => colliders;
+
+function findSpawn() {
+  if (!gridInfo) return;
+  const { gw, gh, ox, oz, walk, wall } = gridInfo;
+  let best = -1, bx = gw >> 1, by = gh >> 1;
+  for (let y = 2; y < gh - 2; y++) {
+    for (let x = 2; x < gw - 2; x++) {
+      if (!walk[y * gw + x]) continue;
+      let open = 0;
+      for (let dy = -3; dy <= 3; dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const i = (y + dy) * gw + (x + dx);
+          if (walk[i] && !wall[i]) open++;
+        }
+      if (open > best) { best = open; bx = x; by = y; }
+    }
+  }
+  // root sits on the floor slab; the camera lifts by `eye`.
+  // Room-local render coords → engine coords: engine(x, y) = render(x, z).
+  const rx = ox + (bx + 0.5) * CELL_M;
+  const rz = oz + (by + 0.5) * CELL_M;
+  player.pos.set(rx, 0, rz);
+  player.vel.set(0, 0, 0);
+  body.pos = { x: rx, y: rz, z: PED_ROOT_Z };
+  body.moveSpeed = { x: 0, y: 0, z: 0 };
+  body.moveFriction = { x: 0, y: 0, z: 0 };
+  ped.pos = { ...body.pos };
+  ped.moveSpeed = { x: 0, y: 0, z: 0 };
+  ped.heading = player.yaw + Math.PI;
+  ped.headingDest = ped.heading;
+  ped.fMoveSpeed = 0;
+  ped.moveState = PEDMOVE_STILL;
+}
+
+// =========================================================================
+//  input
+// =========================================================================
+const keys = Object.create(null);
+let running = false;
+let locked = false;
+
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Escape') { if (running) setPaused(true); return; }
+  if (!running) return;
+  if (e.code === 'KeyF') toggleUpsideDown();
+  if (e.code === 'KeyN') toggleNight();
+  if (e.code === 'KeyE') toggleTorch();
+  if (e.code === 'KeyR') nextRoom();
+  if (e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+const canvas = renderer.domElement;
+canvas.addEventListener('click', () => {
+  if (running && !locked) canvas.requestPointerLock();
+});
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  if (running && !locked) setPaused(true);
+});
+document.addEventListener('mousemove', e => {
+  if (!locked) return;
+  player.yaw -= e.movementX * 0.0021;
+  player.pitch -= e.movementY * 0.0021;
+  const lim = Math.PI / 2 - 0.03;
+  player.pitch = Math.max(-lim, Math.min(lim, player.pitch));
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// =========================================================================
+//  movement + physics — this is the re3 port, not a bespoke controller
+// =========================================================================
+// Units are the engine's: position in metres, velocity in units/timestep where
+// 1 unit/timestep = 50 m/s (Timer.h:20, CarCtrl.h:6). `ts` below IS
+// CTimer::GetTimeStep().
+const PED_ROOT_Z = 0.9;        // centre of the collision sphere above the feet
+
+function updatePlayer(dt) {
+  if (!running || paused) return;
+
+  const ts = timeStepOf(dt);
+
+  // ---- input → m_fMoveSpeed, the same 0..2.5 range SetRealMoveAnim reads ----
+  const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const sprint = keys.ShiftLeft || keys.ShiftRight;
+  const moving = !!(f || s);
+
+  const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
+  const dirX = -sinY * f + cosY * s;
+  const dirZ = -cosY * f - sinY * s;
+  const dirLen = Math.hypot(dirX, dirZ) || 1;
+  const nx = dirX / dirLen, nz = dirZ / dirLen;
+
+  // PlayerPed.cpp:1198 — maxAcc = 0.07 * GetTimeStep(), then
+  // m_fMoveSpeed = Min(padMoveInGameUnit, m_fMoveSpeed + maxAcc).
+  // padMoveInGameUnit is the pad magnitude / PAD_MOVE_TO_GAME_WORLD_MOVE (60).
+  // With keyboard the pad is fully deflected, so the target is 60/60 = 1.0 for
+  // walk and 2.5 during sprint (sprint is a modifier, Ped.cpp:1364).
+  const targetMoveSpeed = moving ? (sprint ? 2.5 : 1.0) : 0.0;
+  if (moving) {
+    const maxAcc = 0.07 * ts;
+    ped.fMoveSpeed = Math.min(targetMoveSpeed, ped.fMoveSpeed + maxAcc);
+  } else {
+    ped.fMoveSpeed = 0.0;
+  }
+  ped.moveState = !moving ? PEDMOVE_STILL
+                : sprint ? PEDMOVE_SPRINT
+                : ped.fMoveSpeed < 1.0 ? PEDMOVE_WALK : PEDMOVE_RUN;
+
+  // Velocity comes from the locomotion clip, as in Ped.cpp:1339-1343 / 1437.
+  // The engine's m_moved is (sin, cos) · rootTranslation/timestep.
+  const mv = moving ? PED_SPEED[ped.moveState] : 0;
+  ped.moved.x = nx * mv;      // engine x
+  ped.moved.y = nz * mv;      // engine y
+
+  // Heading: first-person, the body turns with the view. GTA's heading is the
+  // angle of the (sin, cos) forward vector (Ped.cpp:1337), and our view
+  // forward is (-sin yaw, -cos yaw), so heading = yaw + PI.
+  ped.headingDest = limitRadianAngle(player.yaw + Math.PI);
+  ped.heading = ped.headingDest;
+
+  // ---- jump: FinishLaunchCB, Ped.cpp:8029 — ApplyMoveForce(0, 0, 8.5) ----
+  if (keys.Space && player.onGround) {
+    body.ApplyMoveForce(0, 0, PED_JUMP_IMPULSE);
+    player.onGround = false;
+  }
+  keys.Space = false;   // JumpJustDown, not Jump
+
+  // ---- physical integration, per Physical.cpp:353 ----
+  body.moveSpeed.x = nx * mv;
+  body.moveSpeed.y = nz * mv;
+
+  body.ProcessControlPhysics(ts);           // ApplyGravity + Friction + AirResist
+  body.ApplyMoveSpeed(ts);                  // pos += speed * timestep
+
+  // ---- collision: engine boxes, engine tests ----
+  body.ResolveWorldSphere(colliders, RADIUS, ts);
+
+  // ---- floor / ceiling of the room ----
+  const feetZ = body.pos.z - PED_ROOT_Z;
+  if (feetZ < 0) {
+    body.pos.z = PED_ROOT_Z;
+    if (body.moveSpeed.z < 0) body.moveSpeed.z = 0;
+    player.onGround = true;
+  } else if (feetZ > 0.001) {
+    player.onGround = false;
+  }
+  if (body.pos.z + RADIUS > WALL_H) {
+    body.pos.z = WALL_H - RADIUS;
+    if (body.moveSpeed.z > 0) body.moveSpeed.z = 0;
+  }
+
+  // ---- publish to the render-side object (render = engine x, z, y) ----
+  player.pos.set(body.pos.x, feetZ, body.pos.y);
+  // speed in m/s for the HUD and the bob: units/timestep * 50
+  player.vel.set(body.moveSpeed.x * GAME_FPS, body.moveSpeed.z * GAME_FPS,
+                 body.moveSpeed.y * GAME_FPS);
+
+  // ---- camera ----
+  const eyeZ = player.pos.y + player.eye;
+  camera.position.set(player.pos.x, eyeZ, player.pos.z);
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+
+  // ---- flashlight follows the view ----
+  torch.position.set(player.pos.x, eyeZ, player.pos.z);
+  torch.target.position.set(
+    player.pos.x - Math.sin(player.yaw) * Math.cos(player.pitch) * 8,
+    eyeZ + Math.sin(player.pitch) * 8,
+    player.pos.z - Math.cos(player.yaw) * Math.cos(player.pitch) * 8
+  );
+  torchLamp.position.set(player.pos.x, eyeZ, player.pos.z);
+
+  // ---- sun follows the player so the shadow frustum stays tight ----
+  sun.position.set(player.pos.x + 14, eyeZ + 26, player.pos.z + 10);
+  sun.target.position.set(player.pos.x, player.pos.y, player.pos.z);
+  sun.target.updateMatrixWorld();
+
+  // ---- head bob, driven by the engine's own horizontal speed ----
+  const sp = Math.hypot(body.moveSpeed.x, body.moveSpeed.y) * GAME_FPS;
+  if (player.onGround && sp > 0.4) {
+    bobT += dt * (ped.moveState === PEDMOVE_SPRINT ? 11.5 : 8.0);
+    camera.position.y += Math.sin(bobT) * 0.028 * Math.min(1, sp / 6.5);
+    camera.position.x += Math.cos(bobT * 0.5) * 0.016;
+  } else {
+    bobT += dt * 1.1;
+    camera.position.y += Math.sin(bobT) * 0.008;
+  }
+}
+let bobT = 0;
+
+// =========================================================================
+//  level switching
+// =========================================================================
+let locIdx = 0, roomIdx = 0;
+let paused = false;
+
+function loadLocation(li, ri, keepState) {
+  const loc = LEVELS[li];
+  if (!loc || !loc.rooms.length) return;
+  ri = Math.max(0, Math.min(loc.rooms.length - 1, ri || 0));
+
+  if (root) { scene.remove(root); disposeTree(root); }
+  root = buildRoom(loc.rooms[ri]);
+  scene.add(root);
+
+  locIdx = li; roomIdx = ri;
+  findSpawn();
+  player.yaw = 0; player.pitch = 0;
+
+  areaEl.textContent = loc.location;
+  roomNameEl.textContent = `${loc.rooms[ri].name} · ${loc.rooms.length} 个房间`;
+  logLine(`载入 ${loc.location} / ${loc.rooms[ri].name}`);
+}
+
+function nextRoom() {
+  const loc = LEVELS[locIdx];
+  const next = (roomIdx + 1) % loc.rooms.length;
+  loadLocation(locIdx, next, true);
+}
+
+function disposeTree(obj) {
+  obj.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of ms) { if (m.map) m.map.dispose(); m.dispose(); }
+    }
+  });
+}
+
+// =========================================================================
+//  palette switching
+// =========================================================================
+let mode = 'day';
+let torchOn = false;
+
+function applyPalette(name) {
+  const p = PAL[name];
+  scene.background = new THREE.Color(p.sky);
+  scene.fog = new THREE.FogExp2(p.fog, p.fogD);
+  hemi.intensity = p.amb;
+  sun.color.setHex(p.sun);
+  sun.intensity = p.sunI;
+  renderer.toneMappingExposure = p.exp;
+  bounce.intensity = name === 'day' ? 0.5 : 0.16;
+  fill.intensity = name === 'day' ? 0.65 : name === 'night' ? 0.18 : 0.3;
+  uplight.intensity = name === 'day' ? 0.55 : name === 'night' ? 0.10 : 0.35;
+  modeEl.textContent = name === 'ud' ? '颠倒世界' : name === 'night' ? '夜晚' : '白昼';
+}
+
+function toggleNight() {
+  mode = mode === 'night' ? 'day' : 'night';
+  applyPalette(mode);
+  logLine(mode === 'night' ? '夜幕降临' : '天亮了');
+}
+
+function toggleUpsideDown() {
+  const ud = mode !== 'ud';
+  mode = ud ? 'ud' : 'day';
+  applyPalette(mode);
+  document.body.classList.toggle('ud', ud);
+  const f = document.getElementById('flash');
+  f.classList.add('on');
+  setTimeout(() => f.classList.remove('on'), 420);
+  wallMat.color.setHex(ud ? 0x5a3238 : 0x8d97a3);
+  logLine(ud ? '进入 上下颠倒世界' : '返回 霍金斯');
+}
+
+function toggleTorch() {
+  torchOn = !torchOn;
+  torch.intensity = torchOn ? 26 : 0;
+  torchLamp.intensity = torchOn ? 3.2 : 0;
+  logLine(torchOn ? '手电 开' : '手电 关');
+}
+
+// =========================================================================
+//  HUD
+// =========================================================================
+const areaEl = document.getElementById('area');
+const roomNameEl = document.getElementById('roomName');
+const coordEl = document.getElementById('coord');
+const modeEl = document.getElementById('mode');
+const fpsEl = document.getElementById('fps');
+const drawsEl = document.getElementById('draws');
+const crossEl = document.getElementById('cross');
+
+const logLines = [];
+function logLine(msg) { logLines.push(msg); }
+
+let fpsAcc = 0, fpsN = 0, fpsT = 0;
+function updateHUD(dt) {
+  fpsAcc += 1 / Math.max(dt, 1e-4); fpsN++; fpsT += dt;
+  if (fpsT >= 0.4) {
+    fpsEl.textContent = Math.round(fpsAcc / fpsN);
+    drawsEl.textContent = renderer.info.render.calls;
+    fpsAcc = 0; fpsN = 0; fpsT = 0;
+  }
+  coordEl.textContent = `x ${player.pos.x.toFixed(1)}  z ${player.pos.z.toFixed(1)}`;
+}
+
+// =========================================================================
+//  start / pause
+// =========================================================================
+const startEl = document.getElementById('start');
+const pauseEl = document.getElementById('pause');
+
+function begin() {
+  startEl.classList.add('hidden');
+  running = true;
+  resume();
+  canvas.requestPointerLock();
+  logLine('进入霍金斯');
+}
+
+function setPaused(v) {
+  paused = v;
+  pauseEl.classList.toggle('on', v);
+  if (v && document.pointerLockElement) document.exitPointerLock();
+}
+
+function resume() {
+  paused = false;
+  pauseEl.classList.remove('on');
+  if (running) canvas.requestPointerLock();
+}
+
+document.getElementById('go').addEventListener('click', begin);
+startEl.addEventListener('click', e => { if (e.target === startEl) begin(); });
+document.getElementById('resume').addEventListener('click', resume);
+
+// =========================================================================
+//  loop
+// =========================================================================
+const clock = new THREE.Clock();
+
+// Frame-time governor: watch a sliding window of real frame times and step the
+// quality ladder down when frames blow the budget, back up when there is slack.
+// Deliberately asymmetric — one downgrade is enough evidence to drop a level,
+// but an upgrade needs a long clean stretch, so it cannot oscillate.
+const gov = {
+  samples: [], budget: 1 / 45, window: 45, cooldown: 0, upClean: 0,
+};
+
+function governQuality(dt) {
+  gov.samples.push(dt);
+  if (gov.samples.length > gov.window) gov.samples.shift();
+  gov.cooldown -= dt;
+  if (gov.samples.length < gov.window || gov.cooldown > 0) return;
+
+  const avg = gov.samples.reduce((a, b) => a + b, 0) / gov.samples.length;
+  const last = QUALITY_LEVELS.length - 1;
+
+  if (avg > gov.budget * 1.55 && QUALITY.level < last) {
+    applyQuality(QUALITY.level + 1);
+    gov.cooldown = 1.2; gov.upClean = 0; gov.samples.length = 0;
+    logLine(`画质 → L${QUALITY.level} (${Math.round(1 / avg)} fps)`);
+  } else if (avg < gov.budget * 0.62 && QUALITY.level > 0) {
+    gov.upClean += gov.window;
+    // need ~4 s of headroom before climbing back
+    if (gov.upClean > 200) {
+      applyQuality(QUALITY.level - 1);
+      gov.cooldown = 1.2; gov.upClean = 0; gov.samples.length = 0;
+      logLine(`画质 → L${QUALITY.level} (${Math.round(1 / avg)} fps)`);
+    }
+  } else {
+    gov.upClean = 0;
+  }
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  const raw = clock.getDelta();
+  const dt = Math.min(raw, 0.05);
+  updatePlayer(dt);
+  updateHUD(dt);
+  // keep the sim at a sane rate but let the governor see the truth
+  governQuality(Math.min(raw, 0.25));
+  renderer.render(scene, camera);
+}
+
+// =========================================================================
+//  boot
+// =========================================================================
+const qp = new URLSearchParams(location.search);
+
+let startLoc = 0;
+const qLoc = qp.get('loc');
+if (qLoc) {
+  const i = LEVELS.findIndex(l => l.location.toLowerCase() === qLoc.toLowerCase());
+  if (i >= 0) startLoc = i;
+} else {
+  let bestRooms = -1;
+  LEVELS.forEach((l, i) => { if (l.rooms.length > bestRooms) { bestRooms = l.rooms.length; startLoc = i; } });
+}
+const startRoom = Math.max(0, Math.min(LEVELS[startLoc].rooms.length - 1,
+  parseInt(qp.get('room') || '0', 10) || 0));
+
+applyPalette('day');
+loadLocation(startLoc, startRoom, false);
+// Start at the level that suits the reported device; the governor trims from
+// there. A software rasteriser skips straight to the cheap levels.
+applyQuality(QUALITY.software ? 2 : 0);
+frame();
+
+// ?autostart=1 skips the overlay so a headless capture can see gameplay
+if (qp.get('autostart') === '1') begin();
+if (qp.get('torch') === '1') toggleTorch();
+if (qp.get('mode') === 'night') toggleNight();
+if (qp.get('mode') === 'ud') toggleUpsideDown();
+// a fixed look direction makes screenshots comparable
+if (qp.get('yaw')) player.yaw = parseFloat(qp.get('yaw')) || 0;
+if (qp.get('pitch')) player.pitch = parseFloat(qp.get('pitch')) || 0;
+
+window.__ready = true;
+</script>
+</body>
+</html>

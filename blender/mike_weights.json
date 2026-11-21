@@ -1,0 +1,722 @@
+{
+ "glb": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_fixed.glb",
+ "armatures": [
+  {
+   "name": "rig",
+   "bones": [
+    {
+     "name": "hip",
+     "parent": null,
+     "head": [
+      0.0,
+      0.0,
+      0.696
+     ],
+     "tail": [
+      0.0,
+      0.0,
+      0.80644
+     ]
+    },
+    {
+     "name": "spine_01",
+     "parent": "hip",
+     "head": [
+      0.0,
+      0.0,
+      0.86291
+     ],
+     "tail": [
+      0.0,
+      0.0,
+      0.97765
+     ]
+    },
+    {
+     "name": "spine_02",
+     "parent": "spine_01",
+     "head": [
+      0.0,
+      0.0,
+      0.97765
+     ],
+     "tail": [
+      0.0,
+      0.0,
+      1.15499
+     ]
+    },
+    {
+     "name": "spine_03",
+     "parent": "spine_02",
+     "head": [
+      0.0,
+      0.0,
+      1.15499
+     ],
+     "tail": [
+      0.0,
+      0.0,
+      1.18629
+     ]
+    },
+    {
+     "name": "neck",
+     "parent": "spine_03",
+     "head": [
+      0.0,
+      0.0,
+      1.18629
+     ],
+     "tail": [
+      0.0,
+      0.0,
+      1.25931
+     ]
+    },
+    {
+     "name": "head",
+     "parent": "neck",
+     "head": [
+      0.0,
+      0.0,
+      1.25931
+     ],
+     "tail": [
+      0.0,
+      0.0,
+      1.33233
+     ]
+    },
+    {
+     "name": "shoulder_l",
+     "parent": "spine_03",
+     "head": [
+      0.35,
+      0.0,
+      1.16542
+     ],
+     "tail": [
+      0.17543,
+      0.0,
+      1.05825
+     ]
+    },
+    {
+     "name": "upperarm_l",
+     "parent": "shoulder_l",
+     "head": [
+      0.19648,
+      0.0,
+      1.02981
+     ],
+     "tail": [
+      0.19648,
+      -0.0,
+      0.86666
+     ]
+    },
+    {
+     "name": "lowerarm_l",
+     "parent": "upperarm_l",
+     "head": [
+      0.19648,
+      -0.0,
+      0.86666
+     ],
+     "tail": [
+      0.19648,
+      -0.0,
+      0.67514
+     ]
+    },
+    {
+     "name": "hand_l",
+     "parent": "lowerarm_l",
+     "head": [
+      0.19648,
+      -0.0,
+      0.67514
+     ],
+     "tail": [
+      0.19648,
+      -0.0,
+      0.48361
+     ]
+    },
+    {
+     "name": "shoulder_r",
+     "parent": "spine_03",
+     "head": [
+      -0.35,
+      0.0,
+      1.16542
+     ],
+     "tail": [
+      -0.19361,
+      -0.0,
+      1.05581
+     ]
+    },
+    {
+     "name": "upperarm_r",
+     "parent": "shoulder_r",
+     "head": [
+      -0.21553,
+      0.0,
+      1.02981
+     ],
+     "tail": [
+      -0.21553,
+      0.0,
+      0.86666
+     ]
+    },
+    {
+     "name": "lowerarm_r",
+     "parent": "upperarm_r",
+     "head": [
+      -0.21553,
+      0.0,
+      0.86666
+     ],
+     "tail": [
+      -0.21553,
+      0.0,
+      0.67514
+     ]
+    },
+    {
+     "name": "hand_r",
+     "parent": "lowerarm_r",
+     "head": [
+      -0.21553,
+      0.0,
+      0.67514
+     ],
+     "tail": [
+      -0.21553,
+      0.0,
+      0.48361
+     ]
+    },
+    {
+     "name": "upperleg_l",
+     "parent": "hip",
+     "head": [
+      0.11449,
+      -0.0,
+      0.65427
+     ],
+     "tail": [
+      0.11449,
+      -0.0,
+      0.17442
+     ]
+    },
+    {
+     "name": "lowerleg_l",
+     "parent": "upperleg_l",
+     "head": [
+      0.11449,
+      -0.0,
+      0.17442
+     ],
+     "tail": [
+      0.11449,
+      -0.0,
+      -0.19069
+     ]
+    },
+    {
+     "name": "foot_l",
+     "parent": "lowerleg_l",
+     "head": [
+      0.11449,
+      -0.0,
+      -0.19069
+     ],
+     "tail": [
+      0.11449,
+      -0.36511,
+      -0.19069
+     ]
+    },
+    {
+     "name": "upperleg_r",
+     "parent": "hip",
+     "head": [
+      -0.10226,
+      -0.0,
+      0.65427
+     ],
+     "tail": [
+      -0.10226,
+      -0.0,
+      0.17442
+     ]
+    },
+    {
+     "name": "lowerleg_r",
+     "parent": "upperleg_r",
+     "head": [
+      -0.10226,
+      -0.0,
+      0.17442
+     ],
+     "tail": [
+      -0.10226,
+      -0.0,
+      -0.19069
+     ]
+    },
+    {
+     "name": "foot_r",
+     "parent": "lowerleg_r",
+     "head": [
+      -0.10226,
+      -0.0,
+      -0.19069
+     ],
+     "tail": [
+      -0.10226,
+      -0.36511,
+      -0.19069
+     ]
+    }
+   ]
+  }
+ ],
+ "meshes": [
+  {
+   "object": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "mesh": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "vertices": 11610,
+   "in_band": 3530,
+   "contaminated": 1361,
+   "contaminated_pct": 38.56,
+   "mean_arm_weight_on_bad": 0.636,
+   "bad_vertex_count_per_arm_bone": {
+    "hand_r": 737,
+    "lowerarm_r": 810,
+    "upperarm_r": 868,
+    "hand_l": 256,
+    "upperarm_l": 395,
+    "lowerarm_l": 357
+   },
+   "examples": [
+    {
+     "index": 83,
+     "world": [
+      -0.1491,
+      -0.0004,
+      0.6099
+     ],
+     "arm_weight": 0.456,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.513,
+     "groups": [
+      [
+       "upperleg_r",
+       0.513
+      ],
+      [
+       "hand_r",
+       0.323
+      ],
+      [
+       "lowerarm_r",
+       0.132
+      ],
+      [
+       "hip",
+       0.031
+      ]
+     ]
+    },
+    {
+     "index": 84,
+     "world": [
+      -0.1491,
+      -0.0004,
+      0.6099
+     ],
+     "arm_weight": 0.456,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.513,
+     "groups": [
+      [
+       "upperleg_r",
+       0.513
+      ],
+      [
+       "hand_r",
+       0.323
+      ],
+      [
+       "lowerarm_r",
+       0.132
+      ],
+      [
+       "hip",
+       0.031
+      ]
+     ]
+    },
+    {
+     "index": 87,
+     "world": [
+      -0.1505,
+      -0.0053,
+      0.6651
+     ],
+     "arm_weight": 0.581,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.419,
+     "groups": [
+      [
+       "upperleg_r",
+       0.419
+      ],
+      [
+       "hand_r",
+       0.294
+      ],
+      [
+       "lowerarm_r",
+       0.245
+      ],
+      [
+       "upperarm_r",
+       0.042
+      ]
+     ]
+    },
+    {
+     "index": 88,
+     "world": [
+      -0.1505,
+      -0.0053,
+      0.6651
+     ],
+     "arm_weight": 0.581,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.419,
+     "groups": [
+      [
+       "upperleg_r",
+       0.419
+      ],
+      [
+       "hand_r",
+       0.294
+      ],
+      [
+       "lowerarm_r",
+       0.245
+      ],
+      [
+       "upperarm_r",
+       0.042
+      ]
+     ]
+    },
+    {
+     "index": 89,
+     "world": [
+      -0.1491,
+      -0.0046,
+      0.6899
+     ],
+     "arm_weight": 0.618,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.382,
+     "groups": [
+      [
+       "upperleg_r",
+       0.382
+      ],
+      [
+       "hand_r",
+       0.294
+      ],
+      [
+       "lowerarm_r",
+       0.265
+      ],
+      [
+       "upperarm_r",
+       0.059
+      ]
+     ]
+    },
+    {
+     "index": 90,
+     "world": [
+      -0.1491,
+      -0.0046,
+      0.6899
+     ],
+     "arm_weight": 0.618,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.382,
+     "groups": [
+      [
+       "upperleg_r",
+       0.382
+      ],
+      [
+       "hand_r",
+       0.294
+      ],
+      [
+       "lowerarm_r",
+       0.265
+      ],
+      [
+       "upperarm_r",
+       0.059
+      ]
+     ]
+    },
+    {
+     "index": 91,
+     "world": [
+      -0.147,
+      -0.0032,
+      0.7105
+     ],
+     "arm_weight": 0.677,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.323,
+     "groups": [
+      [
+       "upperleg_r",
+       0.323
+      ],
+      [
+       "lowerarm_r",
+       0.3
+      ],
+      [
+       "hand_r",
+       0.287
+      ],
+      [
+       "upperarm_r",
+       0.091
+      ]
+     ]
+    },
+    {
+     "index": 92,
+     "world": [
+      -0.147,
+      -0.0032,
+      0.7105
+     ],
+     "arm_weight": 0.677,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.323,
+     "groups": [
+      [
+       "upperleg_r",
+       0.323
+      ],
+      [
+       "lowerarm_r",
+       0.3
+      ],
+      [
+       "hand_r",
+       0.287
+      ],
+      [
+       "upperarm_r",
+       0.091
+      ]
+     ]
+    },
+    {
+     "index": 96,
+     "world": [
+      -0.1123,
+      -0.023,
+      0.7119
+     ],
+     "arm_weight": 0.318,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.587,
+     "groups": [
+      [
+       "upperleg_r",
+       0.587
+      ],
+      [
+       "hand_r",
+       0.162
+      ],
+      [
+       "lowerarm_r",
+       0.155
+      ],
+      [
+       "hip",
+       0.096
+      ]
+     ]
+    },
+    {
+     "index": 127,
+     "world": [
+      -0.0818,
+      -0.0393,
+      0.7126
+     ],
+     "arm_weight": 0.257,
+     "total": 1.0,
+     "dominant": "upperleg_r",
+     "dominant_w": 0.531,
+     "groups": [
+      [
+       "upperleg_r",
+       0.531
+      ],
+      [
+       "hip",
+       0.211
+      ],
+      [
+       "hand_r",
+       0.133
+      ],
+      [
+       "lowerarm_r",
+       0.124
+      ]
+     ]
+    },
+    {
+     "index": 155,
+     "world": [
+      -0.2006,
+      -0.0258,
+      0.7303
+     ],
+     "arm_weight": 0.963,
+     "total": 1.0,
+     "dominant": "lowerarm_r",
+     "dominant_w": 0.679,
+     "groups": [
+      [
+       "lowerarm_r",
+       0.679
+      ],
+      [
+       "hand_r",
+       0.208
+      ],
+      [
+       "upperarm_r",
+       0.075
+      ],
+      [
+       "upperleg_r",
+       0.037
+      ]
+     ]
+    },
+    {
+     "index": 156,
+     "world": [
+      -0.2006,
+      -0.0258,
+      0.7303
+     ],
+     "arm_weight": 0.963,
+     "total": 1.0,
+     "dominant": "lowerarm_r",
+     "dominant_w": 0.679,
+     "groups": [
+      [
+       "lowerarm_r",
+       0.679
+      ],
+      [
+       "hand_r",
+       0.208
+      ],
+      [
+       "upperarm_r",
+       0.075
+      ],
+      [
+       "upperleg_r",
+       0.037
+      ]
+     ]
+    }
+   ],
+   "materials": [
+    "f53e749e_0e79_4151_a50b_e574ad40df36"
+   ],
+   "vertex_groups": [
+    "hip",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "neck",
+    "head",
+    "shoulder_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "shoulder_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "upperleg_l",
+    "lowerleg_l",
+    "foot_l",
+    "upperleg_r",
+    "lowerleg_r",
+    "foot_r"
+   ]
+  },
+  {
+   "object": "Icosphere",
+   "mesh": "Icosphere",
+   "vertices": 42,
+   "in_band": 26,
+   "contaminated": 0,
+   "contaminated_pct": 0.0,
+   "mean_arm_weight_on_bad": 0.0,
+   "bad_vertex_count_per_arm_bone": {},
+   "examples": [],
+   "materials": [],
+   "vertex_groups": []
+  }
+ ],
+ "bounds": {
+  "min": [
+   -0.95106,
+   -1.0,
+   -1.0
+  ],
+  "max": [
+   0.95106,
+   1.0,
+   1.45
+  ],
+  "height": 2.45
+ }
+}

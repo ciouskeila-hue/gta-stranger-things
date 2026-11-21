@@ -1,0 +1,22 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\blender\\mike_strict.glb",
+ "hip_z": 0.6743,
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "verts": 11614,
+   "pruned": {
+    "arm_on_body": 2143,
+    "leg_above_hip": 556,
+    "side_cross": 6102,
+    "torso_on_limb": 0
+   }
+  }
+ ],
+ "arm_lift_test": {
+  "moved_ge_5mm": 614,
+  "moved_but_not_arm_owned": 241,
+  "worst_such_move_m": 0.1221
+ },
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_fixw.glb"
+}

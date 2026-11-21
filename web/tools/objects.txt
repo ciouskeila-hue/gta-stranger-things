@@ -1,0 +1,188 @@
+﻿?                                  0,48 48,96 96,48 0,0 48,48 48,0 80,128 0,128 …(26)
+Arcade                             536,100
+Backpack                           136,280 208,260 196,284 344,36 336,24 556,96 520,80
+BigCoin Chest                      16,340 212,172
+BikeRamp_1                         68,8 564,284
+BikeRamp_1a                        388,20 560,48
+BikeRamp_1b                        388,8 560,36
+BikeRamp_2                         56,8 576,284
+BikeRamp_2a                        632,88
+BikeRamp_2b                        632,76
+BreakableLog                       244,304 152,256 176,332 160,360 360,224 388,228 288,216 604,20 …(11)
+BreakableLogSmall                  24,168 120,212 188,40 612,148
+Bush                               120,100 116,100 132,104 104,12 100,12 132,52 112,76 108,20 …(170)
+Carol                              120,280
+CaveDoor                           656,268
+CaveExit1a                         552,364
+CaveExit1b                         616,364
+CaveExit2a                         640,332
+CaveExit2b                         660,364
+CaveExit3a                         612,292
+CaveExit3b                         644,264
+CaveExit5a                         656,268
+CaveExit5b                         640,296
+Chest HP004                        368,204
+Chest HP006                        128,192
+Chest HP008                        396,4
+Chest HP010                        460,4
+Chest HP018                        628,312
+Chest HP037                        644,96
+Cliff1                             560,276
+Cliff2                             548,360
+CliffLand1                         560,284
+CliffLand2                         548,368
+Crate                              636,268 632,304 608,352 628,376 588,356 576,312 608,300
+Eggo002                            568,104
+ElevenPool 1A                      312,312
+ElevenPool 1B                      320,16
+ElevenPool 1C                      604,108
+ElevenPool 2A                      492,140
+ElevenPool 2B                      320,244
+ElevenPool 2C                      504,340
+ElevenPool 2D                      296,168
+ElevenPool 3A                      48,164
+ElevenPool 3B                      256,360
+ElevenPool 3C                      208,116
+ElevenPool 3D                      124,56
+ElevenPool 4A                      80,312
+ElevenPool 4B                      192,76
+ElevenPool 4C                      152,208
+Entry1                             72,76 148,80 148,112 148,372 292,144 292,216 292,280 484,88 …(10)
+Entry10                            304,136
+Entry11                            356,132
+Entry2                             136,80 116,140 136,304 256,16 236,100 180,196 260,324 320,196 …(12)
+Entry3                             136,112 136,372 256,136 280,220 280,364 424,208 472,280 504,20 …(9)
+Entry4                             96,268 236,88 280,144 280,280 240,368 456,4 472,88 420,248 …(10)
+Entry5                             32,336 196,4 180,184 176,284 472,176 472,232 432,320 556,220
+Entry6                             36,320 148,304 320,184 292,360 484,232
+Entry7                             132,280 260,312 432,164 356,368 632,140
+Entry8                             176,252 364,92 544,204
+Entry9                             248,264 420,100
+Exit1                              72,72 56,240 28,268 116,324 144,80 144,84 144,108 144,112 …(34)
+Exit10                             304,132
+Exit11                             352,128 356,128
+Exit2                              140,72 140,76 140,80 140,84 116,132 140,296 140,300 140,304 …(45)
+Exit3                              140,108 140,112 140,116 140,376 140,372 140,368 140,364 256,132 …(21)
+Exit4                              96,264 228,92 232,92 236,92 240,92 244,92 284,136 284,140 …(27)
+Exit5                              32,332 196,0 172,188 176,188 180,188 184,188 188,188 176,280 …(16)
+Exit6                              40,320 144,296 144,300 144,304 144,308 144,312 312,188 316,188 …(17)
+Exit7                              132,276 252,316 256,316 260,316 264,316 356,364 632,136
+Exit8                              364,88 544,200
+Exit9                              248,260
+FakeBear                           116,136 176,24 304,356 504,16 640,336
+Fridge                             628,20 540,24 644,52
+Gate1                              588,64
+Gate2                              592,64
+GateSwitch1                        584,60
+Gnome000                           64,56
+Gnome002                           464,368
+Gnome003                           164,336
+Gnome005                           132,208
+Gnome006                           188,48
+Gnome011                           652,372
+Grave                              44,184 12,180 20,212 32,188 24,196 52,200
+GroceryStore                       228,216
+Guard                              260,304 356,292 436,320 572,228
+HP002 Chest                        20,92
+HP003 Chest                        168,8
+HP034 Chest                        28,12
+HopperTrashCan                     364,24
+House1                             424,36
+House2                             236,292
+House3                             28,272
+Hunting                            464,80
+Jonathan                           644,216
+Junkyard                           568,104
+Laser1                             356,304
+LaserSwitch1                       340,300
+Leg1Ent                            612,296
+Leg1Ext                            644,268
+Leg2Ent                            620,264 620,268
+Leg2Ext                            596,272 596,268
+Leg3Ent                            656,272
+Leg3Ext                            640,300
+LegAEnt                            552,368
+LegAExt                            616,368
+LegBEnt                            640,340
+LegBExt                            660,368
+LibraryEntrance1                   352,128
+Locked Door                        248,260 420,96
+Loop1Ent                           60,240
+Loop2Exit                          344,52
+MailboxBreakable                   88,296 32,272 12,300 52,304 44,336 16,360 52,368 92,364 …(15)
+Marissa                            352,36
+Marquee                            364,84
+Max                                528,100
+MiddleSchoolGirl                   64,232
+Morgue                             432,168
+MrClarke                           188,284
+Owl                                104,120 28,72 80,120 8,68 72,176 152,24 176,80 208,80 …(28)
+P1                                 556,28 524,328
+P2                                 648,36 564,308
+P3                                 588,16 636,272
+P4                                 584,272
+P5                                 640,352
+P6                                 532,360
+Patrol1                            260,284 348,292
+Patrol3                            436,364
+Pipe01a                            304,360
+Pipe01b                            340,364
+PipeExit                           64,116 60,140 280,56 420,56 420,68
+PipeExit2                          296,56
+PistolGuardHard                    520,28 624,16 576,16
+Plunger                            268,12
+PoolEntry                          120,56 56,164 76,312 192,72 212,124 160,208 256,368 328,20 …(14)
+Powell                             388,332
+QuestBadge                         548,344
+QuestBrakes                        644,56
+QuestHandcuffs                     160,20
+QuestLedger                        368,240
+QuestNails                         24,152
+QuestPocketKnife                   592,140
+QuestPumpkin                       128,164
+QuestSodaPop                       556,12
+Sawhorse                           132,368 132,376 132,372 188,184 184,184 176,184 172,184 184,200 …(37)
+SawhorseLocked                     180,184 148,304 152,372 468,88 516,136
+SewerExplode                       256,12
+SewerLocked                        256,12
+Sign                               564,272 548,352
+SkeletonGrave                      36,212
+SnowOwl                            116,20 88,4 96,144 116,160 112,204 132,216 48,216 68,148 …(11)
+Start                              72,80 68,232 84,296 260,16 252,136 176,212 236,368 300,40 …(14)
+Steve                              604,164
+TNT                                556,268
+TommyH                             116,280
+Toolbox                            72,288 20,368 156,232 244,276 444,40 588,24 604,52 536,36 …(11)
+TownMan01                          120,248 216,280 404,40 376,136
+TownMan02                          96,196 196,296 328,40 412,100
+TownMan03                          328,152
+TownMan04                          356,92
+TownMan05                          316,136
+TownMan06                          392,144
+TownMan07                          444,108
+TownspersonMale01                  92,248 216,296 380,40 332,136
+TownspersonMale02                  88,212 176,296 304,40 380,92
+TownspersonMale03                  352,168
+TownspersonMale04                  332,92
+TownspersonMale05                  300,108
+TownspersonMale06                  408,116
+TownspersonMale07                  464,96
+TrashCan                           80,80 56,228 112,328 112,364 96,332 32,304 32,368 48,336 …(41)
+Trenchcoat1                        16,188 32,312 256,52 220,344 200,372
+Trenchcoat2                        128,336
+TrenchcoatPatrol1                  32,248 56,368 260,72 260,344 536,228
+TrenchcoatPatrol2                  28,340 236,372
+UpsidedownPortalMirkwoodCosmetic_1 116,132 660,176 632,136 544,308
+UpsidedownPortalMirkwood_1         116,132 660,176 632,136 544,308
+Van                                140,376 180,188 176,196 164,296 148,376 476,92 512,132
+VibroGuardHard                     512,316 552,296 628,272 572,272 628,368 520,352
+VideoGameGrave                     652,12
+WheelerHouse                       116,328
+WillPipe                           64,112 60,136 280,52 424,56 296,52 420,64
+WillPipe1a                         304,352
+WillPipe1b                         344,364
+WrenchPatrol1                      64,168 48,280 256,40 164,240 516,176
+WrenchPatrol2                      116,372
+Wrenchman1                         64,188 64,296 228,40 204,240 516,156
+Wrenchman2                         20,372
+starts [{"screen":"WorldMap1A","layer":"Units","type":"Start","name":"Start","x":576,"y":640,"w":32,"h":32,"wx":18,"wy":20,"props":{},"mx":72,"my":80},{"screen":"WorldMap1B","layer":"Units","type":"Start","name":"Start","x":544,"y":1856,"w":32,"h":32,"wx":17,"wy":58,"props":{},"mx":68,"my":232},{"screen":"WorldMap1C","layer":"Units","type":"Start","name":"Start","x":672,"y":2368,"w":32,"h":32,"wx":21,"wy":74,"props":{},"mx":84,"my":296},{"screen":"WorldMap2A","layer":"Units","type":"Start","name":"Start","x":2080,"y":128,"w":32,"h":32,"wx":65,"wy":4,"props":{},"mx":260,"my":16},{"screen":"WorldMap2B","layer":"Units","type":"Start","name":"Start","x":2016,"y":1088,"w":32,"h":32,"wx":63,"wy":34,"props":{},"mx":252,"my":136},{"screen":"WorldMap2C","layer":"Units","type":"Start","name":"Start","x":1408,"y":1696,"w":32,"h":32,"wx":44,"wy":53,"props":{},"mx":176,"my":212},{"screen":"WorldMap2D","layer":"Units","type":"Start","name":"Start","x":1888,"y":2944,"w":32,"h":32,"wx":59,"wy":92,"props":{},"mx":236,"my":368},{"screen":"WorldMap3A","layer":"Units","type":"Start","name":"Start","x":2400,"y":320,"w":32,"h":32,"wx":75,"wy":10,"props":{},"mx":300,"my":40},{"screen":"WorldMap3B","layer":"Units","type":"Start","name":"Start","x":2816,"y":1056,"w":32,"h":32,"wx":88,"wy":33,"props":{},"mx":352,"my":132},{"screen":"WorldMap3C","layer":"Units","type":"Start","name":"Start","x":2496,"y":1760,"w":32,"h":32,"wx":78,"wy":55,"props":{},"mx":312,"my":220},{"screen":"WorldMap3D","layer":"Units","type":"Start","name":"Start","x":3168,"y":2720,"w":32,"h":32,"wx":99,"wy":85,"props":{},"mx":396,"my":340},{"screen":"WorldMap4A","layer":"Units","type":"Start","name":"Start","x":4352,"y":800,"w":32,"h":32,"wx":136,"wy":25,"props":{},"mx":544,"my":100},{"screen":"WorldMap4B","layer":"Units","type":"Start","name":"Start","x":4800,"y":1248,"w":32,"h":32,"wx":150,"wy":39,"props":{},"mx":600,"my":156},{"screen":"WorldMap4C","layer":"Units","type":"Start","name":"Start","x":4096,"y":2368,"w":32,"h":32,"wx":128,"wy":74,"props":{},"mx":512,"my":296}]

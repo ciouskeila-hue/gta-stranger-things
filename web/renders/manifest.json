@@ -1,0 +1,76 @@
+{
+ "rooms": [
+  {
+   "location": "Arcade",
+   "room": "Room_00",
+   "index": 0,
+   "src": "assets/buildings/Arcade/Room_00.png",
+   "top": "Arcade_Room_00_top.png",
+   "hero": "Arcade_Room_00_hero.png",
+   "stats": "BUILD_OK Arcade_Room_00 arcade=67 counter=3 shelf=2 table=0 chair=7 sofa=0 bed=0 plant=0 crate=0 tv=0 lamps=12\r"
+  },
+  {
+   "location": "ByersHouse",
+   "room": "Room_00",
+   "index": 0,
+   "src": "assets/buildings/ByersHouse/Room_00.png",
+   "top": "ByersHouse_Room_00_top.png",
+   "hero": "ByersHouse_Room_00_hero.png",
+   "stats": "BUILD_OK ByersHouse_Room_00 arcade=61 counter=6 shelf=13 table=2 chair=22 sofa=1 bed=0 plant=0 crate=0 tv=0 lamps=15\r"
+  },
+  {
+   "location": "HopperHome",
+   "room": "Room_00",
+   "index": 0,
+   "src": "assets/buildings/HopperHome/Room_00.png",
+   "top": "HopperHome_Room_00_top.png",
+   "hero": "HopperHome_Room_00_hero.png",
+   "stats": "BUILD_OK HopperHome_Room_00 arcade=12 counter=9 shelf=8 table=2 chair=7 sofa=1 bed=0 plant=0 crate=0 tv=0 lamps=6\r"
+  },
+  {
+   "location": "ByersGarage",
+   "room": "Room_00",
+   "index": 0,
+   "src": "assets/buildings/ByersGarage/Room_00.png",
+   "top": "ByersGarage_Room_00_top.png",
+   "hero": "ByersGarage_Room_00_hero.png",
+   "stats": "BUILD_OK ByersGarage_Room_00 arcade=10 counter=8 shelf=2 table=0 chair=3 sofa=0 bed=0 plant=0 crate=0 tv=0 lamps=3\r"
+  },
+  {
+   "location": "GroceryStore",
+   "room": "Room_00",
+   "index": 0,
+   "src": "assets/buildings/GroceryStore/Room_00.png",
+   "top": "GroceryStore_Room_00_top.png",
+   "hero": "GroceryStore_Room_00_hero.png",
+   "stats": "BUILD_OK GroceryStore_Room_00 arcade=0 counter=22 shelf=32 table=28 chair=54 sofa=0 bed=0 plant=0 crate=0 tv=0 lamps=20\r"
+  },
+  {
+   "location": "GroceryStore",
+   "room": "Room_01",
+   "index": 1,
+   "src": "assets/buildings/GroceryStore/Room_01.png",
+   "top": "GroceryStore_Room_01_top.png",
+   "hero": "GroceryStore_Room_01_hero.png",
+   "stats": "BUILD_OK GroceryStore_Room_01 arcade=0 counter=9 shelf=0 table=0 chair=0 sofa=0 bed=0 plant=0 crate=0 tv=0 lamps=3\r"
+  },
+  {
+   "location": "HuntingStore",
+   "room": "Room_00",
+   "index": 0,
+   "src": "assets/buildings/HuntingStore/Room_00.png",
+   "top": "HuntingStore_Room_00_top.png",
+   "hero": "HuntingStore_Room_00_hero.png",
+   "stats": "BUILD_OK HuntingStore_Room_00 arcade=26 counter=27 shelf=3 table=4 chair=16 sofa=1 bed=0 plant=0 crate=0 tv=0 lamps=8\r"
+  },
+  {
+   "location": "MelvaldsStore",
+   "room": "Room_00",
+   "index": 0,
+   "src": "assets/buildings/MelvaldsStore/Room_00.png",
+   "top": "MelvaldsStore_Room_00_top.png",
+   "hero": "MelvaldsStore_Room_00_hero.png",
+   "stats": "BUILD_OK MelvaldsStore_Room_00 arcade=35 counter=20 shelf=1 table=0 chair=7 sofa=0 bed=0 plant=0 crate=0 tv=0 lamps=10\r"
+  }
+ ]
+}

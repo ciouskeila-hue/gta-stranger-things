@@ -1,0 +1,7 @@
+# batch 4: same clips, 720p renditions + 6s slice to fit the remaining ZeroGPU seconds
+dl\mixkit\mk4856-720.mp4 girl_dance_park.bvh
+dl\mixkit\mk40367-720.mp4 girl_dance_energetic.bvh
+dl\mixkit\mk4702-720.mp4 girl_dance_flowers.bvh
+dl\mixkit\mk5065-720.mp4 yoga_stretch_neck.bvh
+dl\mixkit\mk32634-720.mp4 tibetan_bowl_meditation.bvh
+dl\mixkit\mk46788-720.mp4 girl_walk_flowers.bvh

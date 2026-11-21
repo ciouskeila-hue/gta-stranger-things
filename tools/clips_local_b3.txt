@@ -1,0 +1,8 @@
+# batch 3: the 7 clips that hit the ZeroGPU quota wall
+dl\mixkit\mk1093.mp4 person_stretch_beach.bvh
+dl\mixkit\mk4856.mp4 girl_dance_park.bvh
+dl\mixkit\mk40367.mp4 girl_dance_energetic.bvh
+dl\mixkit\mk4702.mp4 girl_dance_flowers.bvh
+dl\mixkit\mk5065.mp4 yoga_stretch_neck.bvh
+dl\mixkit\mk32634.mp4 tibetan_bowl_meditation.bvh
+dl\mixkit\mk46788.mp4 girl_walk_flowers.bvh

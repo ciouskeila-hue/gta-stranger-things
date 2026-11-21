@@ -1,0 +1,23 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_real.glb",
+ "radius": 0.0005,
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "before": {
+    "verts": 11610,
+    "edges": 21273,
+    "polys": 10730,
+    "islands": 1082
+   },
+   "after": {
+    "verts": 5505,
+    "edges": 16228,
+    "polys": 10729,
+    "islands": 14,
+    "loose_verts": 0
+   }
+  }
+ ],
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_weld.glb"
+}

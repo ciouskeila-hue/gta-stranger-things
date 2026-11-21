@@ -1,0 +1,134 @@
+{
+  "trees": [
+    {
+      "id": "dead_log",
+      "file": "dead_log.glb",
+      "species": "dead_tree_trunk_02",
+      "kind": "dead",
+      "heightM": 1.06,
+      "tris": 1800,
+      "materials": 1,
+      "sizeBytes": 163212
+    },
+    {
+      "id": "elm_medium",
+      "file": "elm_medium.glb",
+      "species": "tree_small_02",
+      "kind": "broadleaf",
+      "heightM": 13,
+      "tris": 6199,
+      "materials": 2,
+      "sizeBytes": 772976
+    },
+    {
+      "id": "fir_medium",
+      "file": "fir_medium.glb",
+      "species": "fir_sapling_medium",
+      "kind": "conifer",
+      "heightM": 8.7,
+      "tris": 6338,
+      "materials": 2,
+      "sizeBytes": 664624
+    },
+    {
+      "id": "fir_sapling",
+      "file": "fir_sapling.glb",
+      "species": "fir_sapling",
+      "kind": "conifer",
+      "heightM": 1.3,
+      "tris": 1506,
+      "materials": 2,
+      "sizeBytes": 393636
+    },
+    {
+      "id": "oak_large",
+      "file": "oak_large.glb",
+      "species": "island_tree_01",
+      "kind": "broadleaf",
+      "heightM": 14,
+      "tris": 7456,
+      "materials": 2,
+      "sizeBytes": 686272
+    },
+    {
+      "id": "oak_medium",
+      "file": "oak_medium.glb",
+      "species": "island_tree_02",
+      "kind": "broadleaf",
+      "heightM": 11,
+      "tris": 5400,
+      "materials": 2,
+      "sizeBytes": 577612
+    },
+    {
+      "id": "oak_young",
+      "file": "oak_young.glb",
+      "species": "island_tree_03",
+      "kind": "broadleaf",
+      "heightM": 7,
+      "tris": 4799,
+      "materials": 2,
+      "sizeBytes": 538564
+    },
+    {
+      "id": "pine_sapling",
+      "file": "pine_sapling.glb",
+      "species": "pine_sapling_small",
+      "kind": "conifer",
+      "heightM": 1.3,
+      "tris": 1580,
+      "materials": 2,
+      "sizeBytes": 488992
+    },
+    {
+      "id": "pine_tall",
+      "file": "pine_tall.glb",
+      "species": "pine_sapling_medium",
+      "kind": "conifer",
+      "heightM": 11.3,
+      "tris": 7387,
+      "materials": 2,
+      "sizeBytes": 755012
+    },
+    {
+      "id": "shrub_bush",
+      "file": "shrub_bush.glb",
+      "species": "shrub_02",
+      "kind": "shrub",
+      "heightM": 1.7,
+      "tris": 644,
+      "materials": 1,
+      "sizeBytes": 168592
+    },
+    {
+      "id": "shrub_groundcover",
+      "file": "shrub_groundcover.glb",
+      "species": "shrub_01",
+      "kind": "shrub",
+      "heightM": 0.4,
+      "tris": 1200,
+      "materials": 1,
+      "sizeBytes": 441964
+    },
+    {
+      "id": "shrub_small",
+      "file": "shrub_small.glb",
+      "species": "shrub_04",
+      "kind": "shrub",
+      "heightM": 0.22,
+      "tris": 880,
+      "materials": 1,
+      "sizeBytes": 283260
+    },
+    {
+      "id": "stump",
+      "file": "stump.glb",
+      "species": "tree_stump_01",
+      "kind": "dead",
+      "heightM": 0.57,
+      "tris": 1600,
+      "materials": 1,
+      "sizeBytes": 143744
+    }
+  ]
+}

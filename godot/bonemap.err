@@ -1,0 +1,11 @@
+﻿Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Invalid call. Nonexistent function 'set_bone_name' in base 'BoneM
+ap'.
+At line:1 char:332
++ ... -web\godot; & 'C:\Users\pc\gta-web\tools\Godot_v4.7.2-stable_win64_co ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: I...base 'BoneMap'.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: _initialize (res://probe_bonemap.gd:60)
+   GDScript backtrace (most recent call first):
+       [0] _initialize (res://probe_bonemap.gd:60)

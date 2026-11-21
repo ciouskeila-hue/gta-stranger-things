@@ -1,0 +1,406 @@
+
+### ch- | MiddleSchoolVertical / SchoolBell (1)
+[NARRATOR] It rings every 3 seconds, weird.
+
+### ch- | MiddleSchoolVertical / ObjectSchoolDoor (1)
+[NARRATOR] It's locked. I need another Keycard.
+
+### ch1 | HopperIntroInside / Telephone (3)
+[Hopper] It's late. This better be good.
+[Flo] Emergency, chief. Four children have gone missing. It's that Byers boy and his friends.
+[Hopper] Okay, Flo. I'll look into it.
+
+### ch1 | HopperIntroInside / Telephone (1)
+[NARRATOR] Who ya gonna call?
+
+### ch1 | HopperIntroOutside / OfficerPowell (1)
+[Powell] We got a tip that some kid was spotted poking around that lab on Randolph.
+
+### ch1 | HawkinsLabNight / OfficerPowell (1)
+[Powell] Take this Keycard, you'll need it to get inside.
+
+### ch1 | HawkinsLabNight / OfficerPowell (1)
+[Powell] I'll be out here if you need me, chief.
+
+### ch1 | HawkinsLabNight / ObjectSchoolDoor (1)
+[NARRATOR] Looks like it's locked. Better get the Keycard from Powell.
+
+### ch1 | HopperIntroInside_ReEnter / Telephone (1)
+[NARRATOR] Who ya gonna call?
+
+### ch1 | LucasCollectible (3)
+[Hopper] What are you doing here, kid?
+[Lucas] We gotta stop the scientist running this place. He's evil! I'm coming to help.
+[NARRATOR] Lucas has joined the party! Tap Hopper's face on your menu bar to switch characters.
+
+### ch1 | Eggo000_Collect (5)
+[NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.
+[Hopper] Okay, kid. Where are your friends?
+[Lucas] I don't know. I got separated after those guards showed up.
+[Lucas] Maybe Mike's sister knows. I bet she's hanging out with that douchebag Steve over at his house.
+[Hopper] That's northeast of here. Let's get out of this lab and go there.
+
+### ch2 | WorldMap4B / Steve (3)
+[Steve] Chief, you gotta help me. It's Nancy, she just... disappeared in the woods!
+[Hopper] Calm down. What direction was she headed?
+[Steve] Nancy ran into the woods down the dirt path. Please, find her!
+
+### ch2 | WorldMap4B / Steve (1)
+[Steve] Why are you talking to me? Go find Nancy!
+
+### ch2 | UpsidedownPortalMirkwood (5)
+[Lucas] Whoa! Is this a Gate to the Upside Down?
+[Hopper] Yeah. I bet this is where Nancy went.
+[Lucas] Well? What are we waiting for? We need to go rescue her!
+[Hopper] That place is toxic. We can't go in there without a Hazmat suit.
+[Hopper] The Morgue in town has some suits we can use.
+
+### ch2 | UpsideDownGeneric (1)
+[Hopper] That place is toxic. We can't go in there without a Hazmat suit.
+
+### ch2 | HazmatSuit_Collect (3)
+[Hopper] This should protect me in the Upside Down.
+[Lucas] Cool, is there one for me?
+[Hopper] Sorry, adults only. Let's get back to the Gate and find Nancy.
+
+### ch2 | UpsidedownPortalMirkwood (2)
+[Lucas] That Gate is creepy. You gonna be okay?
+[Hopper] Don't sweat it, kid. I've done this before.
+
+### ch2 | NancyCollectible (4)
+[Lucas] Were you hiding from those lab jerks, too?
+[Nancy] I saw a Gate and I thought, maybe Barb... Then, these guys all showed up, so I hid.
+[Nancy] We need to stop the guards in this forest. They're definitely up to no good.
+[NARRATOR] Nancy has joined the party! Tap your character's face on your menu bar to switch characters.
+
+### ch2 | WorldMap4B / Steve (2)
+[Steve] Nancy! Thank goodness you're safe.
+[Nancy] It's okay, Steve. I'm fine. I'm going to be helping the Chief for a while.
+
+### ch2 | Eggo001_Collect (5)
+[NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.
+[Hopper] Nancy, do you know where your brother is?
+[Nancy] He's been spending time after school using that radio... trying to contact Eleven.
+[Lucas] What are we waiting for? Let's go.
+[Nancy] Is Mike in trouble? I'm coming to the middle school with you.
+
+### ch3 | MrClarke (3)
+[Mr. Clarke] No school today, kids. Apparently, there's a gas leak.
+[Lucas] No way! Chief, those repairmen in the white van...
+[Hopper] Thanks for the heads up. Stay out here, Mr. Clarke, for your own safety.
+
+### ch3 | WorldMap2C / Van (3)
+[Lucas] You know that gas leak is bull, right?
+[Hopper] Gee, you think so?
+[Nancy] Let's find a way inside. Mike might still be in there.
+
+### ch3 | MiddleSchoolUD / HamRadio (1)
+[Hopper] Is someone speaking Russian?
+
+### ch3 | MiddleSchoolDungeon / HamRadio (1)
+[Mike] Hello, Australia! Over!
+
+### ch3 | MiddleSchoolDungeon / HamRadio (2)
+[Mike] Hello, can anyone hear me? It's cold... and dark.
+[Nancy] Mike? We're coming, we'll find you!
+
+### ch3 | MikeCollectible (5)
+[Nancy] Mike, you idiot! What are you doing here?
+[Lucas] You're an idiot, too! Weren't you doing the same thing?
+[Mike] I was on the radio when the Gate appeared. I thought it was El.
+[Hopper] Look, we can decide who the idiot is once we find our way out of here.
+[NARRATOR] Mike has joined the party! Tap your character's face on your menu bar to switch characters.
+
+### ch3 | TeachStun (3)
+[Nancy] If we can get that guy to stand still maybe he can keep the door open.
+[Mike] My super-deluxe floodlight might blind him for a bit.
+[NARRATOR] Tap on an enemy as Mike to temporarily stun them. Enemies stunned on pressure plates can trigger them.
+
+### ch3 | Eggo002_Collect (8)
+[NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.
+[Lucas] You guys totally bailed on me!
+[Mike] We didn't bail. We were performing reconnaissance!
+[Will] *radio static* Mayday, mayday! Is anyone there?
+[Will] I'm ***** the sewers. There's ******** water. I'm trapped. Help!
+[Hopper] Will, this is the Chief. Hang on, kid! We're coming to get you.
+[Mike] I can get there right away on my bike!
+[NARRATOR] Tap the Bike button as Mike to switch to Bike Mode. You can move extra fast, but can't attack.
+
+### ch3 | BossSchoolDoor (1)
+[Mike] No way am I going out there again! There's probably another van waiting for me.
+
+### ch4 | SewerLocked (1)
+[Hopper] We need dynamite to blow up the Sewer door.
+
+### ch4 | SewerLocked (4)
+[Mike] How do we get in? The door is sealed and we can't fit in that pipe.
+[Lucas] We blow it up. With dynamite.
+[Nancy] I suppose you have some in your backpack?
+[Hopper] The quarry. There's dynamite at the quarry.
+
+### ch4 | SewerLocked (1)
+[NARRATOR] It's locked. Why would anyone want to break into the sewers?
+
+### ch4 | Dynamite_Collect (2)
+[Lucas] Dynamite. Awesome!
+[Hopper] I'll hold onto this. Let's get back to the Sewer entrance.
+
+### ch4 | SewerExplode (1)
+[Hopper] All right... everybody stand back!
+
+### ch4 | Plunger (1)
+[Hopper] All right... everybody stand back!
+
+### ch4 | WillCollectible (4)
+[Will] Thanks, guys... I got stuck here after the water started rushing too fast.
+[Hopper] Let's get out of here. Where is Dustin?
+[Will] Wait! There's a crazy guard down here. He's gone nuts and is attacking everything!
+[NARRATOR] Will has joined the party! Tap your character's face on your menu bar to switch characters.
+
+### ch4 | Eggo003_Collect (4)
+[NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.
+[Lucas] Holy #@&&#37;, were those grenades?
+[Mike] This is getting heavy.
+[Will] We should find Dustin. He was following his compass. He said it pointed him to the Library.
+
+### ch5 | LibraryEntrance (2)
+[Will] This place is locked up. How do we get in?
+[Hopper] I know a way, but it won't be fun. Come on, the librarian's house is nearby.
+
+### ch5 | LibraryEntrance (1)
+[Hopper] We need to talk to the librarian to get inside.
+
+### ch5 | LibraryEntrance (1)
+[NARRATOR] This place is locked up tight.
+
+### ch5 | Marissa (1)
+[Marissa] The Library is closed. A girl has to have a day off once in awhile.
+
+### ch5 | Marissa (1)
+[Marissa] Don't forget to call me, Hop.
+
+### ch5 | Marissa (1)
+[Marissa] Tell you what, Hop. Give me real apology, and I'll give you the key.
+
+### ch5 | Marissa (4)
+[Marissa] So you remember where my house is, but not my phone number?
+[Hopper] We, uhh need to get into the Library. Could you give us a hand?
+[Marissa] Tell you what, Hop. Give me real apology, and I'll give you the key.
+[Nancy] The librarian? You're going to need some flowers. There's a place around the corner.
+
+### ch5 | Quest.TalkMarissa2.Collected (1)
+[Nancy] These flowers look perfect. Ready for that apology, Chief?
+
+### ch5 | QuestFlowers_Collect (1)
+[Nancy] These flowers look perfect. Ready for that apology, Chief?
+
+### ch5 | Marissa (3)
+[Marissa] Come crawling back? Well, what do you have to say for yourself?
+[Hopper] Look... I'm really sorry. I'll call you this weekend. I promise.
+[Marissa] Hmph. All right, this Library Key should get you inside. Don't forget.
+
+### ch5 | WorldMap3B / LockedDoor (1)
+[NARRATOR] Closed for restocking
+
+### ch5 | DustinCollectible (5)
+[Dustin] Guys! Holy crap am I glad it's you.
+[Mike] What's going on. Why is it dark?
+[Dustin] Those psychos from the lab cut the power and surrounded the place.
+[Hopper] There are too many of them. We have to get out of here without being spotted.
+[NARRATOR] Dustin has joined the party! Tap your character's face on your menu bar to switch characters.
+
+### ch5 | Library / TeachPudding (3)
+[Will] How are we gonna get past those guys? They aren't moving.
+[Dustin] Everybody loves pudding! I'll bet I can draw them out with some from my pack.
+[NARRATOR] Tap the Pudding button as Dustin then tap again on the ground to toss a pudding and lure away enemies.
+
+### ch5 | Eggo004_Collect (6)
+[NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.
+[Dustin] You guys, this is major. We have to go back to the lab. There must be something there.
+[Lucas] The Chief and I were in the Lab, we didn't see anything.
+[Mike] The Upside Down is the problem. The original Gate was there. Did you find it?
+[Hopper] There's another building - a bunker. It goes deep underground.
+[Mike] We have to go there. We have to stop whatever is making all these new Gates appear.
+
+### ch5 | BookReturn (1)
+[NARRATOR] There are 5 Overdue Books. Find all 5 and return them for a reward. -- Marissa
+
+### ch6 | Eggo005_Collect (7)
+[NARRATOR] You've found an Eggo! Collect all 8 and place them in Hopper's lockbox.
+[Nancy] What was that thing? Was it creating the Gates?
+[Lucas] Is that it? Did we beat the monster?
+[Mike] I can't believe it! We won!
+[Will] Yeah... it's  gone... for now.
+[Dustin] You guys, that was awesome!
+[Hopper] All right. Let's get you kids home.
+
+### ch6 | UDCreep (4)
+[Dustin] What's up with this place? Someone made a gnarly mess down here.
+[Will] It's like the Upside Down is... here.
+[Nancy] This is bad. It's taking over like some sort of parasite.
+[Dustin] I've got a bad feeling about this.
+
+### ch6 | Steve (3)
+[Hopper] Did you want something, Steve?
+[Steve] Yeah, I was thinking about asking Nancy to the movies tonight.
+[Steve] Can you stop by The Hawk and get me Movie Tickets?
+
+### ch6 | Steve (2)
+[Steve] Awesome. Nancy, what do you say? Are you up for a movie later tonight?
+[Nancy] Sure, I guess I can study tomorrow night.
+
+### ch6 | Steve (1)
+[Steve] Can you stop by The Hawk and get me Movie Tickets?
+
+### ch6 | Steve (2)
+[Steve] Hey, I'm working on a little shop project and I need something.
+[Steve] Could you bring me some large Nails for my project?
+
+### ch6 | Steve (4)
+[Steve] Hey Nancy, you got a minute?
+[Nancy] Sure Steve, whats up?
+[Steve] Look, I don't know what you're doing, but I know I couldn't stop you if I tried.
+[Steve] I made this for you. You take care of yourself, okay?
+
+### ch6 | Steve (1)
+[Steve] Could you bring me some large Nails for my project?
+
+### ch6 | Steve (1)
+[Steve] Take care of yourself, Nance.
+
+### ch6 | Steve (1)
+[Steve] Man, I can't wait for Halloween. I've got the best costume.
+
+### ch6 | WorldMap4B / Steve (1)
+[Steve] Man, I can't wait for Halloween. I've got the best costume.
+
+### ch6 | BossDoorSplit (1)
+[NARRATOR] There must be a switch to open this nearby.
+
+### ch6 | GateSwitch (1)
+[NARRATOR] There must be a switch to open this nearby.
+
+### ch6 | GateDouble (1)
+[NARRATOR] There must be a switch to open this nearby.
+
+### ch6 | GateEnemyRoom (1)
+[NARRATOR] I need to defeat all the enemies before it will open.
+
+### ch6 | Gate (1)
+[NARRATOR] It's locked. I need a Keycard to open it.
+
+### ch6 | GateSewer (1)
+[NARRATOR] It's locked. I need a Keycard to open it.
+
+### ch6 | SewersNancyDoorDouble (1)
+[NARRATOR] I need to find someone who can break this.
+
+### ch6 | SewersNancyDoor (1)
+[NARRATOR] I need to find someone who can break this.
+
+### ch6 | ElevenPool (1)
+[NARRATOR] Maybe if I had some crazy psychic powers I could use this.
+
+### ch6 | HopperIntroInside / ObjectSchoolDoorHoppersHouse (1)
+[Hopper] I should answer the phone.
+
+### ch6 | HopperIntroInside / Ashtray (1)
+[Hopper] I chose the wrong week to quit smoking.
+
+### ch6 | HopperIntroInside / TV2 (1)
+[Hopper] Nothing's on. It's too late.
+
+### ch6 | HopperIntroInside / Leftovers (1)
+[Hopper] I'll clean up tomorrow.
+
+### ch6 | HopperIntroInside / WallClock1b (1)
+[Hopper] 1:30? Where can I get coffee at this hour?
+
+### ch6 | HopperIntroInside / Book1 (1)
+[Hopper] It's just the yellow pages.
+
+### ch6 | HopperIntroInside / Book2 (1)
+[Hopper] My Athletics Demonstrated swimsuit editions.
+
+### ch6 | HopperIntroInside / Book3 (1)
+[Hopper] I should throw out these old TV Guides.
+
+### ch6 | HopperIntroInside_ReEnter / Ashtray (1)
+[Hopper] I chose the wrong week to quit smoking.
+
+### ch6 | HopperIntroInside_ReEnter / TV2 (1)
+[Hopper] Nothing's on. It's too late.
+
+### ch6 | HopperIntroInside_ReEnter / Leftovers (1)
+[Hopper] I'll clean up tomorrow.
+
+### ch6 | HopperIntroInside_ReEnter / WallClock1b (1)
+[Hopper] 1:30? Where can I get coffee at this hour?
+
+### ch6 | HopperIntroInside_ReEnter / Book1 (1)
+[Hopper] It's just the yellow pages.
+
+### ch6 | HopperIntroInside_ReEnter / Book2 (1)
+[Hopper] My Athletics Demonstrated swimsuit editions.
+
+### ch6 | HopperIntroInside_ReEnter / Book3 (1)
+[Hopper] I should throw out these old TV Guides.
+
+### ch6 | Sewers / HazardSign01 (1)
+[Nancy] I wish I had my chemistry flash cards.
+
+### ch6 | Sewers / HazardSign01 (1)
+[NARRATOR] Some sort of dangerous chemical.
+
+### ch6 | Sewers / HazardSign02 (1)
+[Hopper] Flammable and inflammable mean the same thing?
+
+### ch6 | Sewers / HazardSign02 (1)
+[NARRATOR] I don't want to think about what might ignite down here.
+
+### ch6 | Sewers / HazardSign03 (1)
+[NARRATOR] Caution: Rushing Water -- Hawkins Water and Sewer Authority
+
+### ch6 | BossVanIntro (1)
+[Mike] I think we made it out safely.
+
+### ch6 | BossVanIntro (1)
+[Lucas] It's that Van again! We gotta make a break for it. To the bikes!
+
+### ch6 | ElevenUpgrade000_Collect (1)
+[NARRATOR] You got some Maple Syrup. Eleven Damage +1!
+
+### ch6 | ElevenCollectible (2)
+[Eleven] I'm hungry...
+[NARRATOR] You've unlocked Eleven! Eleven will be in your party in this save and any new save that you start.
+
+### ch6 | Epilogue001 (5)
+[Mike] Something is coming... something big...
+[Will] What is it?
+[Dustin] It's the Slime King I just know it.
+[Lucas] It's not the Slime King.
+[Mike] The Slime King! Will, your action...
+
+### ch6 | Epilogue002 (2)
+[Steve] Stay a little longer?
+[Nancy] Ten more minutes. Then I really need to study.
+
+### ch6 | Epilogue003 (2)
+[Marissa] What should we watch? How about a scary movie?
+[Hopper] I think I've had enough scary movies for a while.
+
+### ch6 | Epilogue004 (14)
+[NARRATOR] Who are you?
+[Callahan] Hey, look! It's the boy who came back to life.
+[NARRATOR] Heh, heh. This will scare the crap out of those guys.
+[Flo] Is your friend Jonathan staying out of trouble?
+[NARRATOR] You've found a Heart Piece! Collect 4 to increase your Health by 1.
+[NARRATOR] Were they really experimenting on kids in that laboratory?
+[Powell] Well, if it isn't the boy who came back to life.
+[NARRATOR] Dear punks, You took my gnomes, so I took some of your stuff. Return my gnomes to me and you can have back what's yours. -- Phil Larson
+[NARRATOR] What's going on. Why are we all here?
+[NARRATOR] Something is wrong... The Upside Down is growing. I can feel it.
+[NARRATOR] You're crazy. The Demogorgon is gone. It's over.
+[NARRATOR] Will is right. My compass is going crazy. It's like there are Gates popping up all over.
+[NARRATOR] We need to go get answers. And we don't come back until we find them.
+[NARRATOR] Gotta find a way to remove these.

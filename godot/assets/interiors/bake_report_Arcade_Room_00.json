@@ -1,0 +1,23 @@
+{
+ "rooms": [
+  {
+   "tag": "Arcade_Room_00",
+   "ok": true,
+   "seconds": 64.17,
+   "baked": [
+    {
+     "object": "floor",
+     "material": "floor",
+     "uv": "planar",
+     "px": 2048,
+     "seconds": 39.08
+    }
+   ],
+   "verts": 115140,
+   "materials": 26,
+   "bytes": 14893912,
+   "dropped_non_mesh": 15
+  }
+ ],
+ "failures": []
+}

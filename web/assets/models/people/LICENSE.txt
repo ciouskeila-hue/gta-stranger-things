@@ -1,0 +1,23 @@
+Renderpeople free 3D people
+===========================
+
+Assets in this directory identified by the project as Renderpeople scans:
+
+- eric.glb
+- claudia.glb
+- carla.glb
+
+Source: https://renderpeople.com/free-3d-people/
+Terms: https://renderpeople.com/general-terms-and-conditions/
+Terms reviewed: 2026-11-21
+Original download dates: not recorded in the project.
+
+Renderpeople's terms grant use of the 3D data in commercial or private real-time
+rendering, including computer and video games. The terms prohibit resale,
+transfer, sublicensing, or making the 3D data easily downloadable, extractable,
+or available as individual files. Keep these scans integrated into the game and
+apply technical measures appropriate to the distribution platform. Do not
+redistribute the source models or extracted model files.
+
+This notice applies only to the three Renderpeople files listed above. It does
+not grant or describe rights for mike.glb, mike_real.glb, or other assets.

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://df7k3m81vqa0x"]
+
+[ext_resource type="Script" path="res://scenes/nancy_boutique_showcase.gd" id="1_showcase"]
+
+[node name="NancyBoutiqueShowcase" type="Node3D"]
+script = ExtResource("1_showcase")

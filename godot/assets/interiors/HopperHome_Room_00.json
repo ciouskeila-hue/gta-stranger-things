@@ -1,0 +1,2516 @@
+{
+ "location": "HopperHome",
+ "room": "Room_00",
+ "blend": "HopperHome_Room_00.blend",
+ "cameras": {
+  "hero_cam": {
+   "loc": [
+    4.41,
+    1.26,
+    1.62
+   ],
+   "loc_godot": [
+    4.41,
+    1.62,
+    -1.26
+   ],
+   "rot": [
+    1.5371,
+    0.0,
+    1.9464
+   ],
+   "forward": [
+    -0.92975,
+    -0.03367,
+    0.36666
+   ],
+   "up": [
+    -0.03132,
+    0.99943,
+    0.01235
+   ],
+   "type": 0,
+   "lens_mm": 22.0,
+   "ortho_scale": 6.0
+  },
+  "top_cam": {
+   "loc": [
+    1.26,
+    1.26,
+    17.0
+   ],
+   "loc_godot": [
+    1.26,
+    17.0,
+    -1.26
+   ],
+   "rot": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "forward": [
+    0.0,
+    -1.0,
+    -0.0
+   ],
+   "up": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "type": 1,
+   "lens_mm": 50.0,
+   "ortho_scale": 18.3456
+  }
+ },
+ "hero_cam": {
+  "loc": [
+   4.41,
+   1.26,
+   1.62
+  ],
+  "loc_godot": [
+   4.41,
+   1.62,
+   -1.26
+  ],
+  "rot": [
+   1.5371,
+   0.0,
+   1.9464
+  ],
+  "forward": [
+   -0.92975,
+   -0.03367,
+   0.36666
+  ],
+  "up": [
+   -0.03132,
+   0.99943,
+   0.01235
+  ],
+  "type": 0,
+  "lens_mm": 22.0,
+  "ortho_scale": 6.0
+ },
+ "spawn": {
+  "pos_blender": [
+   4.41,
+   1.26,
+   1.62
+  ]
+ },
+ "lights": [
+  {
+   "name": "bounce",
+   "loc": [
+    1.26,
+    1.26,
+    0.35
+   ]
+  },
+  {
+   "name": "down_0",
+   "loc": [
+    -6.93,
+    -4.2,
+    2.88
+   ]
+  },
+  {
+   "name": "down_1",
+   "loc": [
+    3.15,
+    -4.2,
+    2.88
+   ]
+  },
+  {
+   "name": "down_2",
+   "loc": [
+    -3.57,
+    -0.84,
+    2.88
+   ]
+  },
+  {
+   "name": "down_3",
+   "loc": [
+    6.51,
+    -0.84,
+    2.88
+   ]
+  },
+  {
+   "name": "down_4",
+   "loc": [
+    -0.21,
+    2.52,
+    2.88
+   ]
+  },
+  {
+   "name": "down_5",
+   "loc": [
+    6.51,
+    5.88,
+    2.88
+   ]
+  }
+ ],
+ "blender_version": "405",
+ "bounds_blender_zup": {
+  "min": [
+   -7.56,
+   -4.83,
+   0.0
+  ],
+  "max": [
+   10.08,
+   7.35,
+   3.0
+  ]
+ },
+ "size_m": {
+  "width_x": 17.64,
+  "depth_y": 12.18,
+  "height_z": 3.0
+ },
+ "floor_y": 0.0,
+ "wall_height": 3.0,
+ "kinds": {
+  "arcade_body": 6,
+  "arcade_controls": 6,
+  "arcade_marquee": 6,
+  "arcade_screen": 6,
+  "chair": 7,
+  "counter": 9,
+  "counter_top": 9,
+  "shelf": 8,
+  "sofa": 1,
+  "table_legs": 2,
+  "table_top": 2
+ },
+ "objects": [
+  {
+   "name": "arcade_body",
+   "kind": "arcade_body",
+   "is_architecture": false,
+   "center": [
+    5.735,
+    -1.89,
+    0.915
+   ],
+   "size": [
+    0.89,
+    1.66,
+    1.83
+   ],
+   "min": [
+    5.29,
+    -2.72,
+    0.0
+   ],
+   "max": [
+    6.18,
+    -1.06,
+    1.83
+   ],
+   "material": "arcade_6",
+   "verts": 96,
+   "polys": 72
+  },
+  {
+   "name": "arcade_body.001",
+   "kind": "arcade_body",
+   "is_architecture": false,
+   "center": [
+    -6.51,
+    3.295,
+    0.915
+   ],
+   "size": [
+    1.26,
+    0.89,
+    1.83
+   ],
+   "min": [
+    -7.14,
+    2.85,
+    0.0
+   ],
+   "max": [
+    -5.88,
+    3.74,
+    1.83
+   ],
+   "material": "arcade_40",
+   "verts": 96,
+   "polys": 72
+  },
+  {
+   "name": "arcade_body.002",
+   "kind": "arcade_body",
+   "is_architecture": false,
+   "center": [
+    9.03,
+    2.455,
+    0.915
+   ],
+   "size": [
+    1.26,
+    0.69,
+    1.83
+   ],
+   "min": [
+    8.4,
+    2.11,
+    0.0
+   ],
+   "max": [
+    9.66,
+    2.8,
+    1.83
+   ],
+   "material": "arcade_6",
+   "verts": 96,
+   "polys": 72
+  },
+  {
+   "name": "arcade_body.003",
+   "kind": "arcade_body",
+   "is_architecture": false,
+   "center": [
+    8.885,
+    3.36,
+    0.915
+   ],
+   "size": [
+    0.89,
+    1.26,
+    1.83
+   ],
+   "min": [
+    8.44,
+    2.73,
+    0.0
+   ],
+   "max": [
+    9.33,
+    3.99,
+    1.83
+   ],
+   "material": "arcade_6",
+   "verts": 96,
+   "polys": 72
+  },
+  {
+   "name": "arcade_body.004",
+   "kind": "arcade_body",
+   "is_architecture": false,
+   "center": [
+    -3.15,
+    5.105,
+    0.915
+   ],
+   "size": [
+    1.26,
+    0.89,
+    1.83
+   ],
+   "min": [
+    -3.78,
+    4.66,
+    0.0
+   ],
+   "max": [
+    -2.52,
+    5.55,
+    1.83
+   ],
+   "material": "arcade_60",
+   "verts": 96,
+   "polys": 72
+  },
+  {
+   "name": "arcade_body.005",
+   "kind": "arcade_body",
+   "is_architecture": false,
+   "center": [
+    -2.375,
+    5.04,
+    0.915
+   ],
+   "size": [
+    0.69,
+    1.26,
+    1.83
+   ],
+   "min": [
+    -2.72,
+    4.41,
+    0.0
+   ],
+   "max": [
+    -2.03,
+    5.67,
+    1.83
+   ],
+   "material": "arcade_60",
+   "verts": 96,
+   "polys": 72
+  },
+  {
+   "name": "arcade_controls",
+   "kind": "arcade_controls",
+   "is_architecture": false,
+   "center": [
+    6.08,
+    -1.8775,
+    1.05
+   ],
+   "size": [
+    0.06,
+    1.425,
+    0.1
+   ],
+   "min": [
+    6.05,
+    -2.59,
+    1.0
+   ],
+   "max": [
+    6.11,
+    -1.165,
+    1.1
+   ],
+   "material": "metal",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "arcade_controls.001",
+   "kind": "arcade_controls",
+   "is_architecture": false,
+   "center": [
+    -6.4975,
+    2.95,
+    1.05
+   ],
+   "size": [
+    1.025,
+    0.06,
+    0.1
+   ],
+   "min": [
+    -7.01,
+    2.92,
+    1.0
+   ],
+   "max": [
+    -5.985,
+    2.98,
+    1.1
+   ],
+   "material": "metal",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "arcade_controls.002",
+   "kind": "arcade_controls",
+   "is_architecture": false,
+   "center": [
+    9.0425,
+    2.21,
+    1.05
+   ],
+   "size": [
+    1.025,
+    0.06,
+    0.1
+   ],
+   "min": [
+    8.53,
+    2.18,
+    1.0
+   ],
+   "max": [
+    9.555,
+    2.24,
+    1.1
+   ],
+   "material": "metal",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "arcade_controls.003",
+   "kind": "arcade_controls",
+   "is_architecture": false,
+   "center": [
+    9.23,
+    3.3725,
+    1.05
+   ],
+   "size": [
+    0.06,
+    1.025,
+    0.1
+   ],
+   "min": [
+    9.2,
+    2.86,
+    1.0
+   ],
+   "max": [
+    9.26,
+    3.885,
+    1.1
+   ],
+   "material": "metal",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "arcade_controls.004",
+   "kind": "arcade_controls",
+   "is_architecture": false,
+   "center": [
+    -3.1625,
+    5.45,
+    1.05
+   ],
+   "size": [
+    1.025,
+    0.06,
+    0.1
+   ],
+   "min": [
+    -3.675,
+    5.42,
+    1.0
+   ],
+   "max": [
+    -2.65,
+    5.48,
+    1.1
+   ],
+   "material": "metal",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "arcade_controls.005",
+   "kind": "arcade_controls",
+   "is_architecture": false,
+   "center": [
+    -2.62,
+    5.0275,
+    1.05
+   ],
+   "size": [
+    0.06,
+    1.025,
+    0.1
+   ],
+   "min": [
+    -2.65,
+    4.515,
+    1.0
+   ],
+   "max": [
+    -2.59,
+    5.54,
+    1.1
+   ],
+   "material": "metal",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "arcade_marquee",
+   "kind": "arcade_marquee",
+   "is_architecture": false,
+   "center": [
+    6.1,
+    -1.89,
+    1.64
+   ],
+   "size": [
+    0.024,
+    1.54,
+    0.19
+   ],
+   "min": [
+    6.088,
+    -2.66,
+    1.545
+   ],
+   "max": [
+    6.112,
+    -1.12,
+    1.735
+   ],
+   "material": "marquee",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_marquee.001",
+   "kind": "arcade_marquee",
+   "is_architecture": false,
+   "center": [
+    -6.51,
+    2.93,
+    1.64
+   ],
+   "size": [
+    1.14,
+    0.024,
+    0.19
+   ],
+   "min": [
+    -7.08,
+    2.918,
+    1.545
+   ],
+   "max": [
+    -5.94,
+    2.942,
+    1.735
+   ],
+   "material": "marquee",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_marquee.002",
+   "kind": "arcade_marquee",
+   "is_architecture": false,
+   "center": [
+    9.03,
+    2.19,
+    1.64
+   ],
+   "size": [
+    1.14,
+    0.024,
+    0.19
+   ],
+   "min": [
+    8.46,
+    2.178,
+    1.545
+   ],
+   "max": [
+    9.6,
+    2.202,
+    1.735
+   ],
+   "material": "marquee",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_marquee.003",
+   "kind": "arcade_marquee",
+   "is_architecture": false,
+   "center": [
+    9.25,
+    3.36,
+    1.64
+   ],
+   "size": [
+    0.024,
+    1.14,
+    0.19
+   ],
+   "min": [
+    9.238,
+    2.79,
+    1.545
+   ],
+   "max": [
+    9.262,
+    3.93,
+    1.735
+   ],
+   "material": "marquee",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_marquee.004",
+   "kind": "arcade_marquee",
+   "is_architecture": false,
+   "center": [
+    -3.15,
+    5.47,
+    1.64
+   ],
+   "size": [
+    1.14,
+    0.024,
+    0.19
+   ],
+   "min": [
+    -3.72,
+    5.458,
+    1.545
+   ],
+   "max": [
+    -2.58,
+    5.482,
+    1.735
+   ],
+   "material": "marquee",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_marquee.005",
+   "kind": "arcade_marquee",
+   "is_architecture": false,
+   "center": [
+    -2.64,
+    5.04,
+    1.64
+   ],
+   "size": [
+    0.024,
+    1.14,
+    0.19
+   ],
+   "min": [
+    -2.652,
+    4.47,
+    1.545
+   ],
+   "max": [
+    -2.628,
+    5.61,
+    1.735
+   ],
+   "material": "marquee",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_screen",
+   "kind": "arcade_screen",
+   "is_architecture": false,
+   "center": [
+    6.0425,
+    -1.89,
+    1.26
+   ],
+   "size": [
+    0.025,
+    1.49,
+    0.41
+   ],
+   "min": [
+    6.03,
+    -2.635,
+    1.055
+   ],
+   "max": [
+    6.055,
+    -1.145,
+    1.465
+   ],
+   "material": "screen",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_screen.001",
+   "kind": "arcade_screen",
+   "is_architecture": false,
+   "center": [
+    -6.51,
+    2.9875,
+    1.26
+   ],
+   "size": [
+    1.09,
+    0.025,
+    0.41
+   ],
+   "min": [
+    -7.055,
+    2.975,
+    1.055
+   ],
+   "max": [
+    -5.965,
+    3.0,
+    1.465
+   ],
+   "material": "screen",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_screen.002",
+   "kind": "arcade_screen",
+   "is_architecture": false,
+   "center": [
+    9.03,
+    2.2475,
+    1.26
+   ],
+   "size": [
+    1.09,
+    0.025,
+    0.41
+   ],
+   "min": [
+    8.485,
+    2.235,
+    1.055
+   ],
+   "max": [
+    9.575,
+    2.26,
+    1.465
+   ],
+   "material": "screen",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_screen.003",
+   "kind": "arcade_screen",
+   "is_architecture": false,
+   "center": [
+    9.1925,
+    3.36,
+    1.26
+   ],
+   "size": [
+    0.025,
+    1.09,
+    0.41
+   ],
+   "min": [
+    9.18,
+    2.815,
+    1.055
+   ],
+   "max": [
+    9.205,
+    3.905,
+    1.465
+   ],
+   "material": "screen",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_screen.004",
+   "kind": "arcade_screen",
+   "is_architecture": false,
+   "center": [
+    -3.15,
+    5.4125,
+    1.26
+   ],
+   "size": [
+    1.09,
+    0.025,
+    0.41
+   ],
+   "min": [
+    -3.695,
+    5.4,
+    1.055
+   ],
+   "max": [
+    -2.605,
+    5.425,
+    1.465
+   ],
+   "material": "screen",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "arcade_screen.005",
+   "kind": "arcade_screen",
+   "is_architecture": false,
+   "center": [
+    -2.5825,
+    5.04,
+    1.26
+   ],
+   "size": [
+    0.025,
+    1.09,
+    0.41
+   ],
+   "min": [
+    -2.595,
+    4.495,
+    1.055
+   ],
+   "max": [
+    -2.57,
+    5.585,
+    1.465
+   ],
+   "material": "screen",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "ceiling",
+   "kind": "ceiling",
+   "is_architecture": true,
+   "center": [
+    1.26,
+    1.26,
+    3.0
+   ],
+   "size": [
+    17.64,
+    12.18,
+    0.0
+   ],
+   "min": [
+    -7.56,
+    -4.83,
+    3.0
+   ],
+   "max": [
+    10.08,
+    7.35,
+    3.0
+   ],
+   "material": "ceiling",
+   "verts": 4,
+   "polys": 1
+  },
+  {
+   "name": "ceiling_lights",
+   "kind": "ceiling_lights",
+   "is_architecture": true,
+   "center": [
+    -0.21,
+    0.84,
+    2.9725
+   ],
+   "size": [
+    14.46,
+    11.1,
+    0.055
+   ],
+   "min": [
+    -7.44,
+    -4.71,
+    2.945
+   ],
+   "max": [
+    7.02,
+    6.39,
+    3.0
+   ],
+   "material": "lamp",
+   "verts": 128,
+   "polys": 96
+  },
+  {
+   "name": "chair",
+   "kind": "chair",
+   "is_architecture": false,
+   "center": [
+    7.77,
+    -1.47,
+    0.46
+   ],
+   "size": [
+    0.42,
+    0.55,
+    0.92
+   ],
+   "min": [
+    7.56,
+    -1.745,
+    0.0
+   ],
+   "max": [
+    7.98,
+    -1.195,
+    0.92
+   ],
+   "material": "chair_24",
+   "verts": 48,
+   "polys": 36
+  },
+  {
+   "name": "chair.001",
+   "kind": "chair",
+   "is_architecture": false,
+   "center": [
+    8.82,
+    -2.52,
+    0.46
+   ],
+   "size": [
+    0.55,
+    0.42,
+    0.92
+   ],
+   "min": [
+    8.545,
+    -2.73,
+    0.0
+   ],
+   "max": [
+    9.095,
+    -2.31,
+    0.92
+   ],
+   "material": "chair_17",
+   "verts": 48,
+   "polys": 36
+  },
+  {
+   "name": "chair.002",
+   "kind": "chair",
+   "is_architecture": false,
+   "center": [
+    -4.62,
+    -2.1,
+    0.46
+   ],
+   "size": [
+    0.55,
+    0.42,
+    0.92
+   ],
+   "min": [
+    -4.895,
+    -2.31,
+    0.0
+   ],
+   "max": [
+    -4.345,
+    -1.89,
+    0.92
+   ],
+   "material": "chair_19",
+   "verts": 48,
+   "polys": 36
+  },
+  {
+   "name": "chair.003",
+   "kind": "chair",
+   "is_architecture": false,
+   "center": [
+    -6.72,
+    -1.47,
+    0.46
+   ],
+   "size": [
+    0.55,
+    0.55,
+    0.92
+   ],
+   "min": [
+    -6.995,
+    -1.745,
+    0.0
+   ],
+   "max": [
+    -6.445,
+    -1.195,
+    0.92
+   ],
+   "material": "chair_18",
+   "verts": 48,
+   "polys": 36
+  },
+  {
+   "name": "chair.004",
+   "kind": "chair",
+   "is_architecture": false,
+   "center": [
+    -6.3,
+    1.05,
+    0.46
+   ],
+   "size": [
+    0.55,
+    0.55,
+    0.92
+   ],
+   "min": [
+    -6.575,
+    0.775,
+    0.0
+   ],
+   "max": [
+    -6.025,
+    1.325,
+    0.92
+   ],
+   "material": "chair_45",
+   "verts": 48,
+   "polys": 36
+  },
+  {
+   "name": "chair.005",
+   "kind": "chair",
+   "is_architecture": false,
+   "center": [
+    -1.05,
+    1.26,
+    0.46
+   ],
+   "size": [
+    0.42,
+    0.55,
+    0.92
+   ],
+   "min": [
+    -1.26,
+    0.985,
+    0.0
+   ],
+   "max": [
+    -0.84,
+    1.535,
+    0.92
+   ],
+   "material": "chair_7",
+   "verts": 48,
+   "polys": 36
+  },
+  {
+   "name": "chair.006",
+   "kind": "chair",
+   "is_architecture": false,
+   "center": [
+    -6.3,
+    4.83,
+    0.46
+   ],
+   "size": [
+    0.55,
+    0.55,
+    0.92
+   ],
+   "min": [
+    -6.575,
+    4.555,
+    0.0
+   ],
+   "max": [
+    -6.025,
+    5.105,
+    0.92
+   ],
+   "material": "chair_8",
+   "verts": 48,
+   "polys": 36
+  },
+  {
+   "name": "counter",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    -6.72,
+    -3.57,
+    0.43
+   ],
+   "size": [
+    0.8,
+    1.64,
+    0.86
+   ],
+   "min": [
+    -7.12,
+    -4.39,
+    0.0
+   ],
+   "max": [
+    -6.32,
+    -2.75,
+    0.86
+   ],
+   "material": "counter_1",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.001",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    -5.67,
+    -3.57,
+    0.43
+   ],
+   "size": [
+    1.22,
+    1.64,
+    0.86
+   ],
+   "min": [
+    -6.28,
+    -4.39,
+    0.0
+   ],
+   "max": [
+    -5.06,
+    -2.75,
+    0.86
+   ],
+   "material": "counter_2",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.002",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    -4.41,
+    -3.57,
+    0.43
+   ],
+   "size": [
+    1.22,
+    1.64,
+    0.86
+   ],
+   "min": [
+    -5.02,
+    -4.39,
+    0.0
+   ],
+   "max": [
+    -3.8,
+    -2.75,
+    0.86
+   ],
+   "material": "counter_2",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.003",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    -1.89,
+    -3.57,
+    0.43
+   ],
+   "size": [
+    1.22,
+    1.64,
+    0.86
+   ],
+   "min": [
+    -2.5,
+    -4.39,
+    0.0
+   ],
+   "max": [
+    -1.28,
+    -2.75,
+    0.86
+   ],
+   "material": "counter_2",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.004",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    -0.42,
+    -2.73,
+    0.43
+   ],
+   "size": [
+    0.8,
+    3.32,
+    0.86
+   ],
+   "min": [
+    -0.82,
+    -4.39,
+    0.0
+   ],
+   "max": [
+    -0.02,
+    -1.07,
+    0.86
+   ],
+   "material": "counter_2",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.005",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    0.63,
+    -2.73,
+    0.43
+   ],
+   "size": [
+    1.22,
+    3.32,
+    0.86
+   ],
+   "min": [
+    0.02,
+    -4.39,
+    0.0
+   ],
+   "max": [
+    1.24,
+    -1.07,
+    0.86
+   ],
+   "material": "counter_2",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.006",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    3.15,
+    -3.57,
+    0.43
+   ],
+   "size": [
+    1.22,
+    1.64,
+    0.86
+   ],
+   "min": [
+    2.54,
+    -4.39,
+    0.0
+   ],
+   "max": [
+    3.76,
+    -2.75,
+    0.86
+   ],
+   "material": "counter_2",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.007",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    4.62,
+    -1.89,
+    0.43
+   ],
+   "size": [
+    0.8,
+    1.64,
+    0.86
+   ],
+   "min": [
+    4.22,
+    -2.71,
+    0.0
+   ],
+   "max": [
+    5.02,
+    -1.07,
+    0.86
+   ],
+   "material": "counter_12",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter.008",
+   "kind": "counter",
+   "is_architecture": false,
+   "center": [
+    -6.3,
+    2.1,
+    0.43
+   ],
+   "size": [
+    1.64,
+    1.22,
+    0.86
+   ],
+   "min": [
+    -7.12,
+    1.49,
+    0.0
+   ],
+   "max": [
+    -5.48,
+    2.71,
+    0.86
+   ],
+   "material": "counter_29",
+   "verts": 16,
+   "polys": 12
+  },
+  {
+   "name": "counter_top",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    -6.72,
+    -3.57,
+    0.8925
+   ],
+   "size": [
+    0.91,
+    1.75,
+    0.055
+   ],
+   "min": [
+    -7.175,
+    -4.445,
+    0.865
+   ],
+   "max": [
+    -6.265,
+    -2.695,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.001",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    -5.67,
+    -3.57,
+    0.8925
+   ],
+   "size": [
+    1.33,
+    1.75,
+    0.055
+   ],
+   "min": [
+    -6.335,
+    -4.445,
+    0.865
+   ],
+   "max": [
+    -5.005,
+    -2.695,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.002",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    -4.41,
+    -3.57,
+    0.8925
+   ],
+   "size": [
+    1.33,
+    1.75,
+    0.055
+   ],
+   "min": [
+    -5.075,
+    -4.445,
+    0.865
+   ],
+   "max": [
+    -3.745,
+    -2.695,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.003",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    -1.89,
+    -3.57,
+    0.8925
+   ],
+   "size": [
+    1.33,
+    1.75,
+    0.055
+   ],
+   "min": [
+    -2.555,
+    -4.445,
+    0.865
+   ],
+   "max": [
+    -1.225,
+    -2.695,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.004",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    -0.42,
+    -2.73,
+    0.8925
+   ],
+   "size": [
+    0.91,
+    3.43,
+    0.055
+   ],
+   "min": [
+    -0.875,
+    -4.445,
+    0.865
+   ],
+   "max": [
+    0.035,
+    -1.015,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.005",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    0.63,
+    -2.73,
+    0.8925
+   ],
+   "size": [
+    1.33,
+    3.43,
+    0.055
+   ],
+   "min": [
+    -0.035,
+    -4.445,
+    0.865
+   ],
+   "max": [
+    1.295,
+    -1.015,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.006",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    3.15,
+    -3.57,
+    0.8925
+   ],
+   "size": [
+    1.33,
+    1.75,
+    0.055
+   ],
+   "min": [
+    2.485,
+    -4.445,
+    0.865
+   ],
+   "max": [
+    3.815,
+    -2.695,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.007",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    4.62,
+    -1.89,
+    0.8925
+   ],
+   "size": [
+    0.91,
+    1.75,
+    0.055
+   ],
+   "min": [
+    4.165,
+    -2.765,
+    0.865
+   ],
+   "max": [
+    5.075,
+    -1.015,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "counter_top.008",
+   "kind": "counter_top",
+   "is_architecture": false,
+   "center": [
+    -6.3,
+    2.1,
+    0.8925
+   ],
+   "size": [
+    1.75,
+    1.33,
+    0.055
+   ],
+   "min": [
+    -7.175,
+    1.435,
+    0.865
+   ],
+   "max": [
+    -5.425,
+    2.765,
+    0.92
+   ],
+   "material": "wood_light",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "floor",
+   "kind": "floor",
+   "is_architecture": true,
+   "center": [
+    1.26,
+    1.47,
+    0.0
+   ],
+   "size": [
+    16.8,
+    11.76,
+    0.0
+   ],
+   "min": [
+    -7.14,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    9.66,
+    7.35,
+    0.0
+   ],
+   "material": "floor",
+   "verts": 3768,
+   "polys": 942
+  },
+  {
+   "name": "shelf",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    -3.15,
+    -3.78,
+    0.933
+   ],
+   "size": [
+    1.26,
+    1.26,
+    1.866
+   ],
+   "min": [
+    -3.78,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    -2.52,
+    -3.15,
+    1.866
+   ],
+   "material": "shelf_1",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "shelf.001",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    1.89,
+    -3.78,
+    0.933
+   ],
+   "size": [
+    1.26,
+    1.26,
+    1.866
+   ],
+   "min": [
+    1.26,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    2.52,
+    -3.15,
+    1.866
+   ],
+   "material": "shelf_10",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "shelf.002",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    4.41,
+    -3.78,
+    0.933
+   ],
+   "size": [
+    1.26,
+    1.26,
+    1.866
+   ],
+   "min": [
+    3.78,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    5.04,
+    -3.15,
+    1.866
+   ],
+   "material": "shelf_4",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "shelf.003",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    5.67,
+    -3.78,
+    0.933
+   ],
+   "size": [
+    1.26,
+    1.26,
+    1.866
+   ],
+   "min": [
+    5.04,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    6.3,
+    -3.15,
+    1.866
+   ],
+   "material": "shelf_4",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "shelf.004",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    6.93,
+    -3.78,
+    0.933
+   ],
+   "size": [
+    1.26,
+    1.26,
+    1.866
+   ],
+   "min": [
+    6.3,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    7.56,
+    -3.15,
+    1.866
+   ],
+   "material": "shelf_10",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "shelf.005",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    8.19,
+    -3.78,
+    0.933
+   ],
+   "size": [
+    1.26,
+    1.26,
+    1.866
+   ],
+   "min": [
+    7.56,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    8.82,
+    -3.15,
+    1.866
+   ],
+   "material": "shelf_1",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "shelf.006",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    9.24,
+    -3.78,
+    0.933
+   ],
+   "size": [
+    0.84,
+    1.26,
+    1.866
+   ],
+   "min": [
+    8.82,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    9.66,
+    -3.15,
+    1.866
+   ],
+   "material": "shelf_4",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "shelf.007",
+   "kind": "shelf",
+   "is_architecture": false,
+   "center": [
+    8.82,
+    -1.68,
+    0.933
+   ],
+   "size": [
+    0.84,
+    1.26,
+    1.866
+   ],
+   "min": [
+    8.4,
+    -2.31,
+    0.0
+   ],
+   "max": [
+    9.24,
+    -1.05,
+    1.866
+   ],
+   "material": "shelf_17",
+   "verts": 64,
+   "polys": 48
+  },
+  {
+   "name": "skirting",
+   "kind": "skirting",
+   "is_architecture": true,
+   "center": [
+    1.26,
+    1.47,
+    0.0525
+   ],
+   "size": [
+    16.8,
+    11.76,
+    0.105
+   ],
+   "min": [
+    -7.14,
+    -4.41,
+    0.0
+   ],
+   "max": [
+    9.66,
+    7.35,
+    0.105
+   ],
+   "material": "baseboard",
+   "verts": 3344,
+   "polys": 2508
+  },
+  {
+   "name": "sofa",
+   "kind": "sofa",
+   "is_architecture": false,
+   "center": [
+    -1.89,
+    1.47,
+    0.44
+   ],
+   "size": [
+    1.26,
+    1.68,
+    0.88
+   ],
+   "min": [
+    -2.52,
+    0.63,
+    0.0
+   ],
+   "max": [
+    -1.26,
+    2.31,
+    0.88
+   ],
+   "material": "sofa_7",
+   "verts": 80,
+   "polys": 60
+  },
+  {
+   "name": "table_legs",
+   "kind": "table_legs",
+   "is_architecture": false,
+   "center": [
+    6.93,
+    -1.68,
+    0.3475
+   ],
+   "size": [
+    1.145,
+    1.145,
+    0.695
+   ],
+   "min": [
+    6.3575,
+    -2.2525,
+    0.0
+   ],
+   "max": [
+    7.5025,
+    -1.1075,
+    0.695
+   ],
+   "material": "metal",
+   "verts": 40,
+   "polys": 30
+  },
+  {
+   "name": "table_legs.001",
+   "kind": "table_legs",
+   "is_architecture": false,
+   "center": [
+    -2.94,
+    1.47,
+    0.3475
+   ],
+   "size": [
+    0.725,
+    1.565,
+    0.695
+   ],
+   "min": [
+    -3.3025,
+    0.6875,
+    0.0
+   ],
+   "max": [
+    -2.5775,
+    2.2525,
+    0.695
+   ],
+   "material": "metal",
+   "verts": 40,
+   "polys": 30
+  },
+  {
+   "name": "table_top",
+   "kind": "table_top",
+   "is_architecture": false,
+   "center": [
+    6.93,
+    -1.68,
+    0.7175
+   ],
+   "size": [
+    1.26,
+    1.26,
+    0.045
+   ],
+   "min": [
+    6.3,
+    -2.31,
+    0.695
+   ],
+   "max": [
+    7.56,
+    -1.05,
+    0.74
+   ],
+   "material": "table_8",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "table_top.001",
+   "kind": "table_top",
+   "is_architecture": false,
+   "center": [
+    -2.94,
+    1.47,
+    0.7175
+   ],
+   "size": [
+    0.84,
+    1.68,
+    0.045
+   ],
+   "min": [
+    -3.36,
+    0.63,
+    0.695
+   ],
+   "max": [
+    -2.52,
+    2.31,
+    0.74
+   ],
+   "material": "table_8",
+   "verts": 8,
+   "polys": 6
+  },
+  {
+   "name": "walls",
+   "kind": "walls",
+   "is_architecture": true,
+   "center": [
+    1.26,
+    1.26,
+    1.5
+   ],
+   "size": [
+    17.64,
+    12.18,
+    3.0
+   ],
+   "min": [
+    -7.56,
+    -4.83,
+    0.0
+   ],
+   "max": [
+    10.08,
+    7.35,
+    3.0
+   ],
+   "material": "wall_plaster",
+   "verts": 2544,
+   "polys": 636
+  }
+ ],
+ "materials": [
+  {
+   "name": "arcade_6",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.16703085601329803,
+     0.09698054939508438,
+     0.04382514953613281,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.41999998688697815
+   }
+  },
+  {
+   "name": "arcade_40",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.23235763609409332,
+     0.1644827276468277,
+     0.08165011554956436,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.41999998688697815
+   }
+  },
+  {
+   "name": "arcade_60",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.10447386652231216,
+     0.030978143215179443,
+     0.01721438579261303,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.41999998688697815
+   }
+  },
+  {
+   "name": "metal",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.11500000208616257,
+     0.11999999731779099,
+     0.12999999523162842,
+     1.0
+    ],
+    "metallicFactor": 1.0,
+    "roughnessFactor": 0.3199999928474426
+   }
+  },
+  {
+   "name": "marquee",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.05000000074505806,
+     0.04500000178813934,
+     0.03500000014901161,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.2800000011920929
+   },
+   "emissiveFactor": [
+    1.0,
+    0.41999998688697815,
+    0.10000000149011612
+   ],
+   "extensions": {
+    "KHR_materials_emissive_strength": {
+     "emissiveStrength": 3.0
+    }
+   }
+  },
+  {
+   "name": "screen",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.004000000189989805,
+     0.006000000052154064,
+     0.009999999776482582,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.10000000149011612
+   },
+   "emissiveFactor": [
+    0.10526316078415872,
+    0.44210525490240365,
+    1.0
+   ],
+   "extensions": {
+    "KHR_materials_emissive_strength": {
+     "emissiveStrength": 1.600000023841858
+    }
+   }
+  },
+  {
+   "name": "ceiling",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.10999999940395355,
+     0.1120000034570694,
+     0.11800000071525574,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9399999976158142
+   }
+  },
+  {
+   "name": "lamp",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.3499999940395355
+   },
+   "emissiveFactor": [
+    1.0,
+    0.9399999976158142,
+    0.8600000143051147
+   ],
+   "extensions": {
+    "KHR_materials_emissive_strength": {
+     "emissiveStrength": 14.0
+    }
+   }
+  },
+  {
+   "name": "chair_24",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.672443151473999,
+     0.5520114302635193,
+     0.5149176716804504,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6000000238418579
+   }
+  },
+  {
+   "name": "chair_17",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.5457244515419006,
+     0.5972017645835876,
+     0.7011018991470337,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6000000238418579
+   }
+  },
+  {
+   "name": "chair_19",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.08228270709514618,
+     0.08437620848417282,
+     0.10461648553609848,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6000000238418579
+   }
+  },
+  {
+   "name": "chair_18",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.11443537473678589,
+     0.07818742096424103,
+     0.05448027700185776,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6000000238418579
+   }
+  },
+  {
+   "name": "chair_45",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.30946892499923706,
+     0.2462013214826584,
+     0.38642942905426025,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6000000238418579
+   }
+  },
+  {
+   "name": "chair_7",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.06480326503515244,
+     0.039546236395835876,
+     0.021219009533524513,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6000000238418579
+   }
+  },
+  {
+   "name": "chair_8",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.015208514407277107,
+     0.022173885256052017,
+     0.0382043719291687,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6000000238418579
+   }
+  },
+  {
+   "name": "counter_1",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.08246244490146637,
+     0.06546929478645325,
+     0.04783379286527634,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  },
+  {
+   "name": "counter_2",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.06937653571367264,
+     0.05585450679063797,
+     0.04295291379094124,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  },
+  {
+   "name": "counter_12",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.06178342178463936,
+     0.05201612412929535,
+     0.04986795410513878,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  },
+  {
+   "name": "counter_29",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.2845061719417572,
+     0.2083899974822998,
+     0.1587967872619629,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.5
+   }
+  },
+  {
+   "name": "wood_light",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.20000000298023224,
+     0.125,
+     0.07000000029802322,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.44999998807907104
+   }
+  },
+  {
+   "name": "floor",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.2455265372991562,
+     0.16043216735124588,
+     0.11904129758477211,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.6200000047683716
+   }
+  },
+  {
+   "name": "shelf_1",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.07885550707578659,
+     0.0637504830956459,
+     0.04807448014616966,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.550000011920929
+   }
+  },
+  {
+   "name": "shelf_10",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.40547430515289307,
+     0.40547430515289307,
+     0.40547430515289307,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.550000011920929
+   }
+  },
+  {
+   "name": "shelf_4",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.106480672955513,
+     0.07990872859954834,
+     0.06127496808767319,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.550000011920929
+   }
+  },
+  {
+   "name": "shelf_17",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.2482897788286209,
+     0.2688807249069214,
+     0.3104407489299774,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.550000011920929
+   }
+  },
+  {
+   "name": "baseboard",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.03500000014901161,
+     0.03200000151991844,
+     0.029999999329447746,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.41999998688697815
+   }
+  },
+  {
+   "name": "sofa_7",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.06480326503515244,
+     0.039546236395835876,
+     0.021219009533524513,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.7799999713897705
+   }
+  },
+  {
+   "name": "table_8",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.1076042577624321,
+     0.07358694076538086,
+     0.05410218611359596,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.4000000059604645
+   }
+  },
+  {
+   "name": "wall_plaster",
+   "doubleSided": false,
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.4066620171070099,
+     0.22865384817123413,
+     0.08468411862850189,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.8799999952316284
+   }
+  }
+ ],
+ "totals": {
+  "mesh_objects": 67,
+  "tris": 11954,
+  "verts": 35862
+ }
+}

@@ -1,0 +1,11 @@
+﻿Godot_v4.7.2-stable_win64_console.exe : SCRIPT ERROR: Parse Error: Cannot infer the type of "mid" variable because the 
+value doesn't have a set type.
+At line:1 char:441
++ ... -web\godot; & 'C:\Users\pc\gta-web\tools\Godot_v4.7.2-stable_win64_co ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SCRIPT ERROR: P...ave a set type.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: GDScript::reload (res://probe_curl_dbg.gd:49)
+ERROR: Failed to load script "res://probe_curl_dbg.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript_resource_format.cpp:46)

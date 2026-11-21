@@ -1,0 +1,19 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\blender\\mike_weld.glb",
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "verts": 11606,
+   "empty_before_fill": 11606,
+   "heat_ok": true
+  }
+ ],
+ "filled": 11606,
+ "heat_failed": 0,
+ "arm_lift_test": {
+  "moved_ge_5mm": 489,
+  "moved_but_not_arm_owned": 0,
+  "worst_such_move_m": 0.0
+ },
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_heat2.glb"
+}

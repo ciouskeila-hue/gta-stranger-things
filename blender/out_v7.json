@@ -1,0 +1,57 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\godot\\assets\\people\\mike_real.glb",
+ "arm_landmarks": {
+  "shoulder": [
+   0.1559,
+   0.0394,
+   1.0834
+  ],
+  "elbow": [
+   0.1501,
+   0.0075,
+   0.9248
+  ],
+  "wrist": [
+   0.1154,
+   -0.0259,
+   0.8036
+  ]
+ },
+ "mask": {
+  "x_arm": 0.1307,
+  "z_arm_lo": 0.7131,
+  "z_arm_hi": 1.0965
+ },
+ "objects": [
+  {
+   "verts": 5505,
+   "empty_filled": 391,
+   "arm_masked": 3554
+  }
+ ],
+ "tests": {
+  "upperarm_l": {
+   "moved": 133,
+   "foreign": 0,
+   "max_disp": 0.3516,
+   "worst_foreign": 0.0,
+   "owners": 147
+  },
+  "lowerarm_l": {
+   "moved": 81,
+   "foreign": 0,
+   "max_disp": 0.1289,
+   "worst_foreign": 0.0,
+   "owners": 121
+  },
+  "upperleg_l": {
+   "moved": 496,
+   "foreign": 0,
+   "max_disp": 0.9547,
+   "worst_foreign": 0.0,
+   "owners": 259
+  }
+ },
+ "far_from_own_bone_over_0p25": 728,
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_v7.glb"
+}

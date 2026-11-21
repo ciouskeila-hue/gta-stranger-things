@@ -1,0 +1,16 @@
+﻿Godot_v4.7.2-stable_win64_console.exe : ERROR: Condition "!is_inside_tree()" is true. Returning: Transform3D()
+At line:1 char:441
++ ... -web\godot; & 'C:\Users\pc\gta-web\tools\Godot_v4.7.2-stable_win64_co ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: Conditio...: Transform3D():String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: get_global_transform (scene/3d/node_3d.cpp:649)
+   GDScript backtrace (most recent call first):
+       [0] place (res://scripts/weapon.gd:289)
+       [1] _initialize (res://probe_hold_render.gd:56)
+ERROR: Condition "!is_inside_tree()" is true. Returning: Transform3D()
+   at: get_global_transform (scene/3d/node_3d.cpp:649)
+   GDScript backtrace (most recent call first):
+       [0] place (res://scripts/weapon.gd:289)
+       [1] _initialize (res://probe_hold_render.gd:56)

@@ -1,0 +1,19 @@
+{
+ "src": "C:\\Users\\pc\\gta-web\\blender\\mike_strict.glb",
+ "objects": [
+  {
+   "name": "f53e749e_0e79_4151_a50b_e574ad40df36",
+   "verts": 11614,
+   "empty_before_fill": 11614,
+   "heat_ok": true
+  }
+ ],
+ "filled": 11614,
+ "heat_failed": 0,
+ "arm_lift_test": {
+  "moved_ge_5mm": 514,
+  "moved_but_not_arm_owned": 514,
+  "worst_such_move_m": 0.2235
+ },
+ "wrote": "C:\\Users\\pc\\gta-web\\blender\\mike_heat.glb"
+}
