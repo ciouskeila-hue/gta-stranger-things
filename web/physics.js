@@ -7,7 +7,7 @@
 //
 // Key contract with game.js:
 //   init(world)                build statics; resolve when the world is ready
-//   moveCharacter(pos, vel, dt)  advance the player capsule, returns resolved pos
+//   moveCharacter(delta)      advance the player capsule, return resolved feet
 //   addStaticBox(min, max)     used when a building is spawned later
 //   isReady()                  game.js falls back to the old maths until true
 
@@ -18,20 +18,30 @@ let world = null;
 let controller = null;
 let playerBody = null;
 let playerCollider = null;
-const statics = [];
+let terrainHeight = () => 0;
+let queriesDirty = false;
 
-// Player capsule: 0.34 m radius, 1.1 m half-height ⇒ ~1.78 m tall body.
+// Player capsule: 0.34 m radius, 1.1 m between cap centers, 1.78 m tall.
 const P_RADIUS = 0.34;
 const P_HALF = 0.55;
+const FEET_OFFSET = P_RADIUS + P_HALF;
+const GROUND_CLEARANCE = 0.02;
+const WORLD_FLOOR_EXTENT = 5000;
+
+function capsulePosition(x, feetY, z) {
+  return { x, y: Math.max(feetY, terrainHeight(x, z) + GROUND_CLEARANCE) + FEET_OFFSET, z };
+}
 
 export async function init(opts = {}) {
   await RAPIER.init();
   world = new RAPIER.World({ x: 0, y: G, z: 0 });
+  terrainHeight = opts.terrain?.heightAt ?? (() => 0);
+  queriesDirty = true;
   // 60 Hz is the default; keep it explicit so a slow frame cannot make the
   // physics run at a different rate than the animation.
   world.timestep = 1 / 60;
 
-  controller = world.createCharacterController(0.02);
+  controller = world.createCharacterController(GROUND_CLEARANCE);
   controller.enableAutostep(0.35, 0.2, true);
   controller.enableSnapToGround(0.4);
   controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
@@ -39,32 +49,34 @@ export async function init(opts = {}) {
   controller.setApplyImpulsesToDynamicBodies(true);
 
   const start = opts.start || { x: 0, y: 1, z: 0 };
+  const position = capsulePosition(start.x, start.y, start.z);
   playerBody = world.createRigidBody(
-    RAPIER.RigidBodyDesc.kinematicPositionBased()
-      .setTranslation(start.x, start.y + P_HALF + P_RADIUS, start.z)
+    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(position.x, position.y, position.z)
   );
   playerCollider = world.createCollider(
     RAPIER.ColliderDesc.capsule(P_HALF, P_RADIUS), playerBody
   );
 
-  // Ground: one huge thin cuboid. Rapier's half-space collider is cheaper but
-  // a cuboid gives a finite surface, which matters if the map ever grows.
-  const groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(5000, 0.5, 5000), groundBody);
-
-  if (opts.terrain) {
-    const vertices = opts.terrain.getAttribute('position').array;
-    const source = opts.terrain.index.array;
-    const triangles = new Uint32Array(source.length);
-    let count = 0;
-    for (let i = 0; i < source.length; i += 3) {
-      const a = source[i], b = source[i + 1], c = source[i + 2];
-      if (vertices[a * 3 + 1] <= 0 && vertices[b * 3 + 1] <= 0 && vertices[c * 3 + 1] <= 0) continue;
-      triangles[count++] = a;
-      triangles[count++] = b;
-      triangles[count++] = c;
-    }
-    if (count) world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, triangles.subarray(0, count)));
+  const geometry = opts.terrain?.geometry;
+  if (geometry) {
+    // One continuous collider includes roads and forest. Smooth the internal
+    // triangle edges so they do not catch the capsule while it walks.
+    world.createCollider(RAPIER.ColliderDesc.trimesh(
+      geometry.getAttribute('position').array,
+      Uint32Array.from(geometry.index.array),
+      RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+    ));
+    // Keep the flat ground beyond the terrain footprint without overlapping it.
+    geometry.computeBoundingBox();
+    const { min, max } = geometry.boundingBox;
+    const edge = WORLD_FLOOR_EXTENT;
+    addStaticBox(-edge, -1, -edge, min.x, 0, edge);
+    addStaticBox(max.x, -1, -edge, edge, 0, edge);
+    addStaticBox(min.x, -1, -edge, max.x, 0, min.z);
+    addStaticBox(min.x, -1, max.z, max.x, 0, edge);
+  } else {
+    const edge = WORLD_FLOOR_EXTENT;
+    addStaticBox(-edge, -1, -edge, edge, 0, edge);
   }
 
   return { version: RAPIER.version() };
@@ -79,12 +91,17 @@ export function addStaticBox(minX, minY, minZ, maxX, maxY, maxZ) {
     RAPIER.RigidBodyDesc.fixed().setTranslation(
       (minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2)
   );
-  const col = world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz), body);
-  statics.push(col);
-  return col;
+  queriesDirty = true;
+  return world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz), body);
 }
 
 export function isReady() { return !!world && !!controller; }
+
+function refreshQueries() {
+  if (!queriesDirty) return;
+  world.step();
+  queriesDirty = false;
+}
 
 // Advance the player by (dx, dy, dz) for dt seconds. Returns the corrected
 // translation and whether the body is standing on something.
@@ -92,32 +109,38 @@ export function isReady() { return !!world && !!controller; }
 // `feetY` is what game.js actually wants: the capsule's centre sits
 // P_HALF + P_RADIUS above the soles, and the rest of the game (cameras, NPC
 // eyes, melee reach) all measure from the soles.
-export function moveCharacter(pos, delta, dt, grounded) {
+export function moveCharacter(delta) {
   if (!world || !controller) return null;
-  controller.computeColliderMovement(playerCollider, {
-    x: delta.x, y: delta.y, z: delta.z,
-  });
+  refreshQueries();
+  controller.computeColliderMovement(playerCollider, delta);
   const mv = controller.computedMovement();
   const t = playerBody.translation();
-  playerBody.setNextKinematicTranslation({
-    x: t.x + mv.x, y: t.y + mv.y, z: t.z + mv.z,
-  });
+  const targetY = t.y + mv.y;
+  const position = capsulePosition(t.x + mv.x, targetY - FEET_OFFSET, t.z + mv.z);
+  const grounded = delta.y <= 0 && (controller.computedGrounded() || position.y > targetY);
+  // Kinematic controllers can still return a below-surface move and flag it
+  // as grounded. Clamp the capsule itself against the rendered triangles.
+  playerBody.setNextKinematicTranslation(position);
   world.step();
   const nt = playerBody.translation();
   return {
     x: nt.x, y: nt.y, z: nt.z,
-    feetY: nt.y - P_HALF - P_RADIUS,
-    grounded: controller.computedGrounded(),
+    feetY: nt.y - FEET_OFFSET,
+    grounded,
   };
 }
 
 export function setPlayerPosition(x, y, z) {
   if (!playerBody) return;
-  playerBody.setTranslation({ x, y: y + P_HALF + P_RADIUS, z }, true);
+  const position = capsulePosition(x, y, z);
+  playerBody.setTranslation(position, true);
+  playerBody.setNextKinematicTranslation(position);
+  queriesDirty = true;
 }
 
 export function raycastDown(x, y, z, maxToi = 100) {
   if (!world) return null;
+  refreshQueries();
   const ray = new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 });
   const hit = world.castRay(ray, maxToi, true);
   return hit ? y - hit.timeOfImpact : null;
