@@ -2,6 +2,42 @@ import * as THREE from './vendor/three.module.min.js';
 
 const GROUND_TILES_PER_METRE = 0.64;
 
+function terrainFalloff(insideForest, cols, rows, tileM) {
+  const transition = 6 / tileM;
+  const range = Math.ceil(transition + 0.5);
+  const distances = new Float32Array(cols * rows);
+
+  // Signed tile distances keep the relief continuous at forest boundaries.
+  for (let z = 0; z < rows; z++) {
+    for (let x = 0; x < cols; x++) {
+      const forest = insideForest(x, z);
+      let closest = transition;
+      for (let dz = -range; dz <= range; dz++) {
+        for (let dx = -range; dx <= range; dx++) {
+          if (insideForest(x + dx, z + dz) === forest) continue;
+          const distance = Math.hypot(Math.max(Math.abs(dx) - 0.5, 0), Math.max(Math.abs(dz) - 0.5, 0));
+          closest = Math.min(closest, distance);
+        }
+      }
+      distances[z * cols + x] = forest ? closest : -closest;
+    }
+  }
+
+  const at = (x, z) => x < 0 || x >= cols || z < 0 || z >= rows ? -0.5 : distances[z * cols + x];
+  return (x, z) => {
+    const tileX = x / tileM + cols / 2;
+    const tileZ = z / tileM + rows / 2;
+    if (!insideForest(Math.floor(tileX), Math.floor(tileZ))) return 0;
+    const left = Math.floor(tileX - 0.5);
+    const top = Math.floor(tileZ - 0.5);
+    const u = tileX - 0.5 - left;
+    const v = tileZ - 0.5 - top;
+    const near = THREE.MathUtils.lerp(at(left, top), at(left + 1, top), u);
+    const far = THREE.MathUtils.lerp(at(left, top + 1), at(left + 1, top + 1), u);
+    return THREE.MathUtils.smoothstep(THREE.MathUtils.lerp(near, far, v), 0, transition);
+  };
+}
+
 export function createGroundCoverage({ cols, rows, tileM, forest = [], ground = [], roads, water }) {
   const pixels = new Uint8Array(cols * rows * 4);
   const indexAt = (x, y) => ((rows - 1 - y) * cols + x) * 4;
@@ -22,14 +58,15 @@ export function createGroundCoverage({ cols, rows, tileM, forest = [], ground = 
   const texture = new THREE.DataTexture(pixels, cols, rows);
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
+  const insideForest = (x, z) => x >= 0 && x < cols && z >= 0 && z < rows && pixels[indexAt(x, z)] === 255;
   return {
     texture,
     grid: new THREE.Vector2(cols, rows),
+    sampleTerrain: terrainFalloff(insideForest, cols, rows, tileM),
     sampleCover(x, z) {
       const ix = Math.floor(x / tileM + cols / 2);
       const iz = Math.floor(z / tileM + rows / 2);
-      if (ix < 0 || ix >= cols || iz < 0 || iz >= rows) return 0;
-      return pixels[indexAt(ix, iz)] === 255 ? 1 : 0;
+      return insideForest(ix, iz) ? 1 : 0;
     },
   };
 }
@@ -57,39 +94,86 @@ export async function createGroundMaterial(renderer, map, data, coverage, coarse
     texture.anisotropy = anisotropy;
   }
   material.normalMap = normal.value;
-  material.normalScale.set(0.65, 0.65);
+  material.normalScale.set(0.73, 0.73);
 
   material.onBeforeCompile = shader => {
     shader.uniforms.leafLitter = { value: color.value };
     shader.uniforms.groundCoverage = { value: coverage.texture };
     shader.uniforms.coverageGrid = { value: coverage.grid };
+    shader.uniforms.groundSize = { value: new THREE.Vector2(data.worldW, data.worldD) };
     shader.fragmentShader = `
       uniform sampler2D leafLitter;
       uniform sampler2D groundCoverage;
       uniform vec2 coverageGrid;
+      uniform vec2 groundSize;
+
+      const mat2 litterTurn = mat2(0.8, 0.6, -0.6, 0.8);
+      const mat2 litterUnturn = mat2(0.8, -0.6, 0.6, 0.8);
+
+      float floorHash(vec2 cell) {
+        vec3 value = fract(vec3(cell.xyx) * vec3(0.1031, 0.1099, 0.1137));
+        value += dot(value, value.yzx + 19.19);
+        return fract((value.x + value.y) * value.z);
+      }
+
+      float floorNoise(vec2 point) {
+        vec2 cell = floor(point);
+        vec2 f = fract(point);
+        vec2 blend = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(floorHash(cell), floorHash(cell + vec2(1.0, 0.0)), blend.x),
+          mix(floorHash(cell + vec2(0.0, 1.0)), floorHash(cell + vec2(1.0)), blend.x),
+          blend.y
+        );
+      }
     ` + shader.fragmentShader;
+
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
+      vec2 floorMetres = (vMapUv - 0.5) * groundSize;
+      float dampness = floorNoise(floorMetres * 0.072 + vec2(7.2, 18.4));
+      float carpet = floorNoise(floorMetres * 0.31 + vec2(-12.6, 4.7));
+      float fringe = floorNoise(floorMetres * 0.69 + vec2(1.6, -3.8));
+
       vec2 tileCenter = (floor(vMapUv * coverageGrid) + 0.5) / coverageGrid;
       float paved = texture2D(groundCoverage, tileCenter).g;
-      float forest = smoothstep(0.1, 0.85, texture2D(groundCoverage, vMapUv).r) * (1.0 - paved);
-      vec3 litter = texture2D(leafLitter, vNormalMapUv).rgb;
-      vec2 groundMetres = vNormalMapUv / ${GROUND_TILES_PER_METRE};
-      float variation = 0.5 + 0.25 * sin(groundMetres.x * 0.48 + groundMetres.y * 0.23)
-                            + 0.25 * cos(groundMetres.x * 0.16 - groundMetres.y * 0.72);
-      float litterDetail = dot(litter, vec3(0.299, 0.587, 0.114));
-      vec3 moss = (0.46 + litterDetail * 2.1) *
-        mix(vec3(0.017, 0.034, 0.010), vec3(0.042, 0.068, 0.020), variation);
-      vec3 leafTint = vec3(0.42, 0.54, 0.34);
-      vec3 nearGround = mix(litter * leafTint, moss, 0.34 + variation * 0.55);
-      vec3 farGround = mix(vec3(0.013, 0.027, 0.009), vec3(0.033, 0.055, 0.017), variation);
-      float distanceFade = smoothstep(18.0, 68.0, length(vViewPosition));
-      vec3 forestGround = mix(nearGround, farGround, distanceFade * 0.83);
+      vec2 raggedEdge = (vec2(carpet, fringe) - 0.5) * 2.6 / groundSize;
+      float cover = texture2D(groundCoverage, vMapUv + raggedEdge).r;
+      float forest = smoothstep(0.14, 0.84, cover) * (1.0 - paved);
+
+      // Phase the two orientations across natural patches to break the leaf tile repetition.
+      vec2 litterUv = vNormalMapUv + (vec2(fringe, dampness) - 0.5) * 0.08;
+      vec2 alternateUv = litterTurn * vNormalMapUv * 1.22 + vec2(11.3, 4.4);
+      float textureBlend = smoothstep(0.28, 0.70, carpet * 0.83 + dampness * 0.17);
+      vec3 litter = mix(
+        texture2D(leafLitter, litterUv).rgb,
+        texture2D(leafLitter, alternateUv).rgb,
+        textureBlend
+      );
+      float grain = smoothstep(0.025, 0.27, dot(litter, vec3(0.2126, 0.7152, 0.0722)));
+      float mossCover = smoothstep(0.25, 0.72, dampness * 0.52 + carpet * 0.48 + (fringe - 0.5) * 0.15);
+      vec3 humus = mix(vec3(0.007, 0.005, 0.0035), vec3(0.029, 0.020, 0.011), grain);
+      vec3 moistLeaves = humus + litter * vec3(0.165, 0.15, 0.095);
+      vec3 moss = mix(vec3(0.005, 0.015, 0.006), vec3(0.022, 0.051, 0.021), grain)
+                * mix(0.77, 1.22, dampness);
+      vec3 nearGround = mix(moistLeaves, moss, 0.36 + mossCover * 0.62);
+      vec3 farGround = mix(vec3(0.007, 0.016, 0.006), vec3(0.021, 0.043, 0.016), mossCover);
+      float distanceFade = smoothstep(16.0, 72.0, length(vViewPosition));
+      vec3 forestGround = mix(nearGround, farGround, distanceFade * 0.91);
       diffuseColor.rgb = mix(diffuseColor.rgb, forestGround, forest);
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
-      #include <normal_fragment_maps>
-      normal = normalize(mix(nonPerturbedNormal, normal, forest * (1.0 - distanceFade)));
+      vec3 nearNormal = texture2D(normalMap, litterUv).xyz * 2.0 - 1.0;
+      vec3 alternateNormal = texture2D(normalMap, alternateUv).xyz * 2.0 - 1.0;
+      alternateNormal.xy = litterUnturn * alternateNormal.xy;
+      vec3 floorNormal = mix(nearNormal, alternateNormal, textureBlend);
+      floorNormal.xy *= normalScale * forest * (1.0 - distanceFade) * mix(1.0, 0.58, mossCover);
+      normal = normalize(tbn * floorNormal);
+    `);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      float leafRoughness = mix(0.89, 0.68, grain) + mossCover * 0.11;
+      roughnessFactor = mix(roughnessFactor, leafRoughness, forest * (1.0 - distanceFade));
     `);
   };
   return material;

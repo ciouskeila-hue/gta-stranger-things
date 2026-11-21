@@ -52,6 +52,21 @@ export async function init(opts = {}) {
   const groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
   world.createCollider(RAPIER.ColliderDesc.cuboid(5000, 0.5, 5000), groundBody);
 
+  if (opts.terrain) {
+    const vertices = opts.terrain.getAttribute('position').array;
+    const source = opts.terrain.index.array;
+    const triangles = new Uint32Array(source.length);
+    let count = 0;
+    for (let i = 0; i < source.length; i += 3) {
+      const a = source[i], b = source[i + 1], c = source[i + 2];
+      if (vertices[a * 3 + 1] <= 0 && vertices[b * 3 + 1] <= 0 && vertices[c * 3 + 1] <= 0) continue;
+      triangles[count++] = a;
+      triangles[count++] = b;
+      triangles[count++] = c;
+    }
+    if (count) world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, triangles.subarray(0, count)));
+  }
+
   return { version: RAPIER.version() };
 }
 
