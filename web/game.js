@@ -294,7 +294,7 @@ async function boot() {
 let physReady = false;
 async function initPhysics() {
   try {
-    const info = await physics.init({ start: state.pos, terrain: terrain.geometry });
+    const info = await physics.init({ start: state.pos, terrain });
     for (const b of buildings) physics.addStaticBox(b.minX, 0, b.minZ, b.maxX, b.h, b.maxZ);
     // Tree trunks and solid props were visual-only before — the player walked
     // straight through every trunk and trash can. Give them colliders too.
@@ -1897,9 +1897,9 @@ function updatePlayer(dt) {
     // lets him mount a kerb without a jump.
     state.vel.y -= GRAV * dt;
     const px = state.pos.x, pz = state.pos.z;
-    const res = physics.moveCharacter(state.pos, {
+    const res = physics.moveCharacter({
       x: state.vel.x * dt, y: state.vel.y * dt, z: state.vel.z * dt,
-    }, dt);
+    });
     if (res) {
       // Recover the velocity actually achieved: when the sweep cancels a
       // component, the input must be zeroed too or it keeps accumulating into
@@ -1925,12 +1925,17 @@ function updatePlayer(dt) {
 
     state.pos.y += state.vel.y * dt;
     const floor = surfaceY(state.pos.x, state.pos.z);
-    if (state.pos.y <= floor) { state.pos.y = floor; state.vel.y = 0; state.onGround = true; }
+    state.onGround = state.pos.y <= floor;
+    if (state.onGround) { state.pos.y = floor; state.vel.y = 0; }
   }
 
   const limX = WORLD.worldW / 2 + 30, limZ = WORLD.worldD / 2 + 30;
-  state.pos.x = Math.max(-limX, Math.min(limX, state.pos.x));
-  state.pos.z = Math.max(-limZ, Math.min(limZ, state.pos.z));
+  const boundedX = THREE.MathUtils.clamp(state.pos.x, -limX, limX);
+  const boundedZ = THREE.MathUtils.clamp(state.pos.z, -limZ, limZ);
+  if (boundedX !== state.pos.x || boundedZ !== state.pos.z) {
+    state.pos.set(boundedX, Math.max(state.pos.y, surfaceY(boundedX, boundedZ)), boundedZ);
+    if (physReady) physics.setPlayerPosition(state.pos.x, state.pos.y, state.pos.z);
+  }
 
   // ---- third-person boom: pull in when the camera would sit inside a wall ----
   let dist = state.camDist || 5.4;
@@ -2030,6 +2035,11 @@ function separateCharacters(ppos) {
         if (collides(bp.x, bp.z)) { bp.x = box; bp.z = boz; }
       }
     }
+  }
+  for (const n of npcs) {
+    if (n.dead) continue;
+    const pos = n.root.position;
+    pos.y = Math.max(pos.y, surfaceY(pos.x, pos.z));
   }
 }
 
