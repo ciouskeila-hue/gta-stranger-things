@@ -26,19 +26,19 @@ function tuftGeometry(coarse) {
     const dx = Math.cos(angle);
     const dz = Math.sin(angle);
     const base = 0.028 + cellVariation(blade, 23, 2) * 0.055;
-    const length = 0.1 + cellVariation(blade, 23, 3) * 0.12;
-    const height = broad ? 0.13 : 0.19 + cellVariation(blade, 23, 4) * 0.2;
-    const width = broad ? 0.054 : 0.019 + cellVariation(blade, 23, 5) * 0.018;
-    const middle = base + length * 0.35;
+    const length = 0.14 + cellVariation(blade, 23, 3) * 0.13;
+    const height = broad ? 0.12 : 0.15 + cellVariation(blade, 23, 4) * 0.20;
+    const width = broad ? 0.029 : 0.009 + cellVariation(blade, 23, 5) * 0.008;
+    const middle = base + length * 0.38;
     const end = base + length * (broad ? 1.6 : 1);
     const startIndex = position.length / 3;
 
     position.push(
       base * dx + width * dz * 0.42, 0, base * dz - width * dx * 0.42,
       base * dx - width * dz * 0.42, 0, base * dz + width * dx * 0.42,
-      middle * dx + width * dz, height * 0.73, middle * dz - width * dx,
-      middle * dx - width * dz, height * 0.73, middle * dz + width * dx,
-      end * dx, height, end * dz,
+      middle * dx + width * dz, height, middle * dz - width * dx,
+      middle * dx - width * dz, height, middle * dz + width * dx,
+      end * dx, height * (0.70 + cellVariation(blade, 23, 6) * 0.35), end * dz,
     );
     for (const shade of [baseColor, baseColor, broad ? broadColor : middleColor, middleColor, broad ? middleColor : tipColor]) {
       color.push(shade.r, shade.g, shade.b);
@@ -62,7 +62,12 @@ export function createForestGroundCover({ sampleCover, minX, maxX, minZ, maxZ, c
   const subdivisions = coarse ? 24 : 32;
   const spacing = CHUNK_SIZE / subdivisions;
   const geometry = tuftGeometry(coarse);
-  const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true });
+  const material = new THREE.MeshLambertMaterial({
+    side: THREE.DoubleSide,
+    vertexColors: true,
+    emissive: 0x263721,
+    emissiveIntensity: 0.26,
+  });
   const fade = new THREE.Vector2(radius - 13, radius - UPDATE_DISTANCE);
   material.onBeforeCompile = shader => {
     shader.uniforms.coverFade = { value: fade };
@@ -95,8 +100,8 @@ export function createForestGroundCover({ sampleCover, minX, maxX, minZ, maxZ, c
         if (cover <= 0) continue;
 
         const patch = Math.sin(x * 0.39 + Math.sin(z * 0.17)) * Math.cos(z * 0.29 + Math.sin(x * 0.13));
-        if (cellVariation(gx, gz, 3) >= cover * (0.86 + patch * 0.14)) continue;
-        const scale = 0.67 + cellVariation(gx, gz, 4) * 0.61 + patch * 0.13;
+        if (cellVariation(gx, gz, 3) >= cover * (0.77 + patch * 0.23)) continue;
+        const scale = 0.48 + cellVariation(gx, gz, 4) * 0.88 + patch * 0.19;
         const angle = cellVariation(gx, gz, 5) * Math.PI * 2;
         const brightness = 0.56 + cellVariation(gx, gz, 6) * 0.39 + patch * 0.06;
         const warmth = cellVariation(gx, gz, 7);
