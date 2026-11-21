@@ -19,6 +19,9 @@ import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from './vendor/addons/utils/SkeletonUtils.js';
 import * as physics from './physics.js';
+import { createForestAtmosphere } from './forest-atmosphere.js';
+import { createDaySky, createGroundCoverage, createGroundMaterial } from './forest-environment.js';
+import { createForestGroundCover } from './forest-ground-cover.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -34,62 +37,54 @@ const RUN  = 10.5;
 const GRAV = 24;
 
 const app = document.getElementById('app');
+const coarsePointer = matchMedia('(pointer: coarse)').matches;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-// Verdant Forest lighting (FOREST_LIGHTING, Leon Lin): ACES filmic tone
-// mapping, exposure 1.16.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.16;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
 app.appendChild(renderer.domElement);
+const atmosphere = createForestAtmosphere(renderer);
 
 const scene = new THREE.Scene();
-const DAY = { sky: 0xc4d8e7, fog: 0x839c98, amb: 1.4, sun: 0xfff1c4 };
+const DAY = { sky: 0x9eafa0, fog: 0x839c98, amb: 1.4, sun: 0xfff1c4 };
 const UD  = { sky: 0x1a0509, fog: 0x24070c, amb: 0.42, sun: 0xff3b32 };
+const DAY_SUN = new THREE.Vector3(-34, 49, -39).normalize();
+const NIGHT_SUN = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
+const daySky = createDaySky(DAY_SUN);
+scene.add(daySky);
 
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
-scene.fog = new THREE.FogExp2(DAY.fog, 0.0022);
+scene.fog = new THREE.FogExp2(DAY.fog, 0.0048);
 scene.background = new THREE.Color(DAY.sky);
 
 const hemi = new THREE.HemisphereLight(0xc4d8e7, 0x363421, DAY.amb);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(DAY.sun, 4.1);
-sun.position.set(180, 320, 120);
-// The world is 672 x 384 m. Covering all of it with one shadow map either
-// loses all detail or costs a 4k render every frame. Instead the shadow camera
-// is a 110 m box that follows the player, which is the only region whose
-// shadows are actually visible at eye level.
-const SHADOW_HALF = 110;
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -SHADOW_HALF;
-sun.shadow.camera.right = SHADOW_HALF;
-sun.shadow.camera.top = SHADOW_HALF;
-sun.shadow.camera.bottom = -SHADOW_HALF;
-sun.shadow.camera.near = 20;
-sun.shadow.camera.far = 620;
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.35;
-sun.shadow.autoUpdate = true;
+const shadowSize = Math.min(coarsePointer ? 2048 : 4096, renderer.capabilities.maxTextureSize);
+sun.shadow.mapSize.set(shadowSize, shadowSize);
 scene.add(sun);
 scene.add(sun.target);
 
-// Keeps the shadow box centred on the camera's ground position. The light
-// direction is fixed; only the box translates, so the shadow of a distant
-// building cannot slide across the ground when it enters the box.
-// Sun direction kept from the game, not Verdant's [-34, 49, -39]: Verdant's
-// direction puts the spawn in the neighbouring building's shadow.
-const SUN_DIR = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
+let lastShadowUpdate = -Infinity;
 function trackSun() {
-  const cx = Math.round(camera.position.x / 8) * 8;
-  const cz = Math.round(camera.position.z / 8) * 8;
+  const now = performance.now();
+  const day = daySky.visible;
+  const direction = day ? DAY_SUN : NIGHT_SUN;
+  const cx = Math.round(camera.position.x / 4) * 4;
+  const cz = Math.round(camera.position.z / 4) * 4;
+  if (sun.target.position.x === cx && sun.target.position.z === cz
+      && now - lastShadowUpdate < (coarsePointer ? 125 : 80)) return;
   sun.target.position.set(cx, 0, cz);
-  sun.position.set(cx + SUN_DIR.x * 320, SUN_DIR.y * 320, cz + SUN_DIR.z * 320);
-  sun.target.updateMatrixWorld();
+  sun.position.copy(sun.target.position).addScaledVector(direction, day ? 70 : 320);
+  renderer.shadowMap.needsUpdate = true;
+  lastShadowUpdate = now;
 }
 const fill = new THREE.DirectionalLight(0x9dc0dd, 0.38);
 fill.position.set(-160, 120, -140);
@@ -159,6 +154,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  atmosphere.resize();
 });
 
 const logEl = document.getElementById('log');
@@ -203,6 +199,7 @@ const statusEl = document.getElementById('status');
 const totalEl = document.getElementById('panels');
 
 let worldArt = null;
+let groundCover;
 
 async function boot() {
   statusEl.textContent = '读取霍金斯世界数据…';
@@ -213,43 +210,27 @@ async function boot() {
   });
   statusEl.textContent = '载入地面贴图…';
 
-  // ---- ground: the stitched map art, exactly one copy over the world ----
+  // The stitched artwork locates the roads, water and terrain on the map.
   worldArt = await new Promise((res, rej) => texLoader.load(data.art, res, undefined, rej));
   worldArt.colorSpace = THREE.SRGBColorSpace;
   worldArt.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   worldArt.wrapS = worldArt.wrapT = THREE.ClampToEdgeWrapping;
 
-  const groundMat = new THREE.MeshStandardMaterial({ map: worldArt, roughness: 0.97, metalness: 0.0 });
+  const cover = createGroundCoverage(data);
+  const groundMat = await createGroundMaterial(renderer, worldArt, data, cover, coarsePointer);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.worldW, WORLD.worldD), groundMat);
+  ground.name = 'Hawkins ground';
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = 0;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // ---- Verdant Forest ground detail (Leon Lin / Leonxlnx; textures: PBR
-  // sets by Rob Tuytel, Poly Haven, CC0 — see assets/textures/credits.txt).
-  // The map art keeps the town layout; this tiled forest-floor PBR overlay
-  // (colour brightened 50% toward white for Multiply) breaks up the flat
-  // 4 m colour tiles. Visual only, no physics.
-  const detailColor = await new Promise((res, rej) => texLoader.load('./assets/textures/verdant-ground-color.jpg', res, undefined, rej));
-  detailColor.colorSpace = THREE.SRGBColorSpace;
-  detailColor.wrapS = detailColor.wrapT = THREE.RepeatWrapping;
-  detailColor.repeat.set(200, 114);
-  detailColor.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const detailNormal = await new Promise((res, rej) => texLoader.load('./assets/textures/verdant-ground-normal.jpg', res, undefined, rej));
-  detailNormal.wrapS = detailNormal.wrapT = THREE.RepeatWrapping;
-  detailNormal.repeat.set(200, 114);
-  detailNormal.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const detailMat = new THREE.MeshStandardMaterial({
-    map: detailColor, normalMap: detailNormal, normalScale: new THREE.Vector2(0.65, 0.65),
-    roughness: 0.98, metalness: 0, transparent: true, opacity: 0.5,
-    blending: THREE.MultiplyBlending, depthWrite: false,
+  groundCover = createForestGroundCover({
+    sampleCover: cover.sampleCover,
+    minX: -WORLD.worldW / 2, maxX: WORLD.worldW / 2,
+    minZ: -WORLD.worldD / 2, maxZ: WORLD.worldD / 2,
+    coarse: coarsePointer,
   });
-  const detail = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.worldW, WORLD.worldD), detailMat);
-  detail.rotation.x = -Math.PI / 2;
-  detail.position.y = 0.05;
-  detail.receiveShadow = true;
-  scene.add(detail);
+  scene.add(groundCover.group);
 
   // a skirt so the horizon does not show the void past the map edge
   const skirtMat = new THREE.MeshStandardMaterial({ color: 0x839c98, roughness: 1 });
@@ -1085,12 +1066,6 @@ function buildVegetation(data) {
             mes.setMatrixAt(i, dummy.matrix);
           });
           mes.instanceMatrix.needsUpdate = true;
-          // Foliage does not cast shadows. The shadow pass re-renders every
-          // instance into the 2048 map, and measured on this machine that pass
-          // alone is worth ~6 fps of the ~17 the scene runs at. At eye level
-          // the tree shadows land on ground the player is not looking at, so
-          // the trade is invisible and the frame is a third faster.
-          mes.castShadow = false;
           mes.receiveShadow = true;
           mes.frustumCulled = true;
           scene.add(mes);
@@ -2302,10 +2277,26 @@ function collides(x, z) {
 //  PALETTE
 // =========================================================================
 function applyPalette(p) {
+  const day = p === DAY;
+  daySky.visible = day;
   scene.background.setHex(p.sky);
   scene.fog.color.setHex(p.fog);
+  scene.fog.density = day ? 0.0048 : 0.0022;
   hemi.intensity = p.amb;
   sun.color.setHex(p.sun);
+  fill.intensity = day ? 0.24 : 0.38;
+  if (day) fill.position.copy(NIGHT_SUN);
+  else fill.position.set(-160, 120, -140);
+
+  const half = day ? 44 : 110;
+  Object.assign(sun.shadow.camera, {
+    left: -half, right: half, top: half, bottom: -half,
+    near: day ? 1 : 20, far: day ? 135 : 620,
+  });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = day ? -0.00012 : -0.0006;
+  sun.shadow.normalBias = day ? 0.025 : 0.35;
+  lastShadowUpdate = -Infinity;
 }
 
 function toggleUpsideDown() {
@@ -3006,10 +2997,6 @@ function updateHUD(dt) {
 // =========================================================================
 //  MAIN LOOP
 // =========================================================================
-// Frustum culling only removes what is off-screen. Fog does not start until
-// 220 m, so a chunk 300 m out is still rasterised at full triangle count while
-// contributing little but fog colour. One distance test per chunk per frame
-// against the chunk's own bounding sphere is enough to drop those.
 const VEG_FAR = 260;
 function cullVegetation() {
   if (!vegChunks.length) return;
@@ -3018,7 +3005,9 @@ function cullVegetation() {
     const m = vegChunks[i], s = m.boundingSphere;
     if (!s) continue;
     const dx = s.center.x - cx, dz = s.center.z - cz;
-    m.visible = Math.sqrt(dx * dx + dz * dz) - s.radius < VEG_FAR;
+    const distance = Math.hypot(dx, dz) - s.radius;
+    m.visible = distance < VEG_FAR;
+    m.castShadow = daySky.visible && distance < (coarsePointer ? 22 : 38);
   }
 }
 
@@ -3040,8 +3029,10 @@ function frame() {
   if (bloodPS) { bloodPS.update(dt); sparkPS.update(dt); dustPS.update(dt); }
   drawMinimap();
   cullVegetation();
+  groundCover.update(camera.position.x, camera.position.z);
   updateHUD(dt);
-  renderer.render(scene, camera);
+  daySky.position.copy(camera.position);
+  atmosphere.render(scene, camera, sun, daySky.visible ? 0.60 : 0);
 }
 
 const startEl = document.getElementById('start');
