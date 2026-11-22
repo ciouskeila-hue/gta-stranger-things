@@ -32,6 +32,7 @@ import { spawnDebris, updateDebris, debrisCount, spawnProp } from './debris.js';
 import { sfx } from './sfx.js';
 import { initGunFx, makePistol, muzzleFlash, tracer, decal, updateGunFx, gunFxStats } from './gunfx.js';
 import { createVoid } from './void.js';
+import { createPrologue } from './prologue.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -117,6 +118,8 @@ const state = {
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (!state.running) return;
+  // 序章进行中：所有按键交给序章（念力 E、跳过退格、台词空格），世界按键都不响应
+  if (pro && pro.active) { pro.onKeyDown(e); return; }
 
   // cutscene input comes first: while a scene plays, nothing else may steal
   // Space (jump), E (melee) or Z (map), or the scene becomes unskippable
@@ -173,17 +176,19 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH') { player.hp = player.maxHp; player.hand = 0; updateHpBar(); updateHandHud(); log('恢复体力（手伤也包扎好了）'); }
 });
 addEventListener('mousedown', e => {
+  if (pro && pro.active) { pro.onMouseDown(e); return; }
   if (!state.running || e.button !== 0) return;
   if (story.busy) { if (cineAdvance) cineAdvance(); return; }
   if (player.down) return;
   if (document.pointerLockElement === canvas) { if (TK.on) tkClick(); else doMelee(); }
 });
+addEventListener('mouseup', e => { if (pro && pro.active) pro.onMouseUp(e); });
 addEventListener('wheel', e => {
-  if (!state.running || state.fp) return;
+  if (!state.running || state.fp || (pro && pro.active)) return;
   // 第三人称拉远 / 拉近
   state.camDist = THREE.MathUtils.clamp((state.camDist || TP_DIST) + e.deltaY * 0.003, 1.8, 6);
 }, { passive: true });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (pro && pro.active) pro.onKeyUp(e); });
 
 const canvas = renderer.domElement;
 let locked = false;
@@ -205,6 +210,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   atmosphere.resize();
   if (voidFx) voidFx.resize();
+  if (pro && pro.active) pro.resize();
 });
 
 const logEl = document.getElementById('log');
@@ -3723,6 +3729,8 @@ function loadStory() {
     if (s && HEROES[s.hero]) story.hero = s.hero;
     if (s && Array.isArray(s.done)) {
       story.done = new Set(s.done.filter(id => MISSIONS.some(m => m.id === id)));
+      // 序章是后加的：老存档里已经玩过后面的章节，就当序章已经看过（不强制补）
+      if (story.done.size && !story.done.has('m00')) story.done.add('m00');
     }
   } catch (e) { /* corrupt save: start clean rather than crash the boot */ }
 }
@@ -3882,7 +3890,49 @@ function skipScene() {
 }
 
 // ---- playing a mission ------------------------------------------------------
+// =========================================================================
+//  序章 m00（prologue.js）：独立的室内 / 室外关卡，跑完回到霍金斯，解锁 m01
+// =========================================================================
+let pro = null, bootReady = false, pendingPrologue = null;
+function releaseGPU(root) {
+  const texs = new Set();
+  root.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture) texs.add(t); } });
+  for (const t of texs) t.dispose();
+  renderer.renderLists.dispose();
+  return texs.size;
+}
+function startPrologue(from = 'intro') {
+  if (pro && pro.active) return;
+  if (!bootReady || !scanReady) { pendingPrologue = from; return; }
+  if (TK.on) exitTK();
+  if (state.void) leaveVoid(true);
+  closeActionMenu(); closeHeroMenu(); closeChapters();
+  story.busy = true;
+  log('序章 · 从外面锁');
+  // 显存：序章期间霍金斯不画，把它的贴图从显卡里卸掉（图像数据还在内存，回来时自动重新上传，被淡出黑场盖住）
+  releaseGPU(scene);
+  pro = createPrologue({
+    renderer, camera, keys, state, bindScanned, scanCache, createHeroMotion, from,
+    onExit(res) {
+      pro = null;
+      story.busy = false;
+      story.done.add('m00');
+      saveStory();
+      camera.fov = TP_FOV; camera.near = TP_NEAR; camera.updateProjectionMatrix();
+      state.fp = false; state.camPivot = null;
+      // 切回前一晚：麦克家，m01
+      switchHero('mike');
+      const nc = nextMission(story.done);
+      story.marker = nc ? { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id } : null;
+      refreshObjective();
+      state.showMap = true; mm.style.display = '';
+      log(res && res.completed === false ? '序章已退出' : '序章完成 — 前一晚 · 1983 年 11 月 6 日 20:45');
+    },
+  });
+}
+
 async function playChapter(ch) {
+  if (ch && ch.prologue) { startPrologue(); return; }
   if (story.busy) return;
   if (state.void) leaveVoid(true);
   // Each mission is written for one hero. If the player walked to it as someone
@@ -4333,6 +4383,8 @@ function frame() {
   // which is what makes an impact feel heavy rather than soft
   if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); dt *= 0.22; }
   if (state.timeScale != null) dt *= state.timeScale;    // 测试用慢动作
+  // 序章：自己的场景、灯光、后期，外面的霍金斯整个停住
+  if (pro && pro.active) { pro.frame(dt); return; }
   gameTime += dt;
   updateNancyWind();
   updateTK(dt);                     // 念力托举的力 / 肌肉马达，要在物理步进之前施加
@@ -4366,6 +4418,8 @@ startEl.addEventListener('click', () => {
     lockPointer();
     log('引擎启动 — WebGL2 ' + (renderer.capabilities.isWebGL2 ? '已启用' : '未启用'));
     refreshObjective();
+    // 新游戏从序章开始（存档里还什么都没做过）
+    if (!story.done.has('m00') && story.done.size === 0) { startPrologue(); return; }
     const avail = availableMissions(story.done);
     log(avail.length
       ? `有 ${avail.length} 个任务可接 — 按 Z 在地图上选一个`
@@ -4574,7 +4628,12 @@ function renderChapterList() {
         + `<span class="meta">${done ? '已完成'
             : open ? `主角 ${HEROES[c.hero] ? HEROES[c.hero].name : '—'}`
             : '未解锁'}</span>`;
-      if (open) {
+      if (c.prologue) {
+        // 序章随时可以重玩（不管完成没有）
+        row.className = 'row open' + (done ? ' done' : '');
+        row.querySelector('.meta').textContent = done ? '已完成 · 重玩' : '主角 十一';
+        row.addEventListener('click', () => { closeChapters(); if (!started) { started = true; startEl.classList.add('hidden'); state.running = true; } startPrologue(); });
+      } else if (open) {
         row.addEventListener('click', () => {
           closeChapters();
           switchHero(c.hero);
@@ -4722,6 +4781,7 @@ addEventListener('keyup', e => {
   const tap = ctrlTap;
   ctrlTap = false;
   if (!tap || !state.running || story.busy || mapOpen || player.down) return;
+  if (pro && pro.active) return;
   if (chaptersEl.classList.contains('on') || actionMenuOpen() || heroMenuOpen()) return;
   toggleView();
 }, true);
@@ -4743,6 +4803,7 @@ addEventListener('keyup', e => {
   const tap = altTap;
   altTap = false;
   if (!tap || !state.running || story.busy || mapOpen) return;
+  if (pro && pro.active) return;
   if (chaptersEl.classList.contains('on') || actionMenuOpen() || heroMenuOpen()) return;
   cycleHero();
 }, true);
@@ -4764,6 +4825,11 @@ boot().then(() => {
     refreshObjective();
   }
   frame();
+  bootReady = true;
+  const qs = new URLSearchParams(location.search);
+  // ?prologue=1 直接进序章（&from=trial / corridor / outside / slope 从检查点开始）
+  if (qs.get('prologue') === '1') { started = true; startEl.classList.add('hidden'); state.running = true; startPrologue(qs.get('from') || 'intro'); }
+  else if (pendingPrologue) startPrologue(pendingPrologue);
   if (new URLSearchParams(location.search).get('autostart') === '1') {
     started = true;
     startEl.classList.add('hidden');

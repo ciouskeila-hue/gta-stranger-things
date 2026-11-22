@@ -42,10 +42,21 @@ export const HERO_ACTIONS = [
 // 念力托举用 telekinesis_hold_v1 中段，来回（ping-pong）播放，手一直举着
 export const POWER_POSES = [
   { id: 'tk_hold', url: 'motions/telekinesis_hold_v1/motion-only.glb', loop: [12, 108] },
+  // 坐着也能做的举手叫停（只取上半身）
+  { id: 'wave_up', url: 'motions/wave_goodbye_v3/motion-only.glb', loop: [6, 30] },
   // 枪手举枪瞄准（双手持枪，手在下巴高度往前伸）
   { id: 'aim_pistol', url: 'motions/aim_pistol_v1/motion-only.glb', loop: [20, 110] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false, overlay: true }));
-const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES].map(a => [a.id, a])) };
+// 全身姿态（序章用）：坐着（可以一直保持）、从椅子上站起来
+// sit_stand_v1：0–1 s 坐下，1–2 s 端坐（头在骨盆正上方，手搭在大腿上），2–3.5 s 站起来，之后走开
+// （v2 的“坐着”是弯腰低头埋向膝盖的姿势，不适合端坐在试验桌前）
+export const BODY_POSES = [
+  { id: 'sit',      url: 'motions/sit_stand_v1/motion-only.glb', loop: [26, 46] },
+  { id: 'stand_up', url: 'motions/sit_stand_v1/motion-only.glb', loop: [48, 84] },
+  // 钻铁丝网：蹲下 → 从网下钻过去 → 站起来（5.3 秒，前进 1.17 m）
+  { id: 'crawl',    url: 'motions/crawl_fence_v1/motion-only.glb', loop: [0, 128] },
+].map(a => ({ ...a, oneShot: true, locomotion: false }));
+const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES, ...BODY_POSES].map(a => [a.id, a])) };
 // 上半身叠加时不碰的骨：胯、腿、脚
 const LOWER_BODY = /hip|pelvis|leg|thigh|calf|knee|foot|ball|toe/i;
 
@@ -513,16 +524,16 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   acts.run.timeScale = 0;
   // 单次动作
   const one = {};
-  for (const def of HERO_ACTIONS) {
+  for (const def of [...HERO_ACTIONS, ...BODY_POSES]) {
     if (!R[def.id]) continue;
     const a = mixer.clipAction(R[def.id].clip);
     a.setLoop(THREE.LoopOnce, 1);
     a.clampWhenFinished = true;
     one[def.id] = a;
   }
-  let cur = null, curId = null, curT = 0, aw = 0, leaving = false;
+  let cur = null, curId = null, curT = 0, aw = 0, leaving = false, holdCur = false;
   const FADE_OUT = 0.35;
-  const stopAction = () => { if (cur) cur.stop(); cur = null; curId = null; aw = 0; leaving = false; };
+  const stopAction = () => { if (cur) cur.stop(); cur = null; curId = null; aw = 0; leaving = false; holdCur = false; };
   // 上半身叠加姿态：单独一个 mixer，只含上半身旋转轨道；先让主 mixer 写出走跑
   // 姿态，记下来，再让叠加 mixer 覆盖上半身，最后按权重从走跑姿态 slerp 过去
   const ovMixer = new THREE.AnimationMixer(model);
@@ -594,12 +605,19 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       return { lean: +p.lean.toFixed(1), gaze: +p.gaze.toFixed(1), ahead: +p.ahead.toFixed(3) };
     },
     actions: HERO_ACTIONS.map(d => ({ id: d.id, name: d.name, ok: !!one[d.id], dur: R[d.id] ? R[d.id].dur : 0 })),
+    // 单次动作在原素材里前进了多少米（播放时被扣掉了，需要的话由调用方把人往前挪）
+    travelOf(id) { return R[id] ? R[id].speed * R[id].dur * scale : 0; },
+    durOf(id) { return R[id] ? R[id].dur : 0; },
     get playing() { return leaving ? null : curId; },
     get weights() { return { ...w, action: aw }; },
-    play(id) {
+    // hold=true：一直保持（坐着），不会因为播完或走动自动淡出，cancel() 才放开；
+    // instant=true：权重直接到 1（开场时人已经坐在椅子上，不要看到“坐下去”的过程）
+    play(id, opts = {}) {
       if (!one[id]) return false;
       if (cur && cur !== one[id]) cur.stop();
-      cur = one[id]; curId = id; curT = 0; leaving = false;
+      cur = one[id]; curId = id; curT = 0; leaving = false; holdCur = !!opts.hold;
+      if (opts.instant) aw = 1;
+      cur.setLoop(holdCur ? THREE.LoopPingPong : THREE.LoopOnce, holdCur ? Infinity : 1);
       cur.reset(); cur.setEffectiveWeight(aw); cur.play();
       return true;
     },
@@ -621,8 +639,8 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       // 动作权重：淡入 → 保持 → 结尾前淡出；一走动就淡出取消
       if (cur) {
         curT += dt;
-        if (s > 0.6) leaving = true;
-        if (curT > R[curId].dur - FADE_OUT) leaving = true;
+        if (s > 0.6 && !holdCur) leaving = true;
+        if (!holdCur && curT > R[curId].dur - FADE_OUT) leaving = true;
         const target = leaving ? 0 : 1;
         aw += (target - aw) * Math.min(1, dt * (leaving ? 7 : 9));
         if (leaving && aw < 0.02) stopAction();

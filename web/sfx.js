@@ -86,6 +86,12 @@ function bus(dist, pan = 0) {
   return { node: g, t0: ctx.currentTime + delay + 0.005 };
 }
 
+// 给其他模块（序章的环境声）用同一个音频上下文 / 总线 / 混响
+export function audioCore() {
+  if (!ensure()) return null;
+  return { ctx, master, verb, noiseBuf };
+}
+
 export const sfx = {
   // 手枪枪声
   gunshot(dist = 10, pan = 0) {

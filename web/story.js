@@ -65,12 +65,21 @@ export const HERO_ORDER = ['mike', 'hopper', 'eleven', 'nancy'];
 //  Grouped into five story acts so the chapter-select screen stays readable.
 // ---------------------------------------------------------------------------
 export const MISSIONS = [
+  // ---------------- 序章：从外面锁 ----------------
+  // 独立关卡（prologue.js）：霍金斯实验室观察层 → 维修门 → 西南围栏 → 公路涵洞
+  {
+    id: 'm00', act: '序章 · 从外面锁', title: '逃出实验室', hero: 'eleven', prologue: true,
+    marker: { x: 162, z: -78, label: '霍金斯实验室' },
+    objective: '结束试验，逃出实验室',
+    requires: [],
+    scene: [],
+  },
   // ---------------- 第一幕：失踪 ----------------
   {
     id: 'm01', act: '第一幕 · 失踪', title: '地牢之后', hero: 'mike',
     marker: { x: -234, z: -140, label: '米尔克伍德' },
     objective: '骑车去米尔克伍德，威尔往那边走了',
-    requires: [],
+    requires: ['m00'],
     scene: [
       { who: '', text: '1983 年 11 月 6 日，印第安纳州霍金斯。' },
       { who: '麦克', text: '一晚上跑了十个小时的地下城，我腿都麻了。' },

@@ -1,0 +1,136 @@
+// prologue-post.js — 序章的“胶片”后期：
+//   景深（按对焦距离做弥散圈，00A 腕带 → 观察玻璃的移焦就靠它）
+//   泛光（荧光灯、探照灯、CRT 的光晕）
+//   1983 年的调色：暗部偏青、高光偏暖、黑位微微抬起
+//   胶片颗粒、边缘色散、暗角、轻微的扫描线
+//   念力透支：画面边缘失焦 + 去饱和 + 暗角收紧（“边缘失焦”）
+//   红色警示脉冲（00C 下层的三次沉响）
+import * as THREE from './vendor/three.module.min.js';
+
+const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+
+export function createPost(renderer) {
+  const size = new THREE.Vector2();
+  renderer.getDrawingBufferSize(size);
+  const mk = (w, h, depth) => {
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
+    if (depth) { rt.depthTexture = new THREE.DepthTexture(w, h); rt.depthTexture.type = THREE.UnsignedIntType; }
+    return rt;
+  };
+  let main = mk(size.x, size.y, true);
+  let bloomA = mk(size.x >> 2, size.y >> 2), bloomB = mk(size.x >> 2, size.y >> 2);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  const qScene = new THREE.Scene(); qScene.add(quad);
+  const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qScene, qCam); };
+
+  const bright = new THREE.ShaderMaterial({
+    uniforms: { tSrc: { value: null }, uTh: { value: 1.4 } },
+    vertexShader: VERT,
+    fragmentShader: `uniform sampler2D tSrc; uniform float uTh; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(tSrc, vUv).rgb; float l = max(c.r, max(c.g, c.b));
+        gl_FragColor = vec4(c * smoothstep(uTh, uTh * 2.2, l), 1.); }`,
+    depthTest: false, depthWrite: false,
+  });
+  const blur = new THREE.ShaderMaterial({
+    uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } },
+    vertexShader: VERT,
+    fragmentShader: `uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(tSrc, vUv).rgb * 0.227;
+        c += (texture2D(tSrc, vUv + uDir * 1.38).rgb + texture2D(tSrc, vUv - uDir * 1.38).rgb) * 0.316;
+        c += (texture2D(tSrc, vUv + uDir * 3.23).rgb + texture2D(tSrc, vUv - uDir * 3.23).rgb) * 0.07;
+        gl_FragColor = vec4(c, 1.); }`,
+    depthTest: false, depthWrite: false,
+  });
+  const final = new THREE.ShaderMaterial({
+    uniforms: {
+      tSrc: { value: null }, tDepth: { value: null }, tBloom: { value: null },
+      uRes: { value: new THREE.Vector2() }, uNear: { value: 0.05 }, uFar: { value: 200 },
+      uFocus: { value: 3 }, uAperture: { value: 0 }, uTime: { value: 0 },
+      uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.06 },
+      uBloom: { value: 0.55 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
+    },
+    vertexShader: VERT,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tSrc, tDepth, tBloom; uniform vec2 uRes; uniform float uNear, uFar, uFocus, uAperture, uTime;
+      uniform float uStrain, uRed, uExposure, uGrain, uBloom, uFade; uniform vec3 uTint; varying vec2 vUv;
+      float lin(float d){ float z = d * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+      float coc(vec2 uv){ float z = lin(texture2D(tDepth, uv).r); return clamp(abs(z - uFocus) / max(z, 0.05) * uAperture, 0., 1.); }
+      vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0., 1.); }
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        vec2 uv = vUv, px = 1. / uRes;
+        vec2 cc = uv - 0.5; float r2 = dot(cc, cc);
+        // 念力透支：从边缘往里糊
+        float edge = smoothstep(0.06, 0.32, r2) * uStrain;
+        float c0 = max(coc(uv), edge);
+        // 色散：越靠边越明显
+        float ca = (0.0012 + 0.004 * uStrain) * r2 * 4.;
+        vec3 col;
+        if (c0 < 0.02) {
+          col = vec3(texture2D(tSrc, uv + cc * ca).r, texture2D(tSrc, uv).g, texture2D(tSrc, uv - cc * ca).b);
+        } else {
+          // 景深：16 个点的黄金角螺旋采样，半径 = 弥散圈
+          float rad = c0 * 14.; vec3 acc = vec3(0.); float wsum = 0.;
+          for (int i = 0; i < 16; i++) {
+            float fi = float(i) + 0.5; float a = fi * 2.39996; float rr = sqrt(fi / 16.) * rad;
+            vec2 o = vec2(cos(a), sin(a)) * rr * px;
+            float w = 0.5 + coc(uv + o);
+            acc += texture2D(tSrc, uv + o).rgb * w; wsum += w;
+          }
+          col = acc / wsum;
+        }
+        col += texture2D(tBloom, uv).rgb * uBloom;
+        col *= uExposure * uTint;
+        // 调色：暗部青、亮部暖，黑位抬一点
+        float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+        col = mix(col, col * vec3(0.86, 1.02, 1.06), smoothstep(0.5, 0., l) * 0.55);
+        col = mix(col, col * vec3(1.06, 1.0, 0.9), smoothstep(0.4, 1.4, l) * 0.4);
+        col = aces(col);
+        col = pow(col, vec3(1. / 2.2));
+        // 轻微 S 曲线（压暗部、提中间调对比），黑位只抬一点点
+        col = mix(col, col * col * (3. - 2. * col), 0.28);
+        col = col * 0.975 + 0.01;
+        // 透支时去饱和
+        float g = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(g), uStrain * 0.55 * smoothstep(0.0, 0.25, r2 + 0.05));
+        // 红色警示
+        col = mix(col, col * vec3(1.35, 0.55, 0.5) + vec3(0.12, 0., 0.), uRed * (0.35 + 0.65 * smoothstep(0.05, 0.35, r2)));
+        // 暗角 + 颗粒 + 扫描线
+        col *= 1. - smoothstep(0.18, 0.75, r2) * (0.55 + uStrain * 0.4);
+        float n = hash(uv * uRes + fract(uTime * 7.3) * 91.7) - 0.5;
+        col += n * uGrain * (1.1 - g);
+        col *= 0.985 + 0.015 * sin(uv.y * uRes.y * 1.5);
+        col = mix(col, vec3(0.), uFade);
+        gl_FragColor = vec4(col, 1.);
+      }`,
+    depthTest: false, depthWrite: false, toneMapped: false,
+  });
+  const U = final.uniforms;
+  return {
+    uniforms: U,
+    resize() {
+      renderer.getDrawingBufferSize(size);
+      main.dispose(); bloomA.dispose(); bloomB.dispose();
+      main = mk(size.x, size.y, true); bloomA = mk(size.x >> 2, size.y >> 2); bloomB = mk(size.x >> 2, size.y >> 2);
+    },
+    render(scene, camera, dt) {
+      U.uTime.value += dt;
+      const prevTM = renderer.toneMapping;
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.setRenderTarget(main);
+      renderer.render(scene, camera);
+      bright.uniforms.tSrc.value = main.texture; pass(bright, bloomA);
+      const bw = bloomA.width, bh = bloomA.height;
+      for (let i = 0; i < 2; i++) {
+        blur.uniforms.tSrc.value = bloomA.texture; blur.uniforms.uDir.value.set(1 / bw * (1 + i), 0); pass(blur, bloomB);
+        blur.uniforms.tSrc.value = bloomB.texture; blur.uniforms.uDir.value.set(0, 1 / bh * (1 + i)); pass(blur, bloomA);
+      }
+      U.tSrc.value = main.texture; U.tDepth.value = main.depthTexture; U.tBloom.value = bloomA.texture;
+      U.uRes.value.set(size.x, size.y); U.uNear.value = camera.near; U.uFar.value = camera.far;
+      pass(final, null);
+      renderer.toneMapping = prevTM;
+    },
+    dispose() { main.dispose(); bloomA.dispose(); bloomB.dispose(); },
+  };
+}

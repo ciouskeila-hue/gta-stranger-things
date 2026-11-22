@@ -6,3 +6,7 @@ dl/
 engine/build-wasm/
 engine/web/build/
 *.blend1
+
+# 本地工具（Blender 便携版等），不进仓库
+toolchain/
+tools/blender/prologue_bake_in/
