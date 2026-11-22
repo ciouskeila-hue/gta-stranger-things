@@ -168,6 +168,7 @@ document.addEventListener('mousemove', e => {
   if (!locked) return;
   state.yaw   -= e.movementX * 0.0022;
   state.pitch -= e.movementY * 0.0022;
+  if (e.movementX || e.movementY) state.lookT = performance.now();   // 玩家正在自己转视角，镜头先不自动跟
   const [lo, hi] = state.fp ? PITCH_FP : PITCH_TP;
   state.pitch = Math.max(lo, Math.min(hi, state.pitch));
 });
@@ -1369,8 +1370,14 @@ function animateActor(dt) {
     if (actor.swing > 0) {
       const k = actor.swing / SWING_TIME;             // 1 → 0
       const s = Math.sin(k * Math.PI);
-      setBoneDelta(b.armR, -2.5 * s, 0, 0.5 * s);
-      setBoneDelta(b.forearmR, -0.5 - 0.9 * s, 0, 0);
+      if (actor.motion) {
+        // 动捕姿态上按权重混入挥拳，起手和收手都从当前动作平滑过渡，不会一下弹回静止姿态
+        blendBoneDelta(b.armR, -2.5, 0, 0.5, s);
+        blendBoneDelta(b.forearmR, -1.4, 0, 0, s);
+      } else {
+        setBoneDelta(b.armR, -2.5 * s, 0, 0.5 * s);
+        setBoneDelta(b.forearmR, -0.5 - 0.9 * s, 0, 0);
+      }
       addBoneDelta(b.chest, 0, -0.65 * s, 0);
       addBoneDelta(b.spine, 0, -0.3 * s, 0);
       addBoneDelta(b.head, 0, -0.25 * s, 0);
@@ -1603,6 +1610,12 @@ class NPC {
     this.attackCd = 0;
     this.hostile = false;
     this.baseColors = mesh.userData.baseColors;
+    // 路人也用动捕的待机 / 走 / 跑（和主角同一套素材，重定向到各自的扫描骨架）
+    this.motion = null;
+    if (scanned) {
+      try { this.motion = createHeroMotion(mesh, scanCache.get(scanKey).scene, 'scan', { randomPhase: true }); }
+      catch (err) { console.warn('npc motion retarget failed', scanKey, err); }
+    }
   }
 
   hurt(point, dir, power) {
@@ -1649,6 +1662,9 @@ class NPC {
     // Y axis and leave it hovering on its side.
     this.root.rotation.order = 'YXZ';
     this.fallYaw = Math.atan2(dir.x, dir.z) + Math.PI;
+    // 记下倒下那一刻的姿态：瘫软从这里过渡过去，而不是先弹回静止姿态再倒
+    this.deathFrom = {};
+    for (const [k, b] of Object.entries(this.bones)) if (b && b.isBone) this.deathFrom[k] = b.quaternion.clone();
     bloodPS.emit({
       x: this.root.position.x, y: 1.0, z: this.root.position.z, dir: this.fallDir,
       spread: 3.2, count: 60, color: 0x6e0a0d, colorJitter: 0.4,
@@ -1706,17 +1722,23 @@ class NPC {
       // about its feet. Posing limply matters — without it the corpse falls
       // like a plank with its arms still out.
       const limp = Math.min(1, this.deadT / 0.45);
-      const R = (name, x, y, z) => setBoneDelta(this.bones[name], x, y, z);
-      R('armL', -0.35 * limp, 0, -0.55 * limp);
-      R('armR', -0.35 * limp, 0, 0.55 * limp);
-      R('forearmL', -0.55 * limp, 0, 0);
-      R('forearmR', -0.55 * limp, 0, 0);
-      R('thighL', -0.12 * limp, 0, 0);
-      R('thighR', -0.28 * limp, 0, 0);
-      R('shinL', 0.55 * limp, 0, 0);
-      R('shinR', 0.35 * limp, 0, 0);
-      R('head', 0.25 * limp, 0, 0);
-      R('spine', 0.1 * limp, 0, 0);
+      const R = (name, x, y, z) => {
+        const b = this.bones[name];
+        if (!b) return;
+        const from = this.motion && this.deathFrom && this.deathFrom[name];
+        if (from) { setBoneDelta(b, x, y, z); b.quaternion.slerpQuaternions(from, _bq2.copy(b.quaternion), limp); }
+        else setBoneDelta(b, x * limp, y * limp, z * limp);
+      };
+      R('armL', -0.35, 0, -0.55);
+      R('armR', -0.35, 0, 0.55);
+      R('forearmL', -0.55, 0, 0);
+      R('forearmR', -0.55, 0, 0);
+      R('thighL', -0.12, 0, 0);
+      R('thighR', -0.28, 0, 0);
+      R('shinL', 0.55, 0, 0);
+      R('shinR', 0.35, 0, 0);
+      R('head', 0.25, 0, 0);
+      R('spine', 0.1, 0, 0);
 
       const k = Math.min(1, this.deadT / 0.85);
       const ease = 1 - Math.pow(1 - k, 3);
@@ -1774,8 +1796,10 @@ class NPC {
     }
 
     const accel = this.onGround ? 9 : 1.5;
-    this.vel.x += (wantX * 2.6 - this.vel.x) * Math.min(1, accel * dt * 0.5);
-    this.vel.z += (wantZ * 2.6 - this.vel.z) * Math.min(1, accel * dt * 0.5);
+    // 路人散步 1.3 m/s；被打急了追人是小跑 3.2 m/s（玩家慢走追不上，按 Shift 跑得掉）
+    const pace = this.hostile ? 3.2 : 1.3;
+    this.vel.x += (wantX * pace - this.vel.x) * Math.min(1, accel * dt * 0.5);
+    this.vel.z += (wantZ * pace - this.vel.z) * Math.min(1, accel * dt * 0.5);
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.move(dt);
 
@@ -1790,14 +1814,16 @@ class NPC {
     while (d < -Math.PI) d += Math.PI * 2;
     this.root.rotation.y += d * Math.min(1, 7 * dt);
 
-    poseRig(this.bones, this.t, this.speed, b => {
+    // 有动捕时，受击 / 挥手按权重混入当前动作姿态；没有（扫描没载入）就走老的程序化姿态
+    const D = (b, x, y, z, s) => this.motion ? blendBoneDelta(b, x, y, z, s) : setBoneDelta(b, x * s, y * s, z * s);
+    const overlay = b => {
       if (this.stagger > 0) {
         const s = this.stagger;
-        setBoneDelta(b.spine, -0.7 * s, 0, 0);
-        setBoneDelta(b.chest, -0.5 * s, 0, 0);
-        setBoneDelta(b.head, 0.8 * s, 0, 0);
-        setBoneDelta(b.armL, -0.9 * s, 0, 0.9 * s);
-        setBoneDelta(b.armR, -1.1 * s, 0, -0.9 * s);
+        D(b.spine, -0.7, 0, 0, s);
+        D(b.chest, -0.5, 0, 0, s);
+        D(b.head, 0.8, 0, 0, s);
+        D(b.armL, -0.9, 0, 0.9, s);
+        D(b.armR, -1.1, 0, -0.9, s);
       }
       // reaching swipe at melee range
       if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
@@ -1807,11 +1833,29 @@ class NPC {
       }
       if (this.attackCd > 0.55) {
         const s = (this.attackCd - 0.55) / 0.35;
-        setBoneDelta(b.armR, -1.9 * s, 0, 0);
-        setBoneDelta(b.chest, 0, -0.5 * s, 0);
+        D(b.armR, -1.9, 0, 0, s);
+        D(b.chest, 0, -0.5, 0, s);
       }
-    });
+    };
+    if (this.motion) {
+      // 被击退时的滑动不算走路：受击期间不让腿跟着速度迈步
+      this.motion.update(dt, this.speed * (1 - this.stagger));
+      overlay(this.bones);
+    } else {
+      poseRig(this.bones, this.t, this.speed, overlay);
+    }
   }
+}
+
+// 把一个“角色坐标系里的姿态增量”按权重 w 混到骨骼当前姿态上（当前姿态通常
+// 是动捕刚写进去的那一帧）。w=0 不动，w=1 等于 setBoneDelta。
+const _bq1 = new THREE.Quaternion(), _bq2 = new THREE.Quaternion();
+function blendBoneDelta(b, x, y, z, w) {
+  if (!b || !(w > 0)) return;
+  if (w >= 1) { setBoneDelta(b, x, y, z); return; }
+  _bq1.copy(b.quaternion);
+  setBoneDelta(b, x, y, z);
+  b.quaternion.slerpQuaternions(_bq1, _bq2.copy(b.quaternion), w);
 }
 
 function spawnNPCs(count = 6) {
@@ -1826,7 +1870,7 @@ function spawnNPCs(count = 6) {
     for (let k = 0; k < 12 && collides(x, z); k++) { x += Math.cos(a) * 1.2; z += Math.sin(a) * 1.2; }
     npcs.push(new NPC(x, z));
   }
-  log(`NPC：${npcs.length} 名（骨骼动画 · 受击 / 击倒）`);
+  log(`NPC：${npcs.length} 名（动捕动画 · 受击 / 击倒）`);
 }
 
 // ---- player combat state ----
@@ -1840,7 +1884,7 @@ function playerHurt(amount, from) {
   shake = Math.max(shake, 0.28);
   flashScreen(0.35);
   updateHpBar();
-  if (player.hp <= 0) log('你受了重伤 — 按 R 恢复', 'err');
+  if (player.hp <= 0) log('你受了重伤 — 按 H 恢复', 'err');
 }
 
 let hurtEl = null;
@@ -2050,6 +2094,23 @@ function updatePlayer(dt) {
   const want = new THREE.Vector3().addScaledVector(tmpF, fwd).addScaledVector(tmpR, str);
   if (want.lengthSq() > 0) want.normalize().multiplyScalar(speed);
 
+  // ---- 第三人称镜头自动跟随（GTA 式）----
+  // 按 A / D 时角色转身朝那边走，镜头慢慢转到角色身后；按住不放就是绕圈走，
+  // 和 GTA5 一样。后退（S）不跟，否则镜头会整个翻到正面。玩家自己动鼠标后
+  // 0.6 秒内不跟，免得和手抢镜头。第一人称不跟（本来就是平移）。
+  if (!state.fp && want.lengthSq() > 0 && performance.now() - (state.lookT || 0) > 600) {
+    const desired = Math.atan2(-want.x, -want.z);
+    let dyaw = desired - state.yaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    if (Math.abs(dyaw) < 2.0) {
+      const running = speed > WALK + 0.1;
+      const maxRate = running ? 1.25 : 0.75;                 // 弧度/秒
+      const rate = maxRate * Math.min(1, Math.abs(dyaw) / 0.6);
+      state.yaw += Math.sign(dyaw) * Math.min(Math.abs(dyaw), rate * dt);
+    }
+  }
+
   const accel = state.onGround ? 14 : 3;
   state.vel.x += (want.x - state.vel.x) * Math.min(1, accel * dt);
   state.vel.z += (want.z - state.vel.z) * Math.min(1, accel * dt);
@@ -2147,11 +2208,9 @@ function updatePlayer(dt) {
     actor.root.position.copy(state.pos);
     // 第一人称：身体始终朝视线方向，低头看到的是自己的正面而不是侧身
     if (state.fp) { actor.root.rotation.y = state.yaw + Math.PI; return; }
-    // Face where the player is steering, not the velocity the wall let
-    // through: sliding along a wall deflects the velocity sideways and the
-    // body would turn 90° to face it — a crab walk. A pure strafe keeps the
-    // body facing forward (sidestep); the camera never swings behind him.
-    const ty = (want.lengthSq() > 0 && Math.abs(fwd) > 0.01)
+    // 身体朝玩家想走的方向（按键方向），不是被墙挡偏后的速度方向。按 A / D
+    // 也一样转身朝那边走——原来纯左右键时身体保持朝前，横着走像螃蟹。
+    const ty = want.lengthSq() > 0
       ? Math.atan2(want.x, want.z)
       : state.yaw + Math.PI;
     let d = ty - actor.root.rotation.y;
@@ -2495,6 +2554,11 @@ function makeListener(x, z, lookX, lookZ, speaker) {
   // reads as a flat cut-out standing on the player
   mesh.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   root.userData.bones = bones;
+  // 过场里的对话对象也用动捕待机（说话时手势叠在上面）
+  if (scanned) {
+    try { root.userData.motion = createHeroMotion(mesh, scanCache.get(key).scene, 'scan', { randomPhase: true }); }
+    catch (err) { console.warn('listener motion retarget failed', key, err); }
+  }
   root.userData.face = attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh });
   root.userData.gesture = voiceOf(speaker);
   root.userData.gestureSeed = Math.random() * 3;
@@ -2504,6 +2568,8 @@ function makeListener(x, z, lookX, lookZ, speaker) {
 
 function removeListener() {
   if (!cine || !cine.standIn) return;
+  const mo = cine.standIn.userData.motion;
+  if (mo) { mo.mixer.stopAllAction(); mo.mixer.uncacheRoot(mo.mixer.getRoot()); }
   scene.remove(cine.standIn);
   cine.standIn.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   cine.standIn = null;
@@ -2652,7 +2718,8 @@ function updateStory(dt) {
   if (l) {
     const lt = performance.now() / 1000;
     const speaking = !!(cine.talking && cine.talking.other);
-    poseRig(l.userData.bones, lt, 0);
+    if (l.userData.motion) l.userData.motion.update(dt, 0);
+    else poseRig(l.userData.bones, lt, 0);
     if (speaking) applyGesture(l.userData.bones, lt, true,
                                l.userData.gesture, l.userData.gestureSeed || 0);
     updateFace(l.userData.face, dt, speaking, 1);

@@ -197,6 +197,7 @@
       var s = window.__game && window.__game.state;
       if (s) {
         s.yaw -= dx * 0.0045;
+      s.lookT = performance.now();
         s.pitch = s.fp ? Math.max(-1.4, Math.min(1.25, s.pitch - dy * 0.0045))
                    : Math.max(-0.9, Math.min(0.6, s.pitch - dy * 0.0045));
       }

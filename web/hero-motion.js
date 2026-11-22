@@ -441,6 +441,8 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   const stopAction = () => { if (cur) cur.stop(); cur = null; curId = null; aw = 0; leaving = false; };
   const w = { idle: 1, walk: 0, run: 0 };
   let phase = 0;
+  // 路人不能所有人同一拍晃：待机和步态从随机相位开始
+  if (opts.randomPhase) { acts.idle.time = Math.random() * R.idle.dur; phase = Math.random(); }
   return {
     mixer, info: { ...R.info, walk: { speed: R.walk.speed * scale, dur: R.walk.dur }, run: { speed: R.run.speed * scale, dur: R.run.dur } },
     actions: HERO_ACTIONS.map(d => ({ id: d.id, name: d.name, ok: !!one[d.id], dur: R[d.id] ? R[d.id].dur : 0 })),
