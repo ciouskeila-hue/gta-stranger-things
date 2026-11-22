@@ -227,7 +227,10 @@ async function boot() {
   statusEl.textContent = '载入地面贴图…';
 
   // The stitched artwork locates the roads, water and terrain on the map.
-  worldArt = await new Promise((res, rej) => texLoader.load(data.art, res, undefined, rej));
+  // The ground uses a de-redded copy (hawkins_ground.png): the 2D map paints
+  // building footprints red, which reads on the ground as flat red slabs.
+  // The minimap keeps the original artwork, so buildings still show there.
+  worldArt = await new Promise((res, rej) => texLoader.load(data.groundArt || data.art, res, undefined, rej));
   worldArt.colorSpace = THREE.SRGBColorSpace;
   worldArt.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   worldArt.wrapS = worldArt.wrapT = THREE.ClampToEdgeWrapping;
