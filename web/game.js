@@ -26,6 +26,11 @@ import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
 import { buildRoads } from './forest-roads.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
+import { loadHeroMotions, createHeroMotion, HERO_ACTIONS } from './hero-motion.js';
+import { createRagdoll } from './ragdoll.js';
+import { spawnDebris, updateDebris, debrisCount, spawnProp } from './debris.js';
+import { sfx } from './sfx.js';
+import { initGunFx, makePistol, muzzleFlash, tracer, decal, updateGunFx, gunFxStats } from './gunfx.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -36,9 +41,14 @@ import {
 } from './face.js';
 
 const EYE = 1.62;
-const WALK = 5.2;
-const RUN  = 10.5;
+// 默认是慢走（真人步行约 1.4–1.8 m/s），按住 Shift 才跑。原来默认 5.2 m/s 实际是在小跑
+const WALK = 1.7;
+const RUN  = 5.6;
 const GRAV = 24;
+// 镜头：第三人称是 GTA 式过肩近景（角色偏左、离镜头约 2.7 m），第一人称从眼睛看出去
+const TP_DIST = 2.7, TP_SIDE = 0.42, TP_FOV = 56, TP_NEAR = 0.1;
+const FP_FOV = 72, FP_NEAR = 0.03;
+const PITCH_TP = [-0.9, 0.6], PITCH_FP = [-1.5, 1.25];
 
 const app = document.getElementById('app');
 const coarsePointer = matchMedia('(pointer: coarse)').matches;
@@ -63,7 +73,7 @@ const NIGHT_SUN = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
 const daySky = createDaySky(DAY_SUN);
 scene.add(daySky);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
+const camera = new THREE.PerspectiveCamera(TP_FOV, innerWidth / innerHeight, TP_NEAR, 1600);
 scene.fog = new THREE.FogExp2(DAY.fog, 0.0022);
 scene.background = new THREE.Color(DAY.sky);
 
@@ -100,6 +110,7 @@ const state = {
   running: false, yaw: 0, pitch: -0.08,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(),
   onGround: true, upsideDown: false, night: false, showMap: true, t: 0,
+  fp: false,                // 第一人称（V 切换）
 };
 
 addEventListener('keydown', e => {
@@ -117,28 +128,49 @@ addEventListener('keydown', e => {
     return;
   }
 
+  // 被枪打倒在地：只有 H（复活）有用
+  if (player.down) {
+    if (e.code === 'KeyH') { e.preventDefault(); revivePlayer(); }
+    return;
+  }
+
   if (mapOpen) {
     if (e.code === 'KeyZ' || e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); closeMap(); }
     return;
   }
+
+  // 动作菜单开着：数字键选动作，R / Esc 关菜单，其余世界按键不响应
+  if (actionMenuOpen()) {
+    if (e.code === 'KeyR' || e.code === 'Escape') { e.preventDefault(); closeActionMenu(); return; }
+    const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+    if (m) { e.preventDefault(); playAction(+m[2] - 1); }
+    return;
+  }
+  if (e.code === 'KeyR') { e.preventDefault(); openActionMenu(); return; }
+  // G：测试用，生成 / 移除一个朝你开枪的枪手
+  if (e.code === 'KeyG') { e.preventDefault(); toggleGunman(); return; }
+  // V：念力（十一的超能力；她的模型还没到，先放在南希身上测试）。人称切换改到 C
+  if (e.code === 'KeyV') { e.preventDefault(); toggleTK(); return; }
+  if (e.code === 'KeyC') { e.preventDefault(); toggleView(); return; }
 
   if (e.code === 'KeyZ') { e.preventDefault(); openMap(); return; }
   if (e.code === 'Tab') { e.preventDefault(); cycleHero(); return; }
   if (e.code === 'KeyF') toggleUpsideDown();
   if (e.code === 'KeyN') toggleNight();
   if (e.code === 'KeyM') { state.showMap = !state.showMap; mm.style.display = state.showMap ? '' : 'none'; }
-  if (e.code === 'KeyJ' || e.code === 'KeyE') doMelee();
-  if (e.code === 'KeyR') { player.hp = player.maxHp; updateHpBar(); log('恢复体力'); }
+  if (e.code === 'KeyJ' || e.code === 'KeyE') { if (TK.on) tkClick(); else doMelee(); }
+  if (e.code === 'KeyH') { player.hp = player.maxHp; player.hand = 0; updateHpBar(); updateHandHud(); log('恢复体力（手伤也包扎好了）'); }
 });
 addEventListener('mousedown', e => {
   if (!state.running || e.button !== 0) return;
   if (story.busy) { if (cineAdvance) cineAdvance(); return; }
-  if (document.pointerLockElement === canvas) doMelee();
+  if (player.down) return;
+  if (document.pointerLockElement === canvas) { if (TK.on) tkClick(); else doMelee(); }
 });
 addEventListener('wheel', e => {
-  if (!state.running) return;
-  // camera pull-back / push-in, clamped to the third-person range
-  state.camDist = THREE.MathUtils.clamp((state.camDist || 5.4) + e.deltaY * 0.004, 2.6, 12);
+  if (!state.running || state.fp) return;
+  // 第三人称拉远 / 拉近
+  state.camDist = THREE.MathUtils.clamp((state.camDist || TP_DIST) + e.deltaY * 0.003, 1.8, 6);
 }, { passive: true });
 addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -151,7 +183,9 @@ document.addEventListener('mousemove', e => {
   if (!locked) return;
   state.yaw   -= e.movementX * 0.0022;
   state.pitch -= e.movementY * 0.0022;
-  state.pitch = Math.max(-0.9, Math.min(0.6, state.pitch));
+  if (e.movementX || e.movementY) state.lookT = performance.now();   // 玩家正在自己转视角，镜头先不自动跟
+  const [lo, hi] = state.fp ? PITCH_FP : PITCH_TP;
+  state.pitch = Math.max(lo, Math.min(hi, state.pitch));
 });
 
 addEventListener('resize', () => {
@@ -288,6 +322,7 @@ async function boot() {
   loadStory();
   buildActor(story.hero);
   initParticles();
+  initGunFx(scene);
   spawnNPCs(6);
   updateHpBar();
   statusEl.textContent = '就绪 — 点击开始';
@@ -1058,6 +1093,8 @@ const MIXAMO_BONE_MAP = {
   thighL: 'mixamorigLeftUpLeg', shinL: 'mixamorigLeftLeg', footL: 'mixamorigLeftFoot',
   thighR: 'mixamorigRightUpLeg', shinR: 'mixamorigRightLeg', footR: 'mixamorigRightFoot',
 };
+// Uthana 导出的南希只有 0.94 m 高（麦克 1.45 m、霍普 1.86 m），按角色身高缩放
+const MIXAMO_HEIGHT = { nancy: 1.62 };
 const SCAN_REST = {};          // filled by alignArms() at bind time
 
 // Scans bind in a T-pose, and their bone-local axes are not world axes (the
@@ -1105,9 +1142,12 @@ function loadScans() {
       scanCache.set(key, g);
       res(key);
     }, undefined, err => { console.warn('scan failed', key, err); res(null); })));
-  return Promise.all(jobs).then(list => {
+  // 主角的动捕动作（web/motions，UE5 骨架，载入后在 buildActor 里重定向到各自骨架）
+  const motions = loadHeroMotions().catch(err => { console.warn('hero motions failed', err); return false; });
+  return Promise.all([Promise.all(jobs), motions]).then(([list, motionOk]) => {
     scanReady = list.some(Boolean);
     log(`真人扫描：${list.filter(Boolean).length} 个（${list.filter(Boolean).join(' / ')}）`);
+    if (motionOk) log('主角动作：待机 / 走 / 跑 + 8 个动作 已载入');
     return scanReady;
   });
 }
@@ -1144,11 +1184,22 @@ function bindScanned(key) {
     }
     if (b) bones[ours] = b;
   }
-  // Uthana/Mixamo 骨架的原点在胯部，脚在原点下约 0.56m，直接放进游戏会整个人
-  // 陷进地里半米（实测脚踝 -0.49m、鞋底 -0.56m）。把模型整体抬起来，让脚底贴地。
+  // Uthana/Mixamo 骨架有三个问题，在这里一次修正：
+  //  1) 朝向：骨架面朝 +X，游戏约定模型正面是 +Z，不转的话一走路就横着走（螃蟹步）；
+  //  2) 尺寸：整个人只有 0.94 m，按 MIXAMO_HEIGHT 缩放到角色身高；
+  //  3) 原点在胯部，脚在原点下约 0.56m，整体抬起让鞋底贴地。
   if (usedMixamo) {
     model.updateMatrixWorld(true);
-    let minY = Infinity;
+    if (bones.head && bones.hips && bones.thighL && bones.thighR && bones.armL && bones.armR) {
+      const P = k => bones[k].getWorldPosition(new THREE.Vector3());
+      const up = P('head').sub(P('hips')).normalize();
+      const right = P('thighR').sub(P('thighL')).add(P('armR').sub(P('armL')));
+      right.addScaledVector(up, -right.dot(up));
+      const fwd = new THREE.Vector3().crossVectors(up, right);
+      model.rotation.y = -Math.atan2(fwd.x, fwd.z);
+      model.updateMatrixWorld(true);
+    }
+    let minY = Infinity, maxY = -Infinity;
     model.traverse(o => {
       if (!o.isMesh || !o.geometry) return;
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
@@ -1156,9 +1207,14 @@ function bindScanned(key) {
       for (const cx of [bb.min.x, bb.max.x]) for (const cy of [bb.min.y, bb.max.y]) for (const cz of [bb.min.z, bb.max.z]) {
         const y = E[1] * cx + E[5] * cy + E[9] * cz + E[13];
         if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
     });
-    if (isFinite(minY) && minY < -0.01) model.position.y = -minY;
+    const want = MIXAMO_HEIGHT[key];
+    const s = (want && isFinite(maxY - minY) && maxY - minY > 0.1) ? want / (maxY - minY) : 1;
+    model.scale.setScalar(s);
+    if (isFinite(minY) && minY * s < -0.01) model.position.y = -minY * s;
+    model.updateMatrixWorld(true);
   }
   // Hands-in-pockets body: the sleeves share cloth with the jacket, so a full
   // arm swing would drag the whole hem. Flag it for poseRig to damp.
@@ -1280,14 +1336,11 @@ function buildActor(heroKey = 'mike') {
                                   : makeRig(hero.look || PLAYER_LOOK);
   const root = new THREE.Group();
   root.add(mesh);
-
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.03;
-  root.add(blob);
+  // 不再加脚底的圆形假阴影：角色本身就投射真实阴影，两个叠在一起很假
 
   root.position.copy(state.pos);
+  // 第一人称要绕身体的左右轴往后仰（见 FP_TUNE.lean），先 yaw 再 pitch
+  root.rotation.order = 'YXZ';
   scene.add(root);
   actor = {
     root, mesh, bones, t: 0, speed: 0, swing: 0, flinch: 0, hero: heroKey,
@@ -1299,20 +1352,50 @@ function buildActor(heroKey = 'mike') {
     // same hand waving with a different face
     seed: Math.random() * 3,
   };
+  // 头骨离脚底多高：第三人称镜头的高度、第一人称的眼睛位置都按它算
+  root.updateMatrixWorld(true);
+  actor.headH = bones.head ? bones.head.getWorldPosition(new THREE.Vector3()).y - root.position.y : 1.45;
+  // 第一人称：自己身上离镜头太近的部分（脖子、肩膀顶、头发）在像素着色器里裁掉，
+  // 低头时看到的是胸口、腿和脚，而不是从脖子里往下看
+  mesh.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) installFpClip(m);
+  });
+  // 所有主角都用动捕素材（重定向到各自骨架）驱动走跑待机和动作，不走程序化 poseRig
+  if (scanned) {
+    try {
+      const src = scanCache.get(hero.scan).scene;
+      const hints = src.userData || {};
+      // 麦克的夹克袖子和衣身是一块布（pockets）：手臂动作收到一半以内
+      actor.motion = createHeroMotion(mesh, src, hero.scan === 'nancy' ? 'mixamo' : 'scan',
+        { armDamp: hints.pockets ? 0.45 : 0 });
+    } catch (err) {
+      console.warn('hero motion retarget failed', heroKey, err);
+      actor.motion = null;
+    }
+  }
 }
 
 function animateActor(dt) {
   if (!actor) return;
   actor.t += dt;
-  poseRig(actor.bones, actor.t, actor.speed, b => {
+  // 倒地：骨骼完全交给布娃娃
+  if (player.rag) { FP_CLIP.uFpOn.value = 0; return; }
+  const overlay = b => {
     // melee swing: a short, sharp sweep of the whole upper body. The arms are
     // replaced outright (setBoneDelta), the torso is composed on top of the
     // walk cycle so it keeps the existing sway.
     if (actor.swing > 0) {
       const k = actor.swing / SWING_TIME;             // 1 → 0
       const s = Math.sin(k * Math.PI);
-      setBoneDelta(b.armR, -2.5 * s, 0, 0.5 * s);
-      setBoneDelta(b.forearmR, -0.5 - 0.9 * s, 0, 0);
+      if (actor.motion) {
+        // 动捕姿态上按权重混入挥拳，起手和收手都从当前动作平滑过渡，不会一下弹回静止姿态
+        blendBoneDelta(b.armR, -2.5, 0, 0.5, s);
+        blendBoneDelta(b.forearmR, -1.4, 0, 0, s);
+      } else {
+        setBoneDelta(b.armR, -2.5 * s, 0, 0.5 * s);
+        setBoneDelta(b.forearmR, -0.5 - 0.9 * s, 0, 0);
+      }
       addBoneDelta(b.chest, 0, -0.65 * s, 0);
       addBoneDelta(b.spine, 0, -0.3 * s, 0);
       addBoneDelta(b.head, 0, -0.25 * s, 0);
@@ -1323,7 +1406,51 @@ function animateActor(dt) {
       addBoneDelta(b.spine, -0.45 * f, 0, 0);
       addBoneDelta(b.head, 0.5 * f, 0, 0);
     }
-  });
+    // 中弹：0.06 秒内猛地一抽，然后慢慢缓过来；方向跟着子弹从哪边来
+    if (actor.hitReact) {
+      const h = actor.hitReact, s = h.side;
+      const k = h.t < 0.06 ? h.t / 0.06 : Math.exp(-(h.t - 0.06) * 5);
+      if (h.part === 'head') {
+        addBoneDelta(b.head, 0.75 * k, 0.55 * s * k, 0.2 * s * k);
+        addBoneDelta(b.chest, -0.2 * k, 0.2 * s * k, 0);
+      } else if (h.part === 'leg') {
+        const L = h.limb || 'L';
+        addBoneDelta(b['shin' + L], 0.8 * k, 0, 0);
+        addBoneDelta(b['thigh' + L], -0.35 * k, 0, 0);
+        addBoneDelta(b.spine, -0.25 * k, 0, 0.15 * (L === 'L' ? 1 : -1) * k);
+      } else if (h.part === 'arm') {
+        addBoneDelta(b.chest, 0, 0.45 * s * k, 0);
+        addBoneDelta(b['forearm' + (h.limb || 'R')], -0.9 * k, 0, 0);
+        addBoneDelta(b.head, 0.2 * k, 0, 0);
+      } else {
+        addBoneDelta(b.spine, -0.4 * k, 0.32 * s * k, 0);
+        addBoneDelta(b.chest, -0.3 * k, 0.3 * s * k, 0);
+        addBoneDelta(b.head, 0.35 * k, 0.15 * s * k, 0);
+      }
+    }
+    // 打到树 / 墙：右手疼得往回缩、甩手，手越伤抖得越久
+    if (actor.handPain > 0) {
+      const p = actor.handPain, s = Math.sin(Math.min(1, (1 - p) * 4) * Math.PI * 0.5) * p;
+      const tremble = Math.sin(actor.t * 38) * 0.18 * p;
+      blendBoneDelta(b.armR, -0.75 + tremble * 0.4, 0, -0.25, s);
+      blendBoneDelta(b.forearmR, -1.75 + tremble, 0, 0, s);
+      addBoneDelta(b.chest, 0.1 * s, -0.2 * s, 0);
+      addBoneDelta(b.head, 0.25 * s, -0.3 * s, 0);
+    }
+  };
+  if (actor.motion) {
+    actor.motion.update(dt, actor.speed);
+    overlay(actor.bones);
+  } else {
+    poseRig(actor.bones, actor.t, actor.speed, overlay);
+  }
+  // 第一人称时把头缩没（镜头在眼睛里，不能看到自己脸的内侧）、打开近处裁切、
+  // 身体绕脚往后仰一点（动捕待机是前倾的，头比脚靠前 25–30 cm，不仰的话低头时
+  // 脚藏在胸口后面）；过场里全部恢复
+  const fpBody = state.fp && !cine && !state.freecam;
+  if (actor.bones.head) actor.bones.head.scale.setScalar(fpBody ? 0.001 : 1);
+  FP_CLIP.uFpOn.value = fpBody ? 1 : 0;
+  actor.root.rotation.x = fpBody ? -FP_TUNE.lean : 0;
   // Speech. Applied after poseRig so the gesture replaces the walk-cycle arms
   // rather than being overwritten by them a frame later.
   const heroTalking = !!(cine && cine.talking && cine.talking.hero);
@@ -1331,6 +1458,7 @@ function animateActor(dt) {
   if (heroTalking) applyGesture(actor.bones, actor.t, true, actor.gesture, actor.seed || 0);
   if (actor.swing > 0) actor.swing = Math.max(0, actor.swing - dt);
   if (actor.flinch > 0) actor.flinch = Math.max(0, actor.flinch - dt * 3.2);
+  if (actor.handPain > 0) actor.handPain = Math.max(0, actor.handPain - dt * (1.6 - Math.min(0.9, (player.hand || 0) / 110)));
 }
 
 // =========================================================================
@@ -1510,19 +1638,13 @@ class NPC {
     const root = new THREE.Group();
     root.add(mesh);
 
-    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.44, 16),
-      new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false }));
-    blob.rotation.x = -Math.PI / 2;
-    blob.position.y = 0.025;
-    root.add(blob);
-
     root.position.set(x, surfaceY(x, z), z);
     scene.add(root);
 
     this.root = root;
     this.mesh = mesh;
     this.bones = bones;
-    this.blob = blob;
+    this.blob = null;          // 圆形假阴影已去掉，只保留真实投影
     this.vel = new THREE.Vector3();
     this.hp = 100;
     this.maxHp = 100;
@@ -1537,11 +1659,20 @@ class NPC {
     this.wanderT = 0;
     this.attackCd = 0;
     this.hostile = false;
+    this.rag = null;           // 念力举起 / 抛飞时的布娃娃（ragdoll.js）
+    this.ragState = null;      // 'held' | 'flying' | 'down' | 'dead'
+    this.rising = null;        // 摔倒后爬起来的过渡
     this.baseColors = mesh.userData.baseColors;
+    // 路人也用动捕的待机 / 走 / 跑（和主角同一套素材，重定向到各自的扫描骨架）
+    this.motion = null;
+    if (scanned) {
+      try { this.motion = createHeroMotion(mesh, scanCache.get(scanKey).scene, 'scan', { randomPhase: true }); }
+      catch (err) { console.warn('npc motion retarget failed', scanKey, err); }
+    }
   }
 
   hurt(point, dir, power) {
-    if (this.dead) return false;
+    if (this.dead || this.rag) return false;
     this.hostile = true;   // being hit is what turns a pedestrian into a fight
     this.hp -= power;
     this.stagger = 1;
@@ -1584,12 +1715,21 @@ class NPC {
     // Y axis and leave it hovering on its side.
     this.root.rotation.order = 'YXZ';
     this.fallYaw = Math.atan2(dir.x, dir.z) + Math.PI;
+    // 记下倒下那一刻的姿态：瘫软从这里过渡过去，而不是先弹回静止姿态再倒
+    this.deathFrom = {};
+    for (const [k, b] of Object.entries(this.bones)) if (b && b.isBone) this.deathFrom[k] = b.quaternion.clone();
     bloodPS.emit({
       x: this.root.position.x, y: 1.0, z: this.root.position.z, dir: this.fallDir,
       spread: 3.2, count: 60, color: 0x6e0a0d, colorJitter: 0.4,
       size: 0.1, sizeJitter: 0.9, life: 1.4, lifeJitter: 0.7, drag: 1.2, gravity: 11,
     });
     log('NPC 被击倒', 'warn');
+    // 有物理就倒成布娃娃：顺着这一拳的方向飞出、翻倒、四肢瘫软落地
+    if (makeRagdollFor(this, 0.04)) {
+      this.ragState = 'dead'; this.deadT = 0;
+      this.rag.setVelocity({ x: this.fallDir.x * 4.2, y: 1.6, z: this.fallDir.z * 4.2 },
+        { x: this.fallDir.z * 3.2, y: (Math.random() - 0.5) * 1.5, z: -this.fallDir.x * 3.2 });
+    }
   }
 
   // ground + building collision, the same test the player uses
@@ -1635,23 +1775,32 @@ class NPC {
     }
     this.t += dt;
 
+    // 布娃娃状态：骨骼由物理驱动（见 TELEKINESIS 一节），这里什么都不做
+    if (this.rag || this.gone) return;
+
     if (this.dead) {
       this.deadT += dt;
       // collapse: the body goes limp *first*, then the whole figure tips over
       // about its feet. Posing limply matters — without it the corpse falls
       // like a plank with its arms still out.
       const limp = Math.min(1, this.deadT / 0.45);
-      const R = (name, x, y, z) => setBoneDelta(this.bones[name], x, y, z);
-      R('armL', -0.35 * limp, 0, -0.55 * limp);
-      R('armR', -0.35 * limp, 0, 0.55 * limp);
-      R('forearmL', -0.55 * limp, 0, 0);
-      R('forearmR', -0.55 * limp, 0, 0);
-      R('thighL', -0.12 * limp, 0, 0);
-      R('thighR', -0.28 * limp, 0, 0);
-      R('shinL', 0.55 * limp, 0, 0);
-      R('shinR', 0.35 * limp, 0, 0);
-      R('head', 0.25 * limp, 0, 0);
-      R('spine', 0.1 * limp, 0, 0);
+      const R = (name, x, y, z) => {
+        const b = this.bones[name];
+        if (!b) return;
+        const from = this.motion && this.deathFrom && this.deathFrom[name];
+        if (from) { setBoneDelta(b, x, y, z); b.quaternion.slerpQuaternions(from, _bq2.copy(b.quaternion), limp); }
+        else setBoneDelta(b, x * limp, y * limp, z * limp);
+      };
+      R('armL', -0.35, 0, -0.55);
+      R('armR', -0.35, 0, 0.55);
+      R('forearmL', -0.55, 0, 0);
+      R('forearmR', -0.55, 0, 0);
+      R('thighL', -0.12, 0, 0);
+      R('thighR', -0.28, 0, 0);
+      R('shinL', 0.55, 0, 0);
+      R('shinR', 0.35, 0, 0);
+      R('head', 0.25, 0, 0);
+      R('spine', 0.1, 0, 0);
 
       const k = Math.min(1, this.deadT / 0.85);
       const ease = 1 - Math.pow(1 - k, 3);
@@ -1662,7 +1811,7 @@ class NPC {
       this.root.rotation.y = this.fallYaw || 0;
       const tilt = -ease * (Math.PI / 2) * 0.94;
       this.root.rotation.x = tilt;
-      this.blob.material.opacity = 0.3 * (1 - Math.min(1, this.deadT / 3));
+      if (this.blob) this.blob.material.opacity = 0.3 * (1 - Math.min(1, this.deadT / 3));
       if (this.deadT > 3) {
         const f = Math.min(1, (this.deadT - 3) / 1.2);
         // a scanned body is a glTF scene graph, not one skinned mesh — fade
@@ -1687,7 +1836,13 @@ class NPC {
     const dist = Math.hypot(dx, dz);
 
     let wantX = 0, wantZ = 0;
-    if (this.stagger > 0) {
+    if (this.gun && !this.rising && this.stagger <= 0) {
+      // 枪手：保持距离、举枪瞄准、点射（见 GUNFIGHT 一节）
+      const w = gunmanThink(this, dt, dx, dz, dist);
+      wantX = w.x; wantZ = w.z;
+    } else if (this.rising) {
+      // 从地上爬起来：这段时间不走动
+    } else if (this.stagger > 0) {
       // staggered: no steering, the impulse owns the motion
       this.stagger = Math.max(0, this.stagger - dt * 2.6);
       this.speed *= 0.85;
@@ -1709,15 +1864,17 @@ class NPC {
     }
 
     const accel = this.onGround ? 9 : 1.5;
-    this.vel.x += (wantX * 2.6 - this.vel.x) * Math.min(1, accel * dt * 0.5);
-    this.vel.z += (wantZ * 2.6 - this.vel.z) * Math.min(1, accel * dt * 0.5);
+    // 路人散步 1.3 m/s；被打急了追人是小跑 3.2 m/s（玩家慢走追不上，按 Shift 跑得掉）
+    const pace = this.gun ? 1.4 : this.hostile ? 3.2 : 1.3;
+    this.vel.x += (wantX * pace - this.vel.x) * Math.min(1, accel * dt * 0.5);
+    this.vel.z += (wantZ * pace - this.vel.z) * Math.min(1, accel * dt * 0.5);
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.move(dt);
 
     // Face where the feet are going. Facing the player while walking to a
     // wander target makes the body walk sideways — a crab. Only stare at the
     // player when close and hostile (a fight) or standing still nearby.
-    const targetYaw = (this.hostile && dist < 6) ? Math.atan2(dx, dz)
+    const targetYaw = (this.hostile && (dist < 6 || (this.gun && this.gun.aiming))) ? Math.atan2(dx, dz)
       : (this.speed > 0.4 ? Math.atan2(this.vel.x, this.vel.z)
         : (dist < 4 ? Math.atan2(dx, dz) : this.root.rotation.y));
     let d = targetYaw - this.root.rotation.y;
@@ -1725,28 +1882,52 @@ class NPC {
     while (d < -Math.PI) d += Math.PI * 2;
     this.root.rotation.y += d * Math.min(1, 7 * dt);
 
-    poseRig(this.bones, this.t, this.speed, b => {
+    // 有动捕时，受击 / 挥手按权重混入当前动作姿态；没有（扫描没载入）就走老的程序化姿态
+    const D = (b, x, y, z, s) => this.motion ? blendBoneDelta(b, x, y, z, s) : setBoneDelta(b, x * s, y * s, z * s);
+    const overlay = b => {
       if (this.stagger > 0) {
         const s = this.stagger;
-        setBoneDelta(b.spine, -0.7 * s, 0, 0);
-        setBoneDelta(b.chest, -0.5 * s, 0, 0);
-        setBoneDelta(b.head, 0.8 * s, 0, 0);
-        setBoneDelta(b.armL, -0.9 * s, 0, 0.9 * s);
-        setBoneDelta(b.armR, -1.1 * s, 0, -0.9 * s);
+        D(b.spine, -0.7, 0, 0, s);
+        D(b.chest, -0.5, 0, 0, s);
+        D(b.head, 0.8, 0, 0, s);
+        D(b.armL, -0.9, 0, 0.9, s);
+        D(b.armR, -1.1, 0, -0.9, s);
       }
       // reaching swipe at melee range
       if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
-      if (this.hostile && dist < 1.9 && this.attackCd <= 0) {
+      if (this.hostile && !this.gun && !this.rising && dist < 1.9 && this.attackCd <= 0) {
         this.attackCd = 0.9;
         playerHurt(6, this.root.position);
       }
       if (this.attackCd > 0.55) {
         const s = (this.attackCd - 0.55) / 0.35;
-        setBoneDelta(b.armR, -1.9 * s, 0, 0);
-        setBoneDelta(b.chest, 0, -0.5 * s, 0);
+        D(b.armR, -1.9, 0, 0, s);
+        D(b.chest, 0, -0.5, 0, s);
       }
-    });
+    };
+    if (this.motion) {
+      // 被击退时的滑动不算走路：受击期间不让腿跟着速度迈步
+      this.motion.update(dt, this.speed * (1 - this.stagger));
+      if (this.rising) applyRising(this, dt);
+      overlay(this.bones);
+      if (this.gun) updateGunPose(this, dt);
+    } else {
+      poseRig(this.bones, this.t, this.speed, overlay);
+      if (this.rising) applyRising(this, dt);
+      if (this.gun) updateGunPose(this, dt);
+    }
   }
+}
+
+// 把一个“角色坐标系里的姿态增量”按权重 w 混到骨骼当前姿态上（当前姿态通常
+// 是动捕刚写进去的那一帧）。w=0 不动，w=1 等于 setBoneDelta。
+const _bq1 = new THREE.Quaternion(), _bq2 = new THREE.Quaternion();
+function blendBoneDelta(b, x, y, z, w) {
+  if (!b || !(w > 0)) return;
+  if (w >= 1) { setBoneDelta(b, x, y, z); return; }
+  _bq1.copy(b.quaternion);
+  setBoneDelta(b, x, y, z);
+  b.quaternion.slerpQuaternions(_bq1, _bq2.copy(b.quaternion), w);
 }
 
 function spawnNPCs(count = 6) {
@@ -1761,7 +1942,7 @@ function spawnNPCs(count = 6) {
     for (let k = 0; k < 12 && collides(x, z); k++) { x += Math.cos(a) * 1.2; z += Math.sin(a) * 1.2; }
     npcs.push(new NPC(x, z));
   }
-  log(`NPC：${npcs.length} 名（骨骼动画 · 受击 / 击倒）`);
+  log(`NPC：${npcs.length} 名（动捕动画 · 受击 / 击倒）`);
 }
 
 // ---- player combat state ----
@@ -1775,7 +1956,7 @@ function playerHurt(amount, from) {
   shake = Math.max(shake, 0.28);
   flashScreen(0.35);
   updateHpBar();
-  if (player.hp <= 0) log('你受了重伤 — 按 R 恢复', 'err');
+  if (player.hp <= 0) log('你受了重伤 — 按 H 恢复', 'err');
 }
 
 let hurtEl = null;
@@ -1818,7 +1999,7 @@ function doMelee() {
   const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   let best = null, bestD = 1e9, bestPoint = null;
   for (const n of npcs) {
-    if (n.dead) continue;
+    if (n.dead || n.rag) continue;
     const dx = n.root.position.x - origin.x;
     const dz = n.root.position.z - origin.z;
     const d = Math.hypot(dx, dz);
@@ -1834,6 +2015,8 @@ function doMelee() {
     }
   }
   if (!best) {
+    // 没打到人：看拳头前面是不是树 / 墙（Rapier 射线打静态碰撞体）
+    if (punchWorld(fwd)) return;
     // whiff: a little dust at the feet so the swing still reads
     dustPS.emit({
       x: origin.x + fwd.x * 1.2, y: 0.1, z: origin.z + fwd.z * 1.2,
@@ -1842,10 +2025,1031 @@ function doMelee() {
     });
     return;
   }
-  best.hurt(bestPoint, fwd, 34 + Math.random() * 12);
+  // 手打伤了，出拳也就没那么狠
+  best.hurt(bestPoint, fwd, (34 + Math.random() * 12) * (1 - (player.hand || 0) / 170));
   hitStop = Math.max(hitStop, 0.055);
   shake = Math.max(shake, 0.34);
   updateHpBar();
+}
+
+// =========================================================================
+//  拳头打树 / 打墙：树会被打得晃、掉叶子、崩树皮；墙崩出墙渣、留下裂纹；
+//  南希的手会受伤（掉血、手疼甩手、伤重了滴血、出拳变弱，H 治好）
+// =========================================================================
+function punchWorld(fwd) {
+  if (!physReady || !actor) return false;
+  const H = actor.headH || 1.45;
+  const oy = state.pos.y + H * 0.8;
+  // 树：直接打树干的真实网格（碰撞盒比树干粗一圈，用它的话木屑会在半空崩出来）
+  const th = trunkRay(state.pos.x, oy, state.pos.z, fwd, 1.25);
+  let P, N, tree = null;
+  if (th) {
+    P = th.point; N = th.normal;
+    let bd = 2;
+    for (const t of treeSpots) { const d = Math.hypot(t.x - P.x, t.z - P.z); if (d < bd) { bd = d; tree = t; } }
+    tree = tree || { x: P.x - N.x * 0.15, z: P.z - N.z * 0.15, y: state.pos.y };
+  } else {
+    const hit = physics.castStatic(state.pos.x, oy, state.pos.z, fwd.x, 0, fwd.z, 1.1);
+    if (!hit || Math.abs(hit.ny) > 0.7) return false;
+    // 打到的是树的碰撞盒、但拳头没碰到树干：落空
+    for (const t of treeSpots) if (Math.hypot(t.x - hit.x, t.z - hit.z) < (t.radius || 0.3) + 0.2) return false;
+    P = new THREE.Vector3(hit.x, hit.y, hit.z);
+    N = new THREE.Vector3(hit.nx, hit.ny, hit.nz);
+  }
+  state.lastPunch = { kind: tree ? 'tree' : 'wall', mesh: !!th, p: P.toArray().map(v => +v.toFixed(2)),
+    from: [+state.pos.x.toFixed(2), +state.pos.z.toFixed(2)], tree: tree ? [+tree.x.toFixed(2), +tree.z.toFixed(2)] : null };
+  hitStop = Math.max(hitStop, 0.075);
+  shake = Math.max(shake, 0.3);
+  if (tree) {
+    woodland.shake?.(tree.x, tree.z, fwd.x, fwd.z, 0.075);
+    spawnDebris(scene, P, N, 'bark', 6 + (Math.random() * 5 | 0), { speed: 3.2 });
+    spawnDebris(scene, P, N, 'wood', 3, { speed: 2.5 });
+    dustPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 1.2, count: 10, color: 0x6b5a44, colorJitter: 0.2,
+      size: 0.07, sizeJitter: 0.6, life: 0.6, lifeJitter: 0.5, drag: 3, gravity: 1.5 });
+    leafFall(tree, 40);
+    handInjury(9, '一拳打在树上');
+  } else {
+    const brick = Math.random() < 0.35;
+    spawnDebris(scene, P, N, brick ? 'brick' : 'concrete', 10 + (Math.random() * 6 | 0), { speed: 4.2 });
+    dustPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 1.6, count: 22, color: 0xa39d92, colorJitter: 0.15,
+      size: 0.16, sizeJitter: 0.7, life: 1.3, lifeJitter: 0.5, drag: 2.4, gravity: 0.25 });
+    wallCrack(P, N, 0.3 + Math.random() * 0.12);
+    handInjury(15, '一拳砸在墙上');
+  }
+  return true;
+}
+
+// 水平射线打树干网格（只看树干，不看树叶卡片），返回命中点和朝外的法线
+let trunkMeshes = null;
+const _trc = new THREE.Raycaster();
+function trunkRay(x, y, z, dir, far, flat = true) {
+  if (!trunkMeshes) {
+    const wg = scene.getObjectByName('Hawkins woodland');
+    if (!wg) return null;
+    trunkMeshes = wg.children.filter(o => o.isInstancedMesh && !(o.material && o.material.alphaTest > 0));
+    if (!trunkMeshes.length) { trunkMeshes = null; return null; }
+  }
+  _trc.set(new THREE.Vector3(x, y, z), new THREE.Vector3(dir.x, flat ? 0 : dir.y, dir.z).normalize());
+  _trc.far = far;
+  const near = trunkMeshes.filter(m => m.visible && m.boundingSphere
+    && Math.hypot(m.boundingSphere.center.x - x, m.boundingSphere.center.z - z) < m.boundingSphere.radius + far);
+  const h = _trc.intersectObjects(near, false)[0];
+  if (!h) return null;
+  const n = h.face ? h.face.normal.clone() : _trc.ray.direction.clone().negate();
+  if (h.face && h.instanceId != null) {
+    const im = new THREE.Matrix4();
+    h.object.getMatrixAt(h.instanceId, im);
+    n.transformDirection(im);
+  }
+  if (flat) n.y = 0;
+  if (n.lengthSq() < 1e-4 || n.dot(_trc.ray.direction) > 0) n.copy(_trc.ray.direction).negate();
+  n.normalize();
+  return { point: h.point.clone(), normal: n, dist: h.distance };
+}
+
+// 树冠里飘下来的叶子：慢慢打着旋落地
+function leafFall(tree, count) {
+  const top = (tree.y || 0) + 3;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, r = 0.4 + Math.random() * 2.4;
+    dustPS.emit({ x: tree.x + Math.cos(a) * r, y: top + Math.random() * 5, z: tree.z + Math.sin(a) * r, spread: 0.6, count: 1,
+      color: [0x5d7a2e, 0x6f8a36, 0x8a8a3a, 0x4d6a26][i % 4], colorJitter: 0.2, size: 0.13, sizeJitter: 0.5,
+      life: 3.2, lifeJitter: 0.4, drag: 3.2, gravity: 1.3 });
+  }
+}
+
+// 墙上的裂纹贴花
+const wallCracks = [];
+let crackTex = null;
+function wallCrack(P, N, size) {
+  if (!crackTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const hole = g.createRadialGradient(128, 128, 0, 128, 128, 46);
+    hole.addColorStop(0, 'rgba(40,36,32,.95)'); hole.addColorStop(0.55, 'rgba(70,64,58,.7)'); hole.addColorStop(1, 'rgba(90,84,76,0)');
+    g.fillStyle = hole; g.beginPath(); g.arc(128, 128, 46, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(30,26,22,.9)'; g.lineCap = 'round';
+    for (let k = 0; k < 11; k++) {
+      let x = 128, y = 128, a = k / 11 * Math.PI * 2 + Math.random() * 0.4, w = 3.2;
+      g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 9; s++) { a += (Math.random() - 0.5) * 0.7; x += Math.cos(a) * 13; y += Math.sin(a) * 13; g.lineWidth = w; g.lineTo(x, y); w *= 0.82; }
+      g.stroke();
+    }
+    crackTex = new THREE.CanvasTexture(c);
+    crackTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 2, size * 2), new THREE.MeshStandardMaterial({
+    map: crackTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  m.position.copy(P).addScaledVector(N, 0.01);
+  m.lookAt(P.x + N.x, P.y + N.y, P.z + N.z);
+  m.rotateZ(Math.random() * Math.PI * 2);
+  scene.add(m);
+  wallCracks.push(m);
+  while (wallCracks.length > 24) { const o = wallCracks.shift(); scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+}
+
+let handHudEl = null;
+function updateHandHud() {
+  if (!handHudEl) {
+    handHudEl = document.createElement('div');
+    handHudEl.style.cssText = 'position:fixed;left:24px;bottom:128px;z-index:25;pointer-events:none;'
+      + 'font:600 12px/1 system-ui,sans-serif;color:#ff8a7a;text-shadow:0 1px 3px #000;letter-spacing:1px';
+    document.body.appendChild(handHudEl);
+  }
+  const h = Math.round(player.hand || 0);
+  handHudEl.textContent = h > 0 ? `✋ 右手受伤 ${h}%${h >= 40 ? ' · 流血' : ''}（H 治疗）` : '';
+}
+function handInjury(amount, what) {
+  const a = amount * (0.8 + Math.random() * 0.4);
+  player.hand = Math.min(100, (player.hand || 0) + a);
+  player.hp = Math.max(0, player.hp - a * 0.35);
+  updateHpBar();
+  flashScreen(0.16);
+  if (actor) actor.handPain = 1;
+  const hb = actor && (actor.bones.forearmR && actor.bones.forearmR.children.find(c => c.isBone) || actor.bones.forearmR);
+  if (hb && player.hand > 25) {
+    const p = hb.getWorldPosition(_tk1);
+    bloodPS.emit({ x: p.x, y: p.y, z: p.z, spread: 1.2, count: 6 + (player.hand / 10 | 0), color: 0x8a0f12, colorJitter: 0.3,
+      size: 0.04, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.5, drag: 1.5, gravity: 11 });
+  }
+  updateHandHud();
+  log(`${what} — 右手受伤 ${Math.round(player.hand)}%`, 'warn');
+}
+
+// =========================================================================
+//  TELEKINESIS — 念力（十一的超能力；模型没到之前先挂在南希身上测试）
+//
+//   V 进入 / 退出念力模式：画面转绿、出现准星；
+//   左键：把前方最近的人举到半空（布娃娃，四肢下垂，活人会蹬腿挣扎）；
+//   再按左键：顺着视线抛出去。全身刚体带着速度和翻滚飞出，撞地 / 撞墙由
+//   Rapier 算，落地后按“飞出去多远 + 撞得多狠”算伤害：扔得越远伤得越重。
+//   没死的人躺一会儿会爬起来（并且记仇），死了的躺着，过一会儿淡出。
+//   飞出去的人撞到站着的路人，会把他也撞倒。
+// =========================================================================
+const TK = { on: false, held: null, cand: null, holdT: 0, holdDist: 3.6, t: 0, cool: 0, fx: null };
+const TK_RANGE = 22, TK_CONE = 0.8;
+const TK_FILTER = 'sepia(.42) hue-rotate(62deg) saturate(1.65) contrast(1.08) brightness(.93)';
+const TK_THROW = 19;          // m/s，抛出速度（顺着视线，再加一点上抛）
+const _tk1 = new THREE.Vector3(), _tk2 = new THREE.Vector3(), _tk3 = new THREE.Vector3();
+const _rq = new THREE.Quaternion(), _rp = new THREE.Vector3();
+const UPV = new THREE.Vector3(0, 1, 0);
+
+function tkOverlay() {
+  if (TK.fx) return TK.fx;
+  const vig = document.createElement('div');
+  vig.id = 'tkfx';
+  vig.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:24;opacity:0;transition:opacity .35s;'
+    + 'background:radial-gradient(ellipse at center, rgba(20,255,120,0) 40%, rgba(6,70,30,.5) 82%, rgba(0,30,12,.86) 100%);';
+  const lines = document.createElement('div');
+  lines.style.cssText = 'position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;'
+    + 'background:repeating-linear-gradient(0deg, rgba(150,255,190,.3) 0 1px, transparent 1px 3px)';
+  vig.appendChild(lines);
+  const ret = document.createElement('div');
+  ret.style.cssText = 'position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;'
+    + 'border:1.5px solid rgba(150,255,185,.85);box-shadow:0 0 10px rgba(80,255,140,.7), inset 0 0 6px rgba(80,255,140,.5);'
+    + 'pointer-events:none;z-index:27;opacity:0;transition:opacity .3s, transform .14s';
+  const hud = document.createElement('div');
+  hud.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:27;pointer-events:none;opacity:0;'
+    + 'transition:opacity .3s;font:600 14px/1.6 system-ui,sans-serif;letter-spacing:6px;color:#bfffd4;'
+    + 'text-shadow:0 0 12px rgba(60,255,140,.9);text-align:center;white-space:nowrap';
+  document.body.append(vig, ret, hud);
+  TK.fx = { vig, ret, hud };
+  return TK.fx;
+}
+function tkHud(sub) {
+  tkOverlay().hud.innerHTML = '念 力<br><span style="font-weight:400;font-size:11px;letter-spacing:1px;color:#97e6b3">'
+    + sub + '</span>';
+}
+function pulseReticle(scale = 1.5) {
+  const r = tkOverlay().ret;
+  r.style.transform = `scale(${scale})`;
+  setTimeout(() => { r.style.transform = ''; }, 140);
+}
+
+function toggleTK() { if (TK.on) exitTK(); else enterTK(); }
+function enterTK() {
+  if (!actor) return;
+  if (story.hero !== 'nancy') { log('念力目前只在南希身上测试（十一的模型还没到）', 'warn'); return; }
+  TK.on = true;
+  const fx = tkOverlay();
+  fx.vig.style.opacity = '1'; fx.ret.style.opacity = '1'; fx.hud.style.opacity = '1';
+  canvas.style.transition = 'filter .35s';
+  canvas.style.filter = TK_FILTER;
+  tkHud('左键 举起前方最近的人 · 再按左键 抛出 · V 退出');
+  log('念力模式：左键举起前方最近的人，再按左键抛出', 'warn');
+}
+function exitTK() {
+  if (TK.held) releaseHeld(null);
+  TK.on = false;
+  setTkGlow(null);
+  if (actor && actor.motion) actor.motion.setOverlay(null);
+  if (TK.fx) { TK.fx.vig.style.opacity = '0'; TK.fx.ret.style.opacity = '0'; TK.fx.hud.style.opacity = '0'; }
+  canvas.style.filter = '';
+}
+
+// 前方最近的人：视线左右约 ±37° 以内、22 m 以内，距离为主、偏离视线越多越不优先
+function tkPick() {
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  let best = null, bestScore = Infinity;
+  for (const n of npcs) {
+    if (n.gone || n.rising || (n.dead && !n.rag) || n === TK.held) continue;
+    const p = n.rag ? n.rag.center(_tk1) : _tk1.copy(n.root.position);
+    const dx = p.x - state.pos.x, dz = p.z - state.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > TK_RANGE || d < 0.3) continue;
+    const dot = (dx * fx + dz * fz) / d;
+    if (dot < TK_CONE) continue;
+    const score = d * (1 + (1 - dot) * 4);
+    if (score < bestScore) { bestScore = score; best = n; }
+  }
+  return best;
+}
+function paintEmissive(n, r, g, b) {
+  n && n.mesh.traverse?.(o => { if (o.material && o.material.emissive) o.material.emissive.setRGB(r, g, b); });
+}
+function setTkGlow(n) {
+  if (TK.cand === n) return;
+  if (TK.cand) paintEmissive(TK.cand, 0, 0, 0);
+  TK.cand = n;
+}
+
+function tkClick() {
+  if (!TK.on || !actor || TK.cool > 0) return;
+  TK.cool = 0.25;
+  if (TK.held) { throwHeld(); return; }
+  const n = tkPick();
+  if (!n) { log('前方没有可以举起的人'); pulseReticle(0.7); return; }
+  liftNPC(n);
+}
+
+function makeRagdollFor(n, tone) {
+  if (n.gun) dropGun(n);
+  n.root.updateMatrixWorld(true);
+  const rag = createRagdoll(n.root, n.bones, { tone });
+  if (!rag) return null;
+  // 皮肤的包围球按站立位置算，人被扔远了会被视锥剔掉
+  n.mesh.traverse?.(o => { if (o.isMesh) o.frustumCulled = false; });
+  n.rag = rag;
+  n.rising = null; n.stagger = 0; n.vel.set(0, 0, 0);
+  n.ragT = 0; n.restT = 0; n.impactPeak = 0;
+  return rag;
+}
+
+function liftNPC(n) {
+  if (!n.rag && !makeRagdollFor(n, 0.5)) { log('这个人没法用念力举起（骨架不全）', 'err'); return; }
+  n.ragState = 'held'; n.ragT = 0;
+  TK.held = n; TK.holdT = 0;
+  const c = n.rag.center(_tk1);
+  TK.holdDist = THREE.MathUtils.clamp(Math.hypot(c.x - state.pos.x, c.z - state.pos.z) * 0.6, 2.8, 4.2);
+  setTkGlow(n);
+  if (actor.motion) { actor.motion.cancel(); actor.motion.setOverlay('tk_hold'); }
+  shake = Math.max(shake, 0.2);
+  pulseReticle(1.6);
+  sparkPS.emit({ x: c.x, y: c.y, z: c.z, spread: 2.2, count: 40, color: 0x8dffb4, colorJitter: 0.25,
+    size: 0.06, sizeJitter: 0.8, life: 0.7, lifeJitter: 0.5, drag: 2.5, gravity: -1.2 });
+  const gx = n.root.position.x, gz = n.root.position.z;
+  dustPS.emit({ x: gx, y: surfaceY(gx, gz) + 0.05, z: gz, spread: 2.4, count: 24, color: 0x8b8270,
+    colorJitter: 0.15, size: 0.16, sizeJitter: 0.6, life: 0.8, lifeJitter: 0.5, drag: 2.8, gravity: -0.3 });
+  tkHud('再按左键 抛出 · 抬高视角扔得更远 · V 放下');
+  log(n.dead ? '念力：举起了尸体' : '念力：把人举到了半空 — 再按左键抛出', 'warn');
+}
+
+// 托举点：南希前方 holdDist，0.9 秒慢慢升到离地约 1 m，跟着视角上下
+function tkHoldTarget(out) {
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  let d = TK.holdDist;
+  for (let k = 0; k < 6 && collides(state.pos.x + fx * d, state.pos.z + fz * d); k++) d *= 0.8;
+  const x = state.pos.x + fx * d, z = state.pos.z + fz * d;
+  const lift = Math.min(1, TK.holdT / 0.9), e = lift * lift * (3 - 2 * lift);
+  const aim = THREE.MathUtils.clamp(Math.sin(state.pitch + 0.08) * d, -0.5, 1.8);
+  const y = state.pos.y + 0.95 + e * (1.05 + aim) + Math.sin(TK.holdT * 1.7) * 0.06;
+  return out.set(x, Math.max(y, surfaceY(x, z) + 0.95), z);
+}
+
+// 被举着的活人：蹬腿、乱抓（马达目标按角色轴：髋 / 肩 [前后, 扭转, 左右]，膝 / 肘一个角）
+function struggleTargets(t) {
+  const s1 = Math.sin(t * 7.3), s2 = Math.sin(t * 7.3 + 2.1), s3 = Math.sin(t * 4.1), s4 = Math.sin(t * 4.1 + 1.4);
+  return {
+    thighL: [-0.5 + 0.55 * s1, 0, 0.14], thighR: [-0.5 + 0.55 * s2, 0, -0.14],
+    shinL: [0.75 + 0.55 * s2], shinR: [0.75 + 0.55 * s1],
+    armL: [-0.95 + 0.7 * s3, 0, 0.55 + 0.3 * s4], armR: [-0.95 + 0.7 * s4, 0, -0.55 - 0.3 * s3],
+    foreL: [-1.15 + 0.45 * s4], foreR: [-1.15 + 0.45 * s3],
+    head: [-0.25 + 0.25 * s3, 0.45 * s4, 0],
+  };
+}
+
+function releaseHeld(vel, spin) {
+  const n = TK.held;
+  if (!n) return;
+  TK.held = null;
+  n.ragState = 'flying'; n.ragT = 0; n.restT = 0; n.impactPeak = 0;
+  n.relPos = n.rag.center(new THREE.Vector3());
+  n.rag.setTone(n.dead ? 0 : 0.1);
+  if (vel) n.rag.setVelocity(vel, spin);
+  setTkGlow(null);
+  if (actor && actor.motion) actor.motion.setOverlay(null);
+  if (TK.on) tkHud('左键 举起前方最近的人 · 再按左键 抛出 · V 退出');
+}
+
+function throwHeld() {
+  const n = TK.held;
+  if (!n) return;
+  const dir = camera.getWorldDirection(_tk1);
+  const v = _tk2.copy(dir).multiplyScalar(TK_THROW);
+  v.y += 4.2;
+  // 往前翻滚：ω = up × 前进方向
+  const h = Math.hypot(dir.x, dir.z) || 1;
+  const spin = _tk3.set(dir.z / h, (Math.random() - 0.5) * 2.4, -dir.x / h);
+  const sm = 2.5 + Math.random() * 2.5;
+  spin.x *= sm; spin.z *= sm;
+  releaseHeld(v.clone(), spin.clone());
+  if (actor.motion) actor.motion.play('push');
+  shake = Math.max(shake, 0.42);
+  pulseReticle(1.9);
+  canvas.style.filter = TK_FILTER + ' brightness(1.45) saturate(1.3)';
+  setTimeout(() => { if (TK.on) canvas.style.filter = TK_FILTER; }, 110);
+  const c = n.relPos;
+  sparkPS.emit({ x: c.x, y: c.y, z: c.z, dir, spread: 3, count: 60, color: 0x9dffbf, colorJitter: 0.25,
+    size: 0.07, sizeJitter: 0.8, life: 0.55, lifeJitter: 0.5, drag: 2.2, gravity: -0.6 });
+  // 脚下一圈冲击波扬尘
+  const gy = surfaceY(state.pos.x, state.pos.z);
+  dustPS.emit({ x: state.pos.x + dir.x, y: gy + 0.05, z: state.pos.z + dir.z, spread: 3.2, count: 26, color: 0x8b8270,
+    colorJitter: 0.15, size: 0.18, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.5, drag: 3, gravity: -0.25 });
+  log('念力：抛出！', 'warn');
+}
+
+// 物理步进之前：托举力、肌肉马达
+function updateTK(dt) {
+  TK.t += dt;
+  if (TK.cool > 0) TK.cool -= dt;
+  if (TK.on && (story.busy || cine || !actor)) exitTK();
+  const held = TK.held;
+  if (held && held.rag) {
+    TK.holdT += dt;
+    held.rag.hold(tkHoldTarget(_tk2), UPV, dt, 1);
+    if (!held.dead) held.rag.setTone(0.55, struggleTargets(held.ragT || 0));
+    if (Math.random() < 0.7) {
+      const c = held.rag.center(_tk3);
+      sparkPS.emit({ x: c.x + (Math.random() - 0.5) * 0.7, y: c.y + (Math.random() - 0.5) * 1.1, z: c.z + (Math.random() - 0.5) * 0.7,
+        spread: 0.5, count: 2, color: 0x86ffae, colorJitter: 0.25, size: 0.05, sizeJitter: 0.6,
+        life: 0.6, lifeJitter: 0.4, drag: 1.5, gravity: -0.9 });
+    }
+  }
+  if (TK.on && !TK.held) setTkGlow(tkPick());
+  if (TK.on) {
+    const n = TK.held || TK.cand;
+    if (n) {
+      // 淡淡的绿色光晕，别把皮肤和衣服的贴图冲成一片青色
+      const k = TK.held ? 0.11 + 0.04 * Math.sin(TK.t * 9) : 0.06 + 0.04 * Math.sin(TK.t * 6);
+      paintEmissive(n, 0.02 * k, k, 0.3 * k);
+    }
+  }
+}
+
+// 物理步进之后：刚体 → 骨骼；撞击特效 / 伤害；落定、爬起、死亡淡出
+function syncRagdolls(dt) {
+  // 过场 / 自由镜头时玩家不走，物理没推进：有布娃娃或碎块就自己补一步
+  if (!physics.consumeStepped() && physReady && (debrisCount() || player.rag || npcs.some(n => n.rag))) physics.stepWorld(dt);
+  updateDebris(scene, dt);
+  if (player.rag) {
+    player.rag.sync();
+    const imp = player.rag.impacts();
+    if (imp && imp.dv > 4) {
+      const p = imp.pos, gy = surfaceY(p.x, p.z);
+      dustPS.emit({ x: p.x, y: gy + 0.05, z: p.z, spread: 1 + imp.dv * 0.12, count: Math.min(24, imp.dv * 2) | 0, color: 0x8f8474,
+        colorJitter: 0.2, size: 0.14, sizeJitter: 0.7, life: 0.8, lifeJitter: 0.5, drag: 2.6, gravity: -0.35 });
+      shake = Math.max(shake, Math.min(0.3, imp.dv * 0.03));
+    }
+  }
+  for (const n of npcs) {
+    if (!n.rag) continue;
+    n.ragT = (n.ragT || 0) + dt;
+    n.rag.sync();
+    const imp = n.rag.impacts();
+    const st = n.ragState;
+    if (st !== 'held' && imp && imp.dv > 4.5) ragImpact(n, imp);
+    if (st === 'flying') {
+      if (imp) n.impactPeak = Math.max(n.impactPeak || 0, imp.dv);
+      const v = n.rag.linvel(_tk2);
+      if (v.length() > 5.5) knockOthers(n, n.rag.center(_tk1), v);
+      n.restT = n.rag.resting(0.35) ? (n.restT || 0) + dt : 0;
+      if (n.restT > 0.45 || n.ragT > 9) settleThrown(n);
+    } else if (st === 'down') {
+      n.downT += dt;
+      if (n.downT > 2.2 && n.rag.resting(0.6)) beginGetUp(n);
+    } else if (st === 'dead') {
+      n.deadT += dt;
+      if (n.deadT > 9) {
+        const f = Math.min(1, (n.deadT - 9) / 1.5);
+        n.mesh.traverse?.(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 1 - f; } });
+        if (f >= 1) { n.rag.destroy(); n.rag = null; n.ragState = null; n.gone = true; n.root.visible = false; }
+      }
+    }
+  }
+  for (let i = bloodPools.length - 1; i >= 0; i--) {
+    const b = bloodPools[i];
+    b.t += dt;
+    b.m.scale.setScalar(Math.max(0.05, b.size * (1 - Math.exp(-b.t * 0.7))));
+  }
+}
+
+function ragImpact(n, imp) {
+  const k = imp.dv;
+  const flying = n.ragState === 'flying';
+  const p = imp.pos;
+  const gy = surfaceY(p.x, p.z);
+  const nearGround = p.y - gy < 0.5;
+  // 撞到树：树晃、掉叶子、崩树皮；撞到墙：崩墙渣、留裂纹
+  if (k > 7 && !nearGround) {
+    let tree = null;
+    for (const t of treeSpots) if (Math.hypot(t.x - p.x, t.z - p.z) < (t.radius || 0.3) + 0.55) { tree = t; break; }
+    const hit = !tree && physReady && imp.dir.lengthSq() > 1
+      ? physics.castStatic(p.x, p.y, p.z, ...imp.dir.clone().normalize().toArray(), 0.8) : null;
+    const N = hit ? new THREE.Vector3(hit.nx, hit.ny, hit.nz) : imp.dir.clone().normalize().negate();
+    if (tree) {
+      woodland.shake?.(tree.x, tree.z, imp.dir.x, imp.dir.z, Math.min(0.16, k * 0.008));
+      leafFall(tree, Math.min(60, k * 3) | 0);
+      spawnDebris(scene, p, N, 'bark', Math.min(14, k * 0.7) | 0, { speed: k * 0.25 });
+    } else if (hit) {
+      const P = new THREE.Vector3(hit.x, hit.y, hit.z);
+      spawnDebris(scene, P, N, 'concrete', Math.min(22, k * 1.1) | 0, { speed: k * 0.3 });
+      if (k > 11) wallCrack(P, N, Math.min(0.75, 0.2 + k * 0.025));
+    }
+  }
+  dustPS.emit({ x: p.x, y: nearGround ? gy + 0.06 : p.y, z: p.z, spread: 1 + k * 0.16, count: Math.min(42, 5 + k * 2.2) | 0,
+    color: 0x8f8474, colorJitter: 0.2, size: 0.15, sizeJitter: 0.7, life: 0.9, lifeJitter: 0.5, drag: 2.6, gravity: -0.35 });
+  if (k > 9 && !n.dead) {
+    const dir = _tk3.set(imp.dir.x, Math.abs(imp.dir.y) * 0.3 + 1, imp.dir.z).normalize();
+    bloodPS.emit({ x: p.x, y: p.y + 0.08, z: p.z, dir, spread: 3.6, count: Math.min(70, (k - 7) * 6) | 0,
+      color: 0x7d0c10, colorJitter: 0.35, size: 0.075, sizeJitter: 0.9, life: 0.8, lifeJitter: 0.6, drag: 1.5, gravity: 12 });
+  }
+  const dist = camera.position.distanceTo(p);
+  shake = Math.max(shake, Math.min(0.55, k * 0.035) * THREE.MathUtils.clamp(1 - dist / 30, 0, 1));
+  if (k > 13 && flying) hitStop = Math.max(hitStop, 0.035);
+}
+
+function settleThrown(n) {
+  const c = n.rag.center(_tk1);
+  const rel = n.relPos || c;
+  const dist = Math.hypot(c.x - rel.x, c.z - rel.z);
+  // 伤害 = 飞出去的距离（主要）+ 最狠那一下撞击（砸地 / 撞墙）
+  const dmg = Math.round(dist * 3.2 + Math.max(0, (n.impactPeak || 0) - 9) * 2.6);
+  const wasDead = n.dead;
+  if (!wasDead) n.hp -= dmg;
+  n.lastThrow = { dist: +dist.toFixed(2), dmg, peak: +(n.impactPeak || 0).toFixed(1), dead: wasDead || n.hp <= 0 };
+  n.impactPeak = 0;
+  if (wasDead || n.hp <= 0) {
+    if (!wasDead) log(`飞出 ${dist.toFixed(1)} m · 伤害 ${dmg} · 摔死了`, 'warn');
+    n.hp = 0; n.dead = true; n.hostile = false;
+    n.ragState = 'dead'; n.deadT = 0;
+    n.rag.setTone(0);
+    if (!wasDead) bloodPool(c, 1.1 + Math.random() * 0.5);
+  } else {
+    log(`飞出 ${dist.toFixed(1)} m · 伤害 ${dmg} · 剩余体力 ${Math.max(0, Math.round(n.hp))}`, 'warn');
+    n.ragState = 'down'; n.downT = 0; n.hostile = true;
+    n.rag.setTone(0.06);
+    if (dmg > 30) bloodPool(c, 0.5 + Math.random() * 0.3);
+  }
+}
+
+// 飞出去的人撞到站着的路人：把他也撞飞（动量分一部分过去）
+function knockOthers(n, c, v) {
+  for (const m of npcs) {
+    if (m === n || m.rag || m.dead || m.gone || m.rising) continue;
+    const dx = m.root.position.x - c.x, dz = m.root.position.z - c.z;
+    if (Math.hypot(dx, dz) > 0.7) continue;
+    const h = c.y - m.root.position.y;
+    if (h < 0 || h > 1.9) continue;
+    if (!makeRagdollFor(m, 0.15)) continue;
+    m.ragState = 'flying'; m.hostile = true;
+    m.relPos = m.rag.center(new THREE.Vector3());
+    m.impactPeak = v.length() * 0.8;
+    const hv = Math.hypot(v.x, v.z) || 1;
+    m.rag.setVelocity({ x: v.x * 0.55, y: Math.max(1.6, v.y * 0.4), z: v.z * 0.55 },
+      { x: (v.z / hv) * 3, y: (Math.random() - 0.5) * 2, z: (-v.x / hv) * 3 });
+    n.rag.scaleVelocity(0.6);
+    bloodPS.emit({ x: c.x, y: c.y, z: c.z, dir: _tk3.copy(v).normalize(), spread: 3, count: 30,
+      color: 0x7d0c10, colorJitter: 0.35, size: 0.07, sizeJitter: 0.9, life: 0.7, lifeJitter: 0.5, drag: 1.6, gravity: 12 });
+    shake = Math.max(shake, 0.3);
+    log('撞倒了另一个路人！', 'warn');
+  }
+}
+
+// 摔倒后爬起来：布娃娃最后的姿态作为起点，1.25 秒内过渡回动捕待机
+function beginGetUp(n) {
+  const rag = n.rag;
+  const order = ['pelvis', 'abdomen', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR'];
+  const list = order.map(k => rag.parts[k].bone);
+  rag.sync();
+  const worlds = list.map(b => b.matrixWorld.clone());
+  const pel = rag.pos('pelvis', new THREE.Vector3()), head = rag.pos('head', new THREE.Vector3());
+  const yaw = Math.atan2(head.x - pel.x, head.z - pel.z);   // 朝头那边爬起来
+  rag.destroy();
+  n.rag = null; n.ragState = null;
+  n.root.position.set(pel.x, surfaceY(pel.x, pel.z), pel.z);
+  n.root.rotation.set(0, yaw, 0);
+  n.root.updateMatrixWorld(true);
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const q0 = [];
+  let p0 = null;
+  list.forEach((b, i) => {
+    m.copy(b.parent.matrixWorld).invert().multiply(worlds[i]);
+    const q = new THREE.Quaternion();
+    m.decompose(p, q, s);
+    b.quaternion.copy(q);
+    if (i === 0) { b.position.copy(p); p0 = p.clone(); }
+    b.updateMatrixWorld(true);
+    q0.push(q);
+  });
+  n.rising = { t: 0, dur: 1.25, list, q0, p0 };
+  n.vel.set(0, 0, 0); n.stagger = 0;
+}
+function applyRising(n, dt) {
+  const r = n.rising;
+  r.t += dt;
+  const x = Math.min(1, r.t / r.dur), e = x * x * (3 - 2 * x);
+  r.list.forEach((b, i) => b.quaternion.slerpQuaternions(r.q0[i], _rq.copy(b.quaternion), e));
+  r.list[0].position.lerpVectors(r.p0, _rp.copy(r.list[0].position), e);
+  if (x >= 1) n.rising = null;
+}
+
+// =========================================================================
+//  GUNFIGHT — 测试：一个朝南希开枪的枪手（G 生成 / 移除）
+//
+//   枪手：保持 6–22 m 距离，举枪（aim_pistol 动捕，上半身叠在走路上）、
+//   瞄准 0.55 秒后点射 2–4 发，12 发一个弹匣，打空换弹 2.2 秒。精度随南希的
+//   移动速度、距离变化：站着不动很容易被打中，跑起来就难多了。
+//   每一枪：枪口火光 + 点光源照亮周围、枪口烟、抛壳（黄铜刚体，落地叮当响）、
+//   曳光、套筒后坐；枪声按声速延迟（远处先看到火光后听到）。
+//   子弹是逐段射线：先测南希身上 11 段胶囊（头 / 躯干 / 上臂 / 前臂 / 大腿 /
+//   小腿），再测路人、树干网格、墙和地面，取最近的。
+//   打中南希：按部位扣血（头 55 / 躯干 22 / 腿 13 / 手臂 11），入口血雾、出口
+//   喷血，身后的墙 / 地上溅血；身体按中弹部位和方向抽一下，腿中弹会瘸；屏幕
+//   红闪 + 指向枪手的受击方向提示；血少时屏幕边缘发红。血打空 → 南希变成
+//   布娃娃倒地，枪手停火，按 H 复活。
+//   打中墙 / 地 / 树：火星、墙渣 / 土块 / 树皮、弹孔贴花、偶尔跳弹声。
+//   子弹从镜头边上飞过会有“啪”的破空声。
+// =========================================================================
+const gunLog = [];
+const _g1 = new THREE.Vector3(), _g2 = new THREE.Vector3(), _g3 = new THREE.Vector3();
+const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion();
+
+function toggleGunman() {
+  const existing = npcs.filter(n => n.isGunman);
+  if (existing.length) {
+    for (const n of existing) removeNPC(n);
+    log('测试：枪手已移除');
+    return null;
+  }
+  return spawnGunman(16);
+}
+function removeNPC(n) {
+  if (TK.held === n) TK.held = null;
+  if (TK.cand === n) TK.cand = null;
+  if (n.rag) { n.rag.destroy(); n.rag = null; }
+  if (n.gun) { scene.remove(n.gun.mesh); n.gun = null; }
+  scene.remove(n.root);
+  if (n.motion) n.motion.mixer.stopAllAction();
+  npcs.splice(npcs.indexOf(n), 1);
+}
+function spawnGunman(d = 16, side = 0) {
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  const open = findOpenGround(state.pos.x + fx * d + Math.cos(state.yaw) * side, state.pos.z + fz * d - Math.sin(state.yaw) * side);
+  const n = new NPC(open.x, open.z);
+  n.root.rotation.y = Math.atan2(state.pos.x - open.x, state.pos.z - open.z);
+  n.isGunman = true;
+  n.hostile = true;
+  n.wanderT = 1e9;
+  const mesh = makePistol();
+  scene.add(mesh);
+  const hand = (n.bones.forearmR && n.bones.forearmR.children.find(c => c.isBone)) || n.bones.forearmR;
+  n.gun = { mesh, hand, cd: 0.9, aimT: 0, ammo: 12, burst: 3, reloading: 0, kick: 0, aiming: false,
+    los: true, losT: 0, first: true, shots: 0, hits: 0 };
+  npcs.push(n);
+  log(`测试：枪手出现在前方 ${d} m — 他会朝你开枪（再按 G 移除，H 治疗 / 复活）`, 'warn');
+  return n;
+}
+
+// 枪从手里掉下去：变成刚体，带着手的速度飞出去
+function dropGun(n) {
+  const g = n.gun;
+  if (!g) return;
+  n.gun = null;
+  if (n.motion) n.motion.setOverlay(null);
+  const v = n.vel || _g1.set(0, 0, 0);
+  spawnProp(scene, g.mesh, g.mesh.userData.halfExtents,
+    { x: v.x * 0.5 + (Math.random() - 0.5) * 2, y: 1.5 + Math.random(), z: v.z * 0.5 + (Math.random() - 0.5) * 2 },
+    { x: (Math.random() - 0.5) * 12, y: (Math.random() - 0.5) * 12, z: (Math.random() - 0.5) * 12 }, 1400, 60);
+}
+
+function nancyAimPoint(out) {
+  if (actor && actor.bones.chest && !player.rag) return actor.bones.chest.getWorldPosition(out);
+  return out.set(state.pos.x, state.pos.y + 1.2, state.pos.z);
+}
+
+function gunmanThink(n, dt, dx, dz, dist) {
+  const G = n.gun;
+  G.cd -= dt;
+  G.kick = Math.max(0, G.kick - dt * 9);
+  // 刚复活的 2.5 秒枪手不开火（不然一站起来又被打倒）
+  const alive = !player.down && !(player.invulnT > 0) && actor && !cine && !story.busy;
+  // 视线：每 0.25 s 用物理射线查一次，中间隔着墙 / 树就不开枪
+  G.losT -= dt;
+  if (G.losT <= 0 && alive) {
+    G.losT = 0.25;
+    const h = n.root.position;
+    const t = nancyAimPoint(_g1);
+    const o = _g2.set(h.x, h.y + 1.45, h.z);
+    const dir = _g3.copy(t).sub(o);
+    const L = dir.length();
+    dir.normalize();
+    const hit = physics.castStatic(o.x, o.y, o.z, dir.x, dir.y, dir.z, L);
+    G.los = !hit || hit.toi > L - 0.4;
+  }
+  const canSee = alive && G.los && dist < 40;
+  let wx = 0, wz = 0;
+  if (!alive) { /* 人倒了，停火、站着 */ }
+  else if (!canSee || dist > 22) { wx = dx / dist; wz = dz / dist; }     // 走过去
+  else if (dist < 6) { wx = -dx / dist * 0.7; wz = -dz / dist * 0.7; }   // 太近了往后退
+  if (G.reloading > 0) {
+    G.reloading -= dt;
+    if (G.reloading <= 0) { G.ammo = 12; G.aimT = 0; }
+  }
+  G.aiming = canSee && dist <= 24 && G.reloading <= 0;
+  G.aimT = G.aiming ? G.aimT + dt : 0;
+  if (n.motion) n.motion.setOverlay(G.aiming ? 'aim_pistol' : null);
+  // 身体正对着人才开枪
+  let dy = Math.atan2(dx, dz) - n.root.rotation.y;
+  while (dy > Math.PI) dy -= Math.PI * 2;
+  while (dy < -Math.PI) dy += Math.PI * 2;
+  if (G.aiming && G.aimT > 0.55 && G.cd <= 0 && Math.abs(dy) < 0.2 && (!n.motion || n.motion.overlayWeight > 0.8)) {
+    fireShot(n, dist);
+    G.ammo--; G.burst--;
+    if (G.burst <= 0) { G.burst = 2 + (Math.random() * 3 | 0); G.cd = 0.9 + Math.random() * 0.9; }
+    else G.cd = 0.26 + Math.random() * 0.22;
+    if (G.ammo <= 0) {
+      G.reloading = 2.2;
+      sfx.reload(camera.position.distanceTo(n.root.position));
+      log('枪手在换弹匣 — 现在冲上去！');
+    }
+  }
+  return { x: wx, z: wz };
+}
+
+// 动画之后：枪放到右手里，枪口指向南希（举枪时），否则顺着前臂垂着
+function updateGunPose(n, dt) {
+  const G = n.gun;
+  if (!G || !G.hand) return;
+  n.root.updateMatrixWorld(true);
+  const hp = G.hand.getWorldPosition(_g1);
+  const fp = n.bones.forearmR.getWorldPosition(_g2);
+  const handDir = _g3.copy(hp).sub(fp).normalize();
+  const aw = n.motion ? n.motion.overlayWeight : (G.aiming ? 1 : 0);
+  const fwd = new THREE.Vector3();
+  if (aw > 0.01) {
+    const t = nancyAimPoint(new THREE.Vector3());
+    fwd.copy(t).sub(hp).normalize().lerp(handDir, 1 - aw).normalize();
+  } else fwd.copy(handDir);
+  // 后坐：枪口往上跳，然后回落
+  if (G.kick > 0) { fwd.y += G.kick * 0.6; fwd.normalize(); }
+  const up = new THREE.Vector3(0, 1, 0);
+  if (Math.abs(fwd.y) > 0.95) up.set(0, 0, 1);
+  const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
+  up.crossVectors(fwd, right).normalize();
+  _gm.makeBasis(right, up, fwd);
+  G.mesh.quaternion.setFromRotationMatrix(_gm);
+  G.mesh.position.copy(hp).addScaledVector(handDir, 0.07).addScaledVector(up, -0.01);
+  G.mesh.updateMatrixWorld(true);
+}
+
+// 射线 vs 胶囊（线段 a-b，半径 r），返回射线上的进入距离或 null
+function rayCapsule(o, d, a, b, r, maxT) {
+  const vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z;
+  const wx = o.x - a.x, wy = o.y - a.y, wz = o.z - a.z;
+  const B = d.x * vx + d.y * vy + d.z * vz, C = vx * vx + vy * vy + vz * vz;
+  const D = d.x * wx + d.y * wy + d.z * wz, E = vx * wx + vy * wy + vz * wz;
+  const den = C - B * B;
+  let tc = den > 1e-9 ? (E - B * D) / den : 0;
+  tc = C > 1e-9 ? Math.min(1, Math.max(0, tc)) : 0;
+  const sc = Math.max(0, tc * B - D);
+  if (sc > maxT) return null;
+  const px = o.x + d.x * sc - (a.x + vx * tc), py = o.y + d.y * sc - (a.y + vy * tc), pz = o.z + d.z * sc - (a.z + vz * tc);
+  const dist2 = px * px + py * py + pz * pz;
+  if (dist2 > r * r) return null;
+  return Math.max(0, sc - Math.sqrt(r * r - dist2));
+}
+
+// 南希身上的命中区（每发子弹现算，跟着当帧动画走）
+function nancyHitZones() {
+  const B = actor.bones;
+  const W = k => B[k] ? B[k].getWorldPosition(new THREE.Vector3()) : null;
+  const child = k => { const c = B[k] && B[k].children.find(x => x.isBone); return c ? c.getWorldPosition(new THREE.Vector3()) : null; };
+  const head = W('head'), neck = W('neck') || W('chest');
+  const top = head.clone().add(head.clone().sub(neck).normalize().multiplyScalar(0.17));
+  const Z = [
+    ['head', head, top, 0.105],
+    ['torso', W('hips'), neck, 0.165],
+  ];
+  for (const S of ['L', 'R']) {
+    const arm = W('arm' + S), fore = W('forearm' + S), hand = child('forearm' + S) || fore;
+    const thigh = W('thigh' + S), shin = W('shin' + S), foot = W('foot' + S) || shin;
+    Z.push(['arm', arm, fore, 0.055, S], ['arm', fore, hand, 0.045, S], ['leg', thigh, shin, 0.085, S], ['leg', shin, foot, 0.062, S]);
+  }
+  return Z.filter(z => z[1] && z[2]);
+}
+
+// 一发子弹：返回最近的命中
+function traceBullet(o, d, maxT, shooter) {
+  let best = { t: maxT, type: 'none' };
+  // 1) 静态世界（Rapier）：树的碰撞盒比树干粗，打到盒子时再精确测一次树干网格，没打到就穿过去继续
+  let from = o.clone(), left = maxT, travelled = 0;
+  for (let k = 0; k < 4 && left > 0.05; k++) {
+    const h = physics.castStatic(from.x, from.y, from.z, d.x, d.y, d.z, left);
+    if (!h) break;
+    let tree = null;
+    for (const t of treeSpots) if (Math.hypot(t.x - h.x, t.z - h.z) < (t.radius || 0.3) + 0.25 && h.y < (t.y || 0) + 3.2) { tree = t; break; }
+    if (tree) {
+      const tr = trunkRay(from.x, from.y, from.z, d, h.toi + 1.2, false);
+      if (tr) {
+        const t = travelled + tr.dist;
+        if (t < best.t) best = { t, type: 'tree', normal: tr.normal, tree };
+        break;
+      }
+      // 擦着树过去了：从盒子另一边接着测
+      const skip = h.toi + 2 * ((tree.radius || 0.3) + 0.1);
+      from.addScaledVector(d, skip); travelled += skip; left -= skip;
+      continue;
+    }
+    const t = travelled + h.toi;
+    if (t < best.t) best = { t, type: h.ny > 0.6 ? 'ground' : 'wall', normal: new THREE.Vector3(h.nx, h.ny, h.nz) };
+    break;
+  }
+  // 2) 南希
+  if (actor && !player.rag) {
+    for (const [part, a, b, r, side] of nancyHitZones()) {
+      const t = rayCapsule(o, d, a, b, r, best.t);
+      if (t != null && t < best.t) best = { t, type: 'player', part, side };
+    }
+  }
+  // 3) 其他路人（站着的）
+  for (const n of npcs) {
+    if (n === shooter || n.gone || n.rag || n.dead) continue;
+    const p = n.root.position;
+    const t = rayCapsule(o, d, _g1.set(p.x, p.y + 0.2, p.z), _g2.set(p.x, p.y + 1.5, p.z), 0.21, best.t);
+    if (t != null && t < best.t) best = { t, type: 'npc', npc: n };
+  }
+  best.point = o.clone().addScaledVector(d, best.t);
+  return best;
+}
+
+function gaussian() { let u = 0; while (u === 0) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); }
+function camPan(p) {
+  const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+  const dx = p.x - camera.position.x, dz = p.z - camera.position.z;
+  const L = Math.hypot(dx, dz) || 1;
+  return (dx * rx + dz * rz) / L * 0.8;
+}
+
+function fireShot(n, dist) {
+  const G = n.gun;
+  const muzzle = G.mesh.userData.muzzle.getWorldPosition(new THREE.Vector3());
+  const target = nancyAimPoint(new THREE.Vector3());
+  // 精度（弧度标准差）：基础 0.55°，南希跑起来 +1.7°，第一枪 +0.8°，远了略差
+  const mv = Math.hypot(state.vel.x, state.vel.z) / RUN;
+  const sigma = 0.0096 + 0.03 * mv + (G.first ? 0.014 : 0) + 0.0025 * dist / 10;
+  const dir = target.sub(muzzle).normalize();
+  const r = new THREE.Vector3().crossVectors(dir, UPV).normalize();
+  const u = new THREE.Vector3().crossVectors(r, dir).normalize();
+  dir.addScaledVector(r, gaussian() * sigma).addScaledVector(u, gaussian() * sigma * 0.8).normalize();
+  const hit = traceBullet(muzzle, dir, 150, n);
+  G.first = false; G.shots++; G.kick = 0.38;
+
+  // ---- 枪口
+  muzzleFlash(muzzle, dir);
+  dustPS.emit({ x: muzzle.x, y: muzzle.y, z: muzzle.z, dir, spread: 0.5, count: 7, color: 0xb9b6ae, colorJitter: 0.1,
+    size: 0.09, sizeJitter: 0.5, life: 1.3, lifeJitter: 0.4, drag: 2.6, gravity: -0.35 });
+  sparkPS.emit({ x: muzzle.x, y: muzzle.y, z: muzzle.z, dir, spread: 1.2, count: 5, color: 0xffb35a, colorJitter: 0.2,
+    size: 0.025, sizeJitter: 0.5, life: 0.08, lifeJitter: 0.4, drag: 4, gravity: 0 });
+  // 抛壳：从枪的右侧抛壳窗往右上方甩出去
+  const port = G.mesh.userData.port.getWorldPosition(new THREE.Vector3());
+  const gr = new THREE.Vector3(1, 0, 0).applyQuaternion(G.mesh.quaternion);
+  spawnDebris(scene, port, gr, 'brass', 1, { speed: 2.4, vel: new THREE.Vector3(0, 1.4, 0).addScaledVector(dir, -0.4), spin: 70 });
+  const camD = camera.position.distanceTo(muzzle);
+  sfx.gunshot(camD, camPan(muzzle));
+  sfx.casing(camD);
+  tracer(muzzle, hit.point);
+
+  // 子弹从镜头旁边飞过：破空声
+  if (hit.type !== 'player') {
+    const c = camera.position;
+    const tc = Math.max(0, Math.min(hit.t, _g1.copy(c).sub(muzzle).dot(dir)));
+    const near = _g2.copy(muzzle).addScaledVector(dir, tc).distanceTo(c);
+    if (near < 1.8 && tc < hit.t - 0.5) sfx.crack(camPan(hit.point));
+  }
+
+  const rec = { t: +gameTime.toFixed(2), d: +dist.toFixed(1), type: hit.type, part: hit.part || null, dmg: 0 };
+  impactAt(hit, dir, rec);
+  gunLog.push(rec);
+  if (gunLog.length > 200) gunLog.shift();
+}
+
+function impactAt(hit, dir, rec) {
+  const P = hit.point, N = hit.normal;
+  const camD = camera.position.distanceTo(P);
+  if (hit.type === 'player') { bulletHitsNancy(hit, dir, rec); return; }
+  if (hit.type === 'npc') {
+    hit.npc.hurt(P, dir, 38 + Math.random() * 10);
+    bloodSplatBehind(P, dir);
+    sfx.flesh(camD);
+    return;
+  }
+  if (hit.type === 'none') return;
+  if (hit.type === 'ground') {
+    dustPS.emit({ x: P.x, y: P.y + 0.02, z: P.z, dir: _g1.set(-dir.x * 0.4, 1, -dir.z * 0.4).normalize(), spread: 1.6, count: 14,
+      color: 0x6b5a44, colorJitter: 0.2, size: 0.07, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.4, drag: 2.2, gravity: 7 });
+    dustPS.emit({ x: P.x, y: P.y + 0.05, z: P.z, spread: 0.6, count: 5, color: 0x8b7c66, size: 0.16, sizeJitter: 0.5,
+      life: 1.1, drag: 3, gravity: -0.3 });
+    spawnDebris(scene, P, N, 'dirt', 3, { speed: 2.6 });
+    decal('dirt', P, N, 0.16);
+    sfx.impact(camD, false);
+  } else {
+    sparkPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 3.2, count: 14, color: 0xffd08a, colorJitter: 0.2,
+      size: 0.03, sizeJitter: 0.6, life: 0.16, lifeJitter: 0.5, drag: 3, gravity: 6 });
+    const tree = hit.type === 'tree';
+    dustPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 1.2, count: 9, color: tree ? 0x6b5a44 : 0xa39d92, colorJitter: 0.15,
+      size: 0.1, sizeJitter: 0.6, life: 0.9, lifeJitter: 0.4, drag: 2.8, gravity: 0.4 });
+    spawnDebris(scene, P, N, tree ? 'bark' : 'concrete', 2 + (Math.random() * 2 | 0), { speed: 3, scale: 0.45 });
+    decal('hole', P, N, tree ? 0.07 : 0.1);
+    if (tree) woodland.shake?.(hit.tree.x, hit.tree.z, dir.x, dir.z, 0.006);
+    sfx.impact(camD, !tree);
+    if (!tree && Math.random() < 0.3) sfx.ricochet(camD);
+  }
+}
+
+// 子弹穿过身体后血溅到身后的墙 / 地上
+function bloodSplatBehind(P, dir) {
+  const h = physics.castStatic(P.x, P.y, P.z, dir.x, dir.y, dir.z, 3.5);
+  if (h && h.ny < 0.6) decal('blood', new THREE.Vector3(h.x, h.y, h.z), new THREE.Vector3(h.nx, h.ny, h.nz), 0.55 + Math.random() * 0.45, dir);
+  const k = 0.5 + Math.random() * 0.9;
+  const gx = P.x + dir.x * k, gz = P.z + dir.z * k;
+  decal('blood', new THREE.Vector3(gx, surfaceY(gx, gz), gz), UPV, 0.32 + Math.random() * 0.3, dir);
+}
+
+const PART_NAME = { head: '头部', torso: '躯干', arm: '手臂', leg: '腿' };
+const PART_DMG = { head: 55, torso: 22, arm: 11, leg: 13 };
+function bulletHitsNancy(hit, dir, rec) {
+  const P = hit.point;
+  const dmg = Math.round(PART_DMG[hit.part] * (0.85 + Math.random() * 0.3));
+  rec.dmg = dmg;
+  player.hp = Math.max(0, player.hp - dmg);
+  player.hurtT = 1;
+  updateHpBar();
+  // 入口：朝枪手方向的一小团血雾；出口：顺着子弹方向喷出去
+  bloodPS.emit({ x: P.x, y: P.y, z: P.z, dir: _g1.copy(dir).negate(), spread: 2.2, count: 16, color: 0x9a1418, colorJitter: 0.3,
+    size: 0.045, sizeJitter: 0.7, life: 0.35, lifeJitter: 0.5, drag: 3.5, gravity: 5 });
+  // 细血雾：一团很快散开的暗红雾气（真实中弹最显眼的就是这一下“噗”）
+  bloodPS.emit({ x: P.x + dir.x * 0.08, y: P.y, z: P.z + dir.z * 0.08, dir, spread: 1.4, count: 14, color: 0x5e0709, colorJitter: 0.2,
+    size: 0.16, sizeJitter: 0.6, life: 0.28, lifeJitter: 0.4, drag: 7, gravity: 0.6 });
+  bloodPS.emit({ x: P.x + dir.x * 0.1, y: P.y, z: P.z + dir.z * 0.1, dir, spread: 3.6, count: hit.part === 'head' ? 70 : 42,
+    color: 0x6e0a0d, colorJitter: 0.35, size: 0.04, sizeJitter: 0.9, life: 0.9, lifeJitter: 0.6, drag: 1.4, gravity: 12 });
+  bloodSplatBehind(P, dir);
+  // 身体被打得一抽：按部位、按子弹从左还是从右来
+  const rx = Math.cos(actor.root.rotation.y), rz = -Math.sin(actor.root.rotation.y);   // 角色的右边（世界）
+  actor.hitReact = { t: 0, part: hit.part, side: Math.sign(dir.x * rx + dir.z * rz) || 1, limb: hit.side };
+  if (hit.part === 'leg') player.limp = Math.min(1, (player.limp || 0) + 0.6);
+  shake = Math.max(shake, hit.part === 'head' ? 0.6 : 0.36);
+  hitStop = Math.max(hitStop, 0.04);
+  flashScreen(hit.part === 'head' ? 0.75 : 0.5);
+  damageIndicator(_g2.copy(P).addScaledVector(dir, -10));
+  sfx.flesh(camera.position.distanceTo(P) * 0.5);
+  if (TK.held) { releaseHeld(null); log('中弹打断了念力', 'warn'); }
+  log(`中弹：${PART_NAME[hit.part]} -${dmg}（剩余 ${Math.round(player.hp)}）`, 'err');
+  if (player.hp <= 0) playerDown(dir, hit.part);
+}
+
+// 受击方向提示：屏幕中央一圈，红色弧段指向开枪的方向
+function damageIndicator(from) {
+  const el = document.createElement('div');
+  const dx = from.x - state.pos.x, dz = from.z - state.pos.z;
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw), rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+  const ang = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz);
+  el.style.cssText = 'position:fixed;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;'
+    + 'pointer-events:none;z-index:27;border:7px solid transparent;border-top-color:rgba(230,30,24,.85);'
+    + `filter:drop-shadow(0 0 6px rgba(255,0,0,.7));transform:rotate(${ang}rad);transition:opacity 1.3s ease-in;opacity:1`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; }));
+  setTimeout(() => el.remove(), 1500);
+}
+
+// 血少时屏幕边缘发红、心跳一样一下一下
+let lowHpEl = null, downEl = null;
+function updateGunfight(dt) {
+  if (!lowHpEl) {
+    lowHpEl = document.createElement('div');
+    lowHpEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:23;opacity:0;'
+      + 'background:radial-gradient(ellipse at center, rgba(90,0,0,0) 45%, rgba(110,0,0,.55) 80%, rgba(60,0,0,.9) 100%)';
+    document.body.appendChild(lowHpEl);
+  }
+  const hp = player.hp / player.maxHp;
+  const beat = Math.pow(Math.max(0, Math.sin(gameTime * (hp < 0.3 ? 7 : 5))), 6);
+  lowHpEl.style.opacity = hp < 0.6 && !player.down ? String((0.6 - hp) / 0.6 * (0.65 + 0.35 * beat)) : '0';
+  if (player.limp > 0) player.limp = Math.max(0, player.limp - dt * 0.06);
+  if (player.invulnT > 0) player.invulnT -= dt;
+  if (actor && actor.hitReact) { actor.hitReact.t += dt; if (actor.hitReact.t > 1.1) actor.hitReact = null; }
+}
+
+// 南希被打倒：全身变布娃娃，顺着最后一枪的方向倒下
+function playerDown(dir, part) {
+  player.down = true;
+  player.hp = 0;
+  if (TK.on) exitTK();
+  closeActionMenu();
+  if (state.fp) { state.fpBeforeDown = true; toggleView(); }
+  if (actor.motion) actor.motion.setOverlay(null);
+  actor.bones.head && actor.bones.head.scale.setScalar(1);
+  actor.root.rotation.x = 0;
+  actor.root.updateMatrixWorld(true);
+  const rag = createRagdoll(actor.root, actor.bones, { tone: part === 'head' ? 0 : 0.08 });
+  if (rag) {
+    player.rag = rag;
+    actor.root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+    const k = part === 'head' ? 2.2 : 1.4;
+    rag.setVelocity({ x: dir.x * k, y: 0.2, z: dir.z * k }, { x: dir.z * 2.4, y: (Math.random() - 0.5), z: -dir.x * 2.4 });
+  }
+  state.vel.set(0, 0, 0);
+  if (!downEl) {
+    downEl = document.createElement('div');
+    downEl.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:28;pointer-events:none;'
+      + 'font:700 26px/1.5 system-ui,sans-serif;letter-spacing:8px;color:#e9d6d2;text-align:center;'
+      + 'text-shadow:0 2px 12px #000;opacity:0;transition:opacity 1.2s 0.8s';
+    document.body.appendChild(downEl);
+  }
+  downEl.innerHTML = '南 希 倒 下 了<br><span style="font-weight:400;font-size:13px;letter-spacing:2px;color:#c9b3ae">按 H 复活</span>';
+  downEl.style.opacity = '1';
+  canvas.style.transition = 'filter 1.6s';
+  canvas.style.filter = 'grayscale(.75) contrast(1.1) brightness(.85)';
+  log(part === 'head' ? '头部中弹 — 南希倒下了（H 复活）' : '南希倒下了（H 复活）', 'err');
+}
+
+function revivePlayer() {
+  const c = player.rag ? player.rag.pos('pelvis', new THREE.Vector3()) : state.pos.clone();
+  if (player.rag) { player.rag.destroy(); player.rag = null; }
+  player.down = false;
+  player.hp = player.maxHp; player.hand = 0; player.limp = 0;
+  player.invulnT = 2.5;
+  const open = findOpenGround(c.x, c.z);
+  state.pos.set(open.x, surfaceY(open.x, open.z), open.z);
+  state.vel.set(0, 0, 0);
+  if (physReady) physics.setPlayerPosition(open.x, state.pos.y, open.z);
+  if (actor) {
+    scene.remove(actor.root);
+    actor = null;
+  }
+  buildActor(story.hero);
+  state.camPivot = null;
+  if (state.fpBeforeDown) { state.fpBeforeDown = false; toggleView(); }
+  if (downEl) downEl.style.opacity = '0';
+  canvas.style.transition = 'filter .35s';
+  canvas.style.filter = '';
+  updateHpBar(); updateHandHud();
+  log('复活 — 体力已恢复');
+}
+
+// 地上的血泊：不规则的暗红色贴花，几秒内慢慢洇开
+const bloodPools = [];
+let bloodTex = null;
+function bloodPool(p, size) {
+  if (!bloodTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 70;
+      const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, rr = 22 + Math.random() * 46;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      gr.addColorStop(0, 'rgba(70,4,6,0.95)');
+      gr.addColorStop(0.7, 'rgba(84,6,8,0.85)');
+      gr.addColorStop(1, 'rgba(84,6,8,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill();
+    }
+    bloodTex = new THREE.CanvasTexture(c);
+    bloodTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const mat = new THREE.MeshStandardMaterial({ map: bloodTex, transparent: true, depthWrite: false, roughness: 0.18,
+    metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  m.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
+  m.position.set(p.x, surfaceY(p.x, p.z) + 0.03, p.z);
+  m.scale.setScalar(0.05);
+  m.receiveShadow = true;
+  scene.add(m);
+  bloodPools.push({ m, t: 0, size });
+  while (bloodPools.length > 14) {
+    const old = bloodPools.shift();
+    scene.remove(old.m); old.m.geometry.dispose(); old.m.material.dispose();
+  }
 }
 
 // =========================================================================
@@ -1903,26 +3107,116 @@ const tmpR = new THREE.Vector3();
 
 const camGoal = new THREE.Vector3();
 const lookGoal = new THREE.Vector3();
+const camPivotGoal = new THREE.Vector3();
+const camEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+// 第一人称近处裁切：只装在玩家自己的材质上。保留材质原有的 onBeforeCompile
+// （南希衣服的风动就是靠它），并且区分着色器缓存键，免得和没裁切的材质共用程序。
+const FP_CLIP = { uFpCam: { value: new THREE.Vector3() }, uFpR: { value: 0.3 }, uFpDrop: { value: 0.34 }, uFpOn: { value: 0 } };
+// 眼睛位置：headMix 是水平位置在 胯部(0) 和 头骨(1) 之间取多少，fwd 再往前推多少；
+// 裁切是一个“帽子”：镜头周围半径 clipR、往下 clipDrop 以内的自身网格（脖子、肩膀顶、
+// 上胸、头发）不画，低头看到的是肚子、手、腿和脚。都按身高缩放。
+const FP_TUNE = { headMix: 1, fwd: 0.2, up: 0.075, clipR: 0.3, clipDrop: 0.34, lean: 0.21 };
+function installFpClip(mat) {
+  if (mat.userData.fpClip) return;
+  mat.userData.fpClip = true;
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey();
+  mat.onBeforeCompile = function (shader, renderer) {
+    if (prev) prev.call(this, shader, renderer);
+    Object.assign(shader.uniforms, FP_CLIP);
+    shader.vertexShader = 'varying vec3 vFpWP;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n  vFpWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = 'varying vec3 vFpWP;\nuniform vec3 uFpCam;\nuniform float uFpR;\nuniform float uFpDrop;\nuniform float uFpOn;\n'
+      + shader.fragmentShader.replace('void main() {',
+        'void main() {\n  if (uFpOn > 0.5 && uFpCam.y - vFpWP.y < uFpDrop && distance(vFpWP.xz, uFpCam.xz) < uFpR) discard;');
+  };
+  mat.customProgramCacheKey = () => prevKey + '|fpclip';
+  mat.needsUpdate = true;
+}
+
+// V：第一 / 第三人称切换
+function toggleView() {
+  state.fp = !state.fp;
+  camera.fov = state.fp ? FP_FOV : TP_FOV;
+  camera.near = state.fp ? FP_NEAR : TP_NEAR;
+  camera.updateProjectionMatrix();
+  const [lo, hi] = state.fp ? PITCH_FP : PITCH_TP;
+  state.pitch = Math.max(lo, Math.min(hi, state.pitch));
+  state.camPivot = null;
+  state.fpY = null;
+  log(state.fp ? '第一人称 — 低头能看到自己 · C 切回第三人称' : '第三人称');
+}
+
+// 第一人称：镜头放在眼睛位置，头部网格缩没，离镜头 20 cm 以内的自身网格裁掉，
+// 低头能看到自己的胸口、腿和脚。高度取头骨（跟着当帧动画走）；水平位置取
+// 头骨前方和胯部前方的中点：这些扫描/绑骨的头在待机里本身前探 15–30 cm，
+// 完全贴着头骨放，低头时脚会落到镜头后面。在动画更新之后调用。
+const _fpV = new THREE.Vector3(), _fpH = new THREE.Vector3();
+function updateFpCam(dt) {
+  if (!actor || !actor.bones.head) return;
+  const h = actor.bones.head.getWorldPosition(_fpV);
+  const hip = (actor.bones.hips || actor.bones.head).getWorldPosition(_fpH);
+  const s = (actor.headH || 1.4) / 1.4;
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  const y = h.y + FP_TUNE.up * s;
+  // 竖直方向轻微平滑，走路时的头部起伏保留但不晃眼
+  state.fpY = state.fpY == null ? y : state.fpY + (y - state.fpY) * Math.min(1, 16 * dt);
+  const m = FP_TUNE.headMix;
+  camera.position.set(hip.x + (h.x - hip.x) * m + fx * FP_TUNE.fwd * s, state.fpY,
+                      hip.z + (h.z - hip.z) * m + fz * FP_TUNE.fwd * s);
+  if (shake > 0) {
+    shake = Math.max(0, shake - dt * 2.4);
+    const k = shake * shake * 0.12;
+    camera.position.x += (Math.random() - 0.5) * k;
+    camera.position.y += (Math.random() - 0.5) * k;
+  }
+  camera.quaternion.setFromEuler(camEuler.set(state.pitch, state.yaw, 0, 'YXZ'));
+  FP_CLIP.uFpCam.value.copy(camera.position);
+  FP_CLIP.uFpR.value = FP_TUNE.clipR * s;
+  FP_CLIP.uFpDrop.value = FP_TUNE.clipDrop * s;
+}
 
 function updatePlayer(dt) {
   if (state.freecam) return;
   if (!state.running) return;
-  const fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-  const str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  const speed = (keys.ShiftLeft || keys.ShiftRight) ? RUN : WALK;
+  const down = player.down;
+  const fwd = down ? 0 : (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const str = down ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  // 腿中弹会瘸：跑不快
+  const speed = ((keys.ShiftLeft || keys.ShiftRight) ? RUN : WALK) * (1 - 0.45 * (player.limp || 0));
 
   tmpF.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   tmpR.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
   const want = new THREE.Vector3().addScaledVector(tmpF, fwd).addScaledVector(tmpR, str);
   if (want.lengthSq() > 0) want.normalize().multiplyScalar(speed);
 
+  // ---- 第三人称镜头自动跟随（GTA 式）----
+  // 按 A / D 时角色转身朝那边走，镜头慢慢转到角色身后；按住不放就是绕圈走，
+  // 和 GTA5 一样。后退（S）不跟，否则镜头会整个翻到正面。玩家自己动鼠标后
+  // 0.6 秒内不跟，免得和手抢镜头。第一人称不跟（本来就是平移）。
+  if (!state.fp && want.lengthSq() > 0 && performance.now() - (state.lookT || 0) > 600) {
+    const desired = Math.atan2(-want.x, -want.z);
+    let dyaw = desired - state.yaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    if (Math.abs(dyaw) < 2.0) {
+      const running = speed > WALK + 0.1;
+      const maxRate = running ? 1.25 : 0.75;                 // 弧度/秒
+      const rate = maxRate * Math.min(1, Math.abs(dyaw) / 0.6);
+      state.yaw += Math.sign(dyaw) * Math.min(Math.abs(dyaw), rate * dt);
+    }
+  }
+
   const accel = state.onGround ? 14 : 3;
   state.vel.x += (want.x - state.vel.x) * Math.min(1, accel * dt);
   state.vel.z += (want.z - state.vel.z) * Math.min(1, accel * dt);
 
-  if (keys.Space && state.onGround) { state.vel.y = 7.4; state.onGround = false; }
+  if (keys.Space && state.onGround && !down) { state.vel.y = 7.4; state.onGround = false; }
 
-  if (physReady) {
+  if (player.rag) {
+    // 倒地：胶囊不动，镜头跟着布娃娃
+  } else if (physReady) {
     // Capsule + character controller. The controller sweeps the capsule and
     // resolves it against every building collider, so walls stop the player at
     // their actual surface instead of at a padded grid cell, and the autostep
@@ -1931,7 +3225,7 @@ function updatePlayer(dt) {
     const px = state.pos.x, pz = state.pos.z;
     const res = physics.moveCharacter({
       x: state.vel.x * dt, y: state.vel.y * dt, z: state.vel.z * dt,
-    });
+    }, dt);
     if (res) {
       // Recover the velocity actually achieved: when the sweep cancels a
       // component, the input must be zeroed too or it keeps accumulating into
@@ -1969,42 +3263,58 @@ function updatePlayer(dt) {
     if (physReady) physics.setPlayerPosition(state.pos.x, state.pos.y, state.pos.z);
   }
 
-  // ---- third-person boom: pull in when the camera would sit inside a wall ----
-  let dist = state.camDist || 5.4;
-  for (let k = 0; k < 6; k++) {
-    const px = state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist;
-    const pz = state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist;
-    if (!collides(px, pz)) break;
-    dist *= 0.78;
+  // ---- 第三人称：GTA 式过肩镜头 ----
+  // 支点在角色右肩上方，镜头沿视线方向往后拉 TP_DIST；朝向直接取鼠标的
+  // yaw/pitch，只平滑支点（跟随），转视角时画面不会摆。撞墙时镜头立刻拉近、
+  // 离开墙后再慢慢退回去。
+  if (!state.fp) {
+    const H = actor ? actor.headH : 1.45;
+    if (player.rag) {
+      const c = player.rag.center(_tk3);
+      camPivotGoal.set(c.x + Math.cos(state.yaw) * TP_SIDE, c.y + 0.75, c.z - Math.sin(state.yaw) * TP_SIDE);
+    } else camPivotGoal.set(
+      state.pos.x + Math.cos(state.yaw) * TP_SIDE,
+      state.pos.y + H * 0.95,
+      state.pos.z - Math.sin(state.yaw) * TP_SIDE);
+    if (!state.camPivot || state.camPivot.distanceTo(camPivotGoal) > 4) state.camPivot = camPivotGoal.clone();
+    const kf = Math.min(1, 16 * dt), ky = Math.min(1, 9 * dt);
+    state.camPivot.x += (camPivotGoal.x - state.camPivot.x) * kf;
+    state.camPivot.z += (camPivotGoal.z - state.camPivot.z) * kf;
+    state.camPivot.y += (camPivotGoal.y - state.camPivot.y) * ky;
+    const cp = Math.cos(state.pitch);
+    const vx = -Math.sin(state.yaw) * cp, vy = Math.sin(state.pitch), vz = -Math.cos(state.yaw) * cp;
+    let dist = state.camDist || TP_DIST;
+    for (let k = 0; k < 8; k++) {
+      if (!collides(state.camPivot.x - vx * dist, state.camPivot.z - vz * dist)) break;
+      dist *= 0.8;
+    }
+    const curD = state.camDistCur ?? dist;
+    state.camDistCur = dist < curD ? dist : curD + (dist - curD) * Math.min(1, 3 * dt);
+    const d = state.camDistCur;
+    const cx = state.camPivot.x - vx * d, cz = state.camPivot.z - vz * d;
+    camera.position.set(cx, Math.max(surfaceY(cx, cz) + 0.25, state.camPivot.y - vy * d), cz);
+    // hit shake: a decaying random offset
+    if (shake > 0) {
+      shake = Math.max(0, shake - dt * 2.4);
+      const s = shake * shake * 0.3;
+      camera.position.x += (Math.random() - 0.5) * s;
+      camera.position.y += (Math.random() - 0.5) * s;
+      camera.position.z += (Math.random() - 0.5) * s;
+    }
+    camera.quaternion.setFromEuler(camEuler.set(state.pitch, state.yaw, 0, 'YXZ'));
   }
-  const cx = state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist;
-  const cz = state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist;
-  const cy = Math.max(surfaceY(cx, cz) + 0.5,
-    state.pos.y + EYE + 0.55 + Math.sin(-state.pitch) * dist * 0.85);
-  camGoal.set(cx, cy, cz);
 
-  // hit shake: a decaying random offset, applied after the lerp so it reads
-  if (shake > 0) {
-    shake = Math.max(0, shake - dt * 2.4);
-    const s = shake * shake * 0.55;
-    camGoal.x += (Math.random() - 0.5) * s;
-    camGoal.y += (Math.random() - 0.5) * s;
-    camGoal.z += (Math.random() - 0.5) * s;
-  }
-  camera.position.lerp(camGoal, Math.min(1, 12 * dt));
-  lookGoal.set(state.pos.x, state.pos.y + 1.35, state.pos.z);
-  if (shake > 0) lookGoal.y += (Math.random() - 0.5) * shake * 0.14;
-  camera.lookAt(lookGoal);
-
-  if (actor) {
+  if (actor && !player.rag) {
     const hs = Math.hypot(state.vel.x, state.vel.z);
     actor.speed += (hs - actor.speed) * Math.min(1, 10 * dt);
     actor.root.position.copy(state.pos);
-    // Face where the player is steering, not the velocity the wall let
-    // through: sliding along a wall deflects the velocity sideways and the
-    // body would turn 90° to face it — a crab walk. A pure strafe keeps the
-    // body facing forward (sidestep); the camera never swings behind him.
-    const ty = (want.lengthSq() > 0 && Math.abs(fwd) > 0.01)
+    // 第一人称：身体始终朝视线方向，低头看到的是自己的正面而不是侧身
+    if (state.fp) { actor.root.rotation.y = state.yaw + Math.PI; return; }
+    // 念力托举时身体对着目标（视线方向），和 GTA 瞄准时一样
+    const aimTK = TK.on && TK.held;
+    // 身体朝玩家想走的方向（按键方向），不是被墙挡偏后的速度方向。按 A / D
+    // 也一样转身朝那边走——原来纯左右键时身体保持朝前，横着走像螃蟹。
+    const ty = (want.lengthSq() > 0 && !aimTK)
       ? Math.atan2(want.x, want.z)
       : state.yaw + Math.PI;
     let d = ty - actor.root.rotation.y;
@@ -2021,7 +3331,18 @@ function updateCombat(dt) {
   for (const n of npcs) n.update(dt, ppos);
   separateCharacters(ppos);
   if (player.hurtT > 0) player.hurtT = Math.max(0, player.hurtT - dt * 1.6);
-  if (player.hp <= 0 && player.hurtT <= 0) {
+  // 手伤重了会一直滴血
+  if ((player.hand || 0) >= 40 && actor.bones.forearmR) {
+    player.dripT = (player.dripT || 0) - dt;
+    if (player.dripT <= 0) {
+      player.dripT = 0.25 + Math.random() * 0.5 * (100 / player.hand);
+      const hb = actor.bones.forearmR.children.find(c => c.isBone) || actor.bones.forearmR;
+      const p = hb.getWorldPosition(_tk3);
+      bloodPS.emit({ x: p.x, y: p.y - 0.03, z: p.z, spread: 0.15, count: 1, color: 0x7d0c10, size: 0.035,
+        life: 0.9, drag: 0.4, gravity: 9.8 });
+    }
+  }
+  if (player.hp <= 0 && player.hurtT <= 0 && !player.down) {
     // down but not dead: heal slowly so a test never dead-ends
     player.hp = Math.min(player.maxHp, player.hp + dt * 4);
     updateHpBar();
@@ -2035,7 +3356,7 @@ function updateCombat(dt) {
 const SEP_R = 0.8;   // player capsule 0.34 + NPC body ~0.45
 function separateCharacters(ppos) {
   for (const n of npcs) {
-    if (n.dead) continue;
+    if (n.dead || n.rag || n.rising) continue;
     const np = n.root.position;
     const ox = np.x, oz = np.z;
     const dx = np.x - ppos.x, dz = np.z - ppos.z;
@@ -2048,10 +3369,10 @@ function separateCharacters(ppos) {
   }
   for (let i = 0; i < npcs.length; i++) {
     const a = npcs[i];
-    if (a.dead) continue;
+    if (a.dead || a.rag || a.rising) continue;
     for (let j = i + 1; j < npcs.length; j++) {
       const b = npcs[j];
-      if (b.dead) continue;
+      if (b.dead || b.rag || b.rising) continue;
       const ap = a.root.position, bp = b.root.position;
       const aox = ap.x, aoz = ap.z, box = bp.x, boz = bp.z;
       const dx = bp.x - ap.x, dz = bp.z - ap.z;
@@ -2069,7 +3390,7 @@ function separateCharacters(ppos) {
     }
   }
   for (const n of npcs) {
-    if (n.dead) continue;
+    if (n.dead || n.rag) continue;
     const pos = n.root.position;
     pos.y = Math.max(pos.y, surfaceY(pos.x, pos.z));
   }
@@ -2337,13 +3658,6 @@ function makeListener(x, z, lookX, lookZ, speaker) {
   const root = new THREE.Group();
   root.name = '__listener';
   root.add(mesh);
-  // without a contact shadow the stand-in reads as a hologram hovering over the
-  // asphalt — the crowd NPCs all have one and this body is built outside that path
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.44, 16),
-    new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.32, depthWrite: false }));
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.025;
-  root.add(blob);
   root.position.set(x, surfaceY(x, z), z);
   // Face the player. The model's front is +Z rotated by root.rotation.y (the
   // same convention updatePlayer writes for the actor), so the yaw that points
@@ -2355,6 +3669,11 @@ function makeListener(x, z, lookX, lookZ, speaker) {
   // reads as a flat cut-out standing on the player
   mesh.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   root.userData.bones = bones;
+  // 过场里的对话对象也用动捕待机（说话时手势叠在上面）
+  if (scanned) {
+    try { root.userData.motion = createHeroMotion(mesh, scanCache.get(key).scene, 'scan', { randomPhase: true }); }
+    catch (err) { console.warn('listener motion retarget failed', key, err); }
+  }
   root.userData.face = attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh });
   root.userData.gesture = voiceOf(speaker);
   root.userData.gestureSeed = Math.random() * 3;
@@ -2364,6 +3683,8 @@ function makeListener(x, z, lookX, lookZ, speaker) {
 
 function removeListener() {
   if (!cine || !cine.standIn) return;
+  const mo = cine.standIn.userData.motion;
+  if (mo) { mo.mixer.stopAllAction(); mo.mixer.uncacheRoot(mo.mixer.getRoot()); }
   scene.remove(cine.standIn);
   cine.standIn.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   cine.standIn = null;
@@ -2512,7 +3833,8 @@ function updateStory(dt) {
   if (l) {
     const lt = performance.now() / 1000;
     const speaking = !!(cine.talking && cine.talking.other);
-    poseRig(l.userData.bones, lt, 0);
+    if (l.userData.motion) l.userData.motion.update(dt, 0);
+    else poseRig(l.userData.bones, lt, 0);
     if (speaking) applyGesture(l.userData.bones, lt, true,
                                l.userData.gesture, l.userData.gestureSeed || 0);
     updateFace(l.userData.face, dt, speaking, 1);
@@ -2549,6 +3871,8 @@ function onSeasonEnd() {
 // point.
 function switchHero(key, teleport = true) {
   if (story.busy || !HEROES[key]) return false;
+  closeActionMenu();
+  if (TK.on) exitTK();
   // `key === story.hero` is not enough to skip: resetStory() can set
   // story.hero back to mike without rebuilding the body, and then the actor on
   // screen is still someone else. Compare the built body, not the intent.
@@ -2839,14 +4163,20 @@ function frame() {
   // hit-stop: freeze the simulation for a couple of frames on a solid connect,
   // which is what makes an impact feel heavy rather than soft
   if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); dt *= 0.22; }
+  if (state.timeScale != null) dt *= state.timeScale;    // 测试用慢动作
   gameTime += dt;
   updateNancyWind();
+  updateTK(dt);                     // 念力托举的力 / 肌肉马达，要在物理步进之前施加
   if (cine) cineCam(); else updatePlayer(dt);
+  syncRagdolls(dt);                 // 物理步进之后：刚体姿态 → 骨骼，落地伤害 / 特效
   updateStory(dt);
   updateCombat(dt);
   trackSun();
   animateActor(dt);
+  if (!cine && state.fp && !state.freecam && state.running) updateFpCam(dt);
   if (bloodPS) { bloodPS.update(dt); sparkPS.update(dt); dustPS.update(dt); }
+  updateGunFx(dt);
+  updateGunfight(dt);
   drawMinimap();
   woodland.update(camera, daySky.visible);
   groundCover.update(camera.position.x, camera.position.z);
@@ -2876,6 +4206,57 @@ startEl.addEventListener('click', () => {
 // verification screenshots without touching the game loop.
 window.__game = {
   state, camera, scene, renderer,
+  // 念力测试钩子
+  get tk() { return { on: TK.on, held: TK.held ? npcs.indexOf(TK.held) : -1, cand: TK.cand ? npcs.indexOf(TK.cand) : -1, holdT: TK.holdT }; },
+  toggleTK, tkClick,
+  // 枪战测试钩子
+  toggleGunman, spawnGunman, revivePlayer,
+  get gunLog() { return gunLog; },
+  get gunFx() { return gunFxStats(); },
+  get gunmen() { return npcs.filter(n => n.isGunman).map(n => ({ hp: Math.round(n.hp), rag: n.ragState, armed: !!n.gun,
+    aiming: !!(n.gun && n.gun.aiming), ammo: n.gun ? n.gun.ammo : 0, aimW: n.motion ? +n.motion.overlayWeight.toFixed(2) : 0,
+    los: n.gun ? n.gun.los : null, pos: n.root.position.toArray().map(v => +v.toFixed(2)),
+    gunPos: n.gun ? n.gun.mesh.position.toArray().map(v => +v.toFixed(2)) : null })); },
+  get down() { return { down: !!player.down, rag: !!player.rag, hp: Math.round(player.hp), limp: +(player.limp || 0).toFixed(2) }; },
+  get debris() { return debrisCount(); },
+  get woodland() { return woodland; },
+  get hand() { return { hand: +(player.hand || 0).toFixed(1), hp: +player.hp.toFixed(1), pain: +(actor?.handPain || 0).toFixed(2) }; },
+  // 测试：站到一棵树正南 / 一栋楼东墙跟前，面朝它
+  standAtTree(k = 0) {
+    const list = treeSpots.filter(t => (t.radius || 0) >= 0.4
+      && !buildings.some(b => t.x > b.minX - 3 && t.x < b.maxX + 3 && t.z > b.minZ - 3 && t.z < b.maxZ + 3));
+    const t = list[k % list.length];
+    this.teleport(t.x, t.z + (t.radius || 0.3) + 0.62);
+    state.yaw = 0; state.pitch = -0.05;
+    return { x: t.x, z: t.z, r: t.radius };
+  },
+  standAtWall(k = 0) {
+    const b = buildings.filter(b => b.h > 3 && b.maxX - b.minX > 6)[k];
+    const z = (b.minZ + b.maxZ) / 2;
+    this.teleport(b.maxX + 0.75, z);
+    state.yaw = Math.PI / 2; state.pitch = -0.05;
+    return { x: b.maxX, z, h: b.h };
+  },
+  ragState() {
+    return npcs.map(n => ({ st: n.ragState, hp: Math.round(n.hp), dead: n.dead, gone: !!n.gone, rising: !!n.rising,
+      last: n.lastThrow || null, c: n.rag ? n.rag.center().toArray().map(v => +v.toFixed(2)) : null,
+      root: n.root.position.toArray().map(v => +v.toFixed(2)) }));
+  },
+  // 把第 i 个路人摆到南希正前方 d 米处（满血、站立）
+  placeNPC(i, d = 5, side = 0) {
+    const n = npcs[i];
+    if (!n) return false;
+    if (n.rag) { n.rag.destroy(); n.rag = null; }
+    if (TK.held === n) TK.held = null;
+    const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+    const x = state.pos.x + fx * d + Math.cos(state.yaw) * side, z = state.pos.z + fz * d - Math.sin(state.yaw) * side;
+    n.root.position.set(x, surfaceY(x, z), z);
+    n.root.rotation.set(0, Math.atan2(-fx, -fz), 0);
+    n.root.visible = true; n.gone = false; n.dead = false; n.hp = n.maxHp; n.ragState = null; n.rising = null;
+    n.hostile = false; n.vel.set(0, 0, 0); n.deadT = 0; n.home.set(x, 0, z); n.wander.set(x, 0, z); n.wanderT = n.t + 99;
+    n.mesh.traverse?.(o => { if (o.material) o.material.opacity = 1; });
+    return true;
+  },
   get npcs() { return npcs; },
   get buildings() { return buildings; },
   get treeSpots() { return treeSpots; },
@@ -2923,6 +4304,7 @@ window.__game = {
   playerHp() { return Math.round(player.hp); },
   // story hooks, used by the verification drivers
   get story() { return story; },
+  fpTune: FP_TUNE,
   get hero() { return story.hero; },
   get cineStandIn() { return cine ? cine.standIn : null; },
   get cineTalking() { return cine ? cine.talking : null; },
@@ -3017,13 +4399,88 @@ $('chapterBtn').addEventListener('click', e => { e.stopPropagation(); openChapte
 $('chapterClose').addEventListener('click', () => closeChapters());
 $('endAgain').addEventListener('click', () => { $('endcard').classList.remove('on'); location.reload(); });
 
-// Tab opens chapter select; if a chapter is already armed, Tab switches hero
-// instead, which keeps one key for "who am I" and does not bury the chapter
-// list behind a menu the player will never find.
+// =========================================================================
+//  动作菜单（按 R）：南希的动捕动作，数字键或点击选择
+// =========================================================================
+let actionMenuEl = null;
+function actionMenuOpen() { return !!actionMenuEl && actionMenuEl.classList.contains('on'); }
+function buildActionMenu() {
+  const st = document.createElement('style');
+  st.textContent =
+    '#actionMenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:none;'
+    + 'min-width:260px;padding:14px 16px 10px;border-radius:10px;background:rgba(6,9,13,.88);'
+    + 'border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#e8edf2;'
+    + 'font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif;user-select:none}'
+    + '#actionMenu.on{display:block}'
+    + '#actionMenu h3{margin:0 0 8px;font-size:15px;letter-spacing:2px;color:#ffd37a}'
+    + '#actionMenu .row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer}'
+    + '#actionMenu .row:hover{background:rgba(255,255,255,.09)}'
+    + '#actionMenu .row.off{opacity:.35;cursor:default}'
+    + '#actionMenu kbd{display:inline-block;min-width:20px;text-align:center;padding:1px 5px;border-radius:4px;'
+    + 'background:rgba(255,255,255,.12);font:12px/1.4 monospace}'
+    + '#actionMenu .tip{margin-top:6px;font-size:12px;color:#8fa3b3}';
+  document.head.appendChild(st);
+  actionMenuEl = document.createElement('div');
+  actionMenuEl.id = 'actionMenu';
+  document.body.appendChild(actionMenuEl);
+}
+function openActionMenu() {
+  if (story.busy) return;
+  if (!actor || !actor.motion) {
+    log('这个角色的动作没载入成功');
+    return;
+  }
+  if (!actionMenuEl) buildActionMenu();
+  const acts = actor.motion.actions;
+  actionMenuEl.innerHTML = '<h3>选择动作</h3>' + acts.map((a, i) =>
+    `<div class="row${a.ok ? '' : ' off'}" data-i="${i}"><kbd>${i + 1}</kbd><span>${a.name}</span></div>`).join('')
+    + '<div class="tip">数字键 / 点击选择 · R 或 Esc 关闭 · 走动会打断动作</div>';
+  actionMenuEl.querySelectorAll('.row').forEach(r => r.addEventListener('click', ev => {
+    ev.stopPropagation();
+    playAction(+r.dataset.i);
+  }));
+  actionMenuEl.classList.add('on');
+  document.exitPointerLock?.();
+}
+function closeActionMenu() {
+  if (!actionMenuOpen()) return;
+  actionMenuEl.classList.remove('on');
+  if (state.running) lockPointer();
+}
+function playAction(i) {
+  const def = HERO_ACTIONS[i];
+  closeActionMenu();
+  if (!def || !actor || !actor.motion) return;
+  if (actor.motion.play(def.id)) log(`动作：${def.name}`);
+  else log(`动作「${def.name}」没载入成功`, 'err');
+}
+
+// 单击 Alt（按下再松开，中间没按别的键）切换主角，和 Tab 一样。判断“单击”
+// 是为了 Alt+Tab 切窗口时不误触发。任务选择用屏幕上的「章节选择」按钮。
+let altTap = false;
 addEventListener('keydown', e => {
-  if (!state.running || story.busy || mapOpen) return;
-  if (e.code === 'Tab' && e.altKey) { e.preventDefault(); openChapters(); }
+  if (e.key === 'Alt') {
+    e.preventDefault();               // 别让浏览器把焦点挪到它的菜单栏
+    if (!e.repeat) altTap = true;
+    return;
+  }
+  altTap = false;                     // Alt 按住期间按了别的键：是组合键，不算单击
 }, true);
+addEventListener('keyup', e => {
+  if (e.key !== 'Alt') return;
+  e.preventDefault();
+  const tap = altTap;
+  altTap = false;
+  if (!tap || !state.running || story.busy || mapOpen) return;
+  if (chaptersEl.classList.contains('on') || actionMenuOpen()) return;
+  cycleHero();
+}, true);
+// 窗口失焦（比如 Alt+Tab 切出去）时收不到 keyup：清掉所有按住的键，
+// 否则回来时角色会一直自己往前走
+addEventListener('blur', () => {
+  altTap = false;
+  for (const k in keys) keys[k] = false;
+});
 
 boot().then(() => {
   applyPalette(DAY);

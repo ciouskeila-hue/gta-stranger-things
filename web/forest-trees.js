@@ -179,6 +179,10 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
   const matrix = new THREE.Object3D();
   const tint = new THREE.Color();
   const batches = [];
+  // 每棵树对应哪些实例（树干、树冠各一个 InstancedMesh），用来让单独一棵树晃
+  const instancesOf = new Map();
+  const allTrees = [];
+  const shakes = [];
   const files = new Set(Array.from(chunks.values(), chunk => chunk.model.file));
   const ready = Promise.all(Array.from(files, async file => {
     try {
@@ -200,6 +204,8 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
           matrix.scale.set(tree.width, tree.height, tree.width);
           matrix.updateMatrix();
           mesh.setMatrixAt(i, matrix.matrix);
+          if (!instancesOf.has(tree)) { instancesOf.set(tree, []); allTrees.push(tree); }
+          instancesOf.get(tree).push({ mesh, i });
           const shade = 0.77 + tree.hue * 0.28;
           tint.setRGB(shade * (0.86 + tree.hue * 0.16), shade, shade * (0.81 + (1 - tree.hue) * 0.20));
           mesh.setColorAt(i, tint);
@@ -216,7 +222,47 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
   return {
     ready,
     trunks,
+    get shaking() { return shakes.map(s => ({ x: +s.tree.x.toFixed(2), z: +s.tree.z.toFixed(2), amp: +(s.amp * Math.exp(-s.t * 2.1)).toFixed(3) })); },
+    // 一棵树被打 / 被撞：绕树根往受力方向弯，然后阻尼回摆。strength ≈ 弧度
+    shake(x, z, dx, dz, strength = 0.05) {
+      let best = null, bd = 1.2;
+      for (const t of allTrees) {
+        const d = Math.hypot(t.x - x, t.z - z);
+        if (d < bd) { bd = d; best = t; }
+      }
+      if (!best) return false;
+      const l = Math.hypot(dx, dz) || 1;
+      // 越矮越细的树晃得越厉害
+      const k = strength * THREE.MathUtils.clamp(9 / (best.height || 9), 0.5, 2.2);
+      const cur = shakes.find(s => s.tree === best);
+      if (cur) { cur.amp = Math.min(0.22, cur.amp * Math.exp(-cur.t * 2.1) + k); cur.t = 0; cur.ax = dz / l; cur.az = -dx / l; }
+      else shakes.push({ tree: best, t: 0, amp: Math.min(0.22, k), ax: dz / l, az: -dx / l, freq: 5 + 14 / (best.height || 9) });
+      return { height: best.height, x: best.x, z: best.z };
+    },
     update(camera, day) {
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - (this._last || now)) / 1000);
+      this._last = now;
+      for (let s = shakes.length - 1; s >= 0; s--) {
+        const sh = shakes[s];
+        sh.t += dt;
+        const a = sh.amp * Math.exp(-sh.t * 2.1) * Math.cos(sh.t * sh.freq * Math.PI * 2 * 0.25);
+        const done = sh.t > 3.2;
+        const tr = sh.tree;
+        matrix.position.set(tr.x, tr.y, tr.z);
+        matrix.rotation.set(tr.lean || 0, tr.yaw, 0, 'YXZ');
+        matrix.scale.set(tr.width, tr.height, tr.width);
+        matrix.updateMatrix();
+        if (!done) {
+          // 绕过树根、垂直于受力方向的水平轴转 a
+          const bend = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(sh.ax, 0, sh.az), a);
+          const T = new THREE.Matrix4().makeTranslation(tr.x, tr.y, tr.z);
+          const Ti = new THREE.Matrix4().makeTranslation(-tr.x, -tr.y, -tr.z);
+          matrix.matrix.premultiply(Ti).premultiply(bend).premultiply(T);
+        }
+        for (const { mesh, i } of instancesOf.get(tr) || []) { mesh.setMatrixAt(i, matrix.matrix); mesh.instanceMatrix.needsUpdate = true; }
+        if (done) shakes.splice(s, 1);
+      }
       for (const { mesh, levels, leaves } of batches) {
         const sphere = mesh.boundingSphere;
         const edge = Math.hypot(camera.position.x - sphere.center.x, camera.position.z - sphere.center.z) - sphere.radius;

@@ -28,6 +28,17 @@ const FEET_OFFSET = P_RADIUS + P_HALF;
 const GROUND_CLEARANCE = 0.02;
 const WORLD_FLOOR_EXTENT = 5000;
 
+// 碰撞组（高 16 位 = 所属组，低 16 位 = 和哪些组碰）。静态世界保持默认的全部位。
+//   布娃娃：属于 0x2，和静态（0x1）、碎块（0x8）碰 —— 不撞玩家胶囊，也不撞自己 / 别的布娃娃
+//   玩家：属于 0x4，只和静态碰 —— 走路不会踩到 / 推开地上的布娃娃
+//   碎块（树皮 / 墙渣）：属于 0x8，和静态、布娃娃、别的碎块碰
+//   地面射线：只查静态
+export const GROUP_RAGDOLL = (0x0002 << 16) | 0x0009;
+export const GROUP_DEBRIS = (0x0008 << 16) | 0x000b;
+const GROUP_PLAYER = (0x0004 << 16) | 0x0001;
+const QUERY_STATIC = (0x0001 << 16) | 0x0001;
+let stepped = false;
+
 function capsulePosition(x, feetY, z) {
   return { x, y: Math.max(feetY, terrainHeight(x, z) + GROUND_CLEARANCE) + FEET_OFFSET, z };
 }
@@ -56,6 +67,9 @@ export async function init(opts = {}) {
   playerCollider = world.createCollider(
     RAPIER.ColliderDesc.capsule(P_HALF, P_RADIUS), playerBody
   );
+  playerCollider.setCollisionGroups(GROUP_PLAYER);
+  // 布娃娃的关节链要多迭代几次才不软塌塌地拉长
+  try { world.numSolverIterations = 8; } catch (e) {}
 
   const geometry = opts.terrain?.geometry;
   if (geometry) {
@@ -109,10 +123,12 @@ function refreshQueries() {
 // `feetY` is what game.js actually wants: the capsule's centre sits
 // P_HALF + P_RADIUS above the soles, and the rest of the game (cameras, NPC
 // eyes, melee reach) all measure from the soles.
-export function moveCharacter(delta) {
+// dt：这一帧的真实时长。世界按 dt 推进（切成 ≤1/60 s 的子步），布娃娃才是
+// 真实时间下落；原来固定 1/60 一步，27 fps 时整个物理世界是慢动作。
+export function moveCharacter(delta, dt = 1 / 60) {
   if (!world || !controller) return null;
   refreshQueries();
-  controller.computeColliderMovement(playerCollider, delta);
+  controller.computeColliderMovement(playerCollider, delta, undefined, GROUP_PLAYER);
   const mv = controller.computedMovement();
   const t = playerBody.translation();
   const targetY = t.y + mv.y;
@@ -121,13 +137,34 @@ export function moveCharacter(delta) {
   // Kinematic controllers can still return a below-surface move and flag it
   // as grounded. Clamp the capsule itself against the rendered triangles.
   playerBody.setNextKinematicTranslation(position);
-  world.step();
+  stepWorld(dt);
   const nt = playerBody.translation();
   return {
     x: nt.x, y: nt.y, z: nt.z,
     feetY: nt.y - FEET_OFFSET,
     grounded,
   };
+}
+
+export function stepWorld(dt) {
+  if (!world) return;
+  const n = Math.min(4, Math.max(1, Math.ceil(dt * 60 - 0.05)));
+  world.timestep = Math.max(1 / 240, dt / n);
+  for (let i = 0; i < n; i++) world.step();
+  stepped = true;
+}
+// 这一帧物理有没有推进过（过场 / 自由镜头时玩家不走，game.js 要自己补一步）
+export function consumeStepped() { const s = stepped; stepped = false; return s; }
+
+// 只打静态世界（地形 / 建筑 / 树 / 物件）的射线：返回命中点和法线
+export function castStatic(ox, oy, oz, dx, dy, dz, maxToi) {
+  if (!world) return null;
+  refreshQueries();
+  const ray = new RAPIER.Ray({ x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz });
+  const hit = world.castRayAndGetNormal(ray, maxToi, true, undefined, QUERY_STATIC);
+  if (!hit) return null;
+  const t = hit.timeOfImpact;
+  return { x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, nx: hit.normal.x, ny: hit.normal.y, nz: hit.normal.z, toi: t };
 }
 
 export function setPlayerPosition(x, y, z) {
@@ -142,7 +179,7 @@ export function raycastDown(x, y, z, maxToi = 100) {
   if (!world) return null;
   refreshQueries();
   const ray = new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 });
-  const hit = world.castRay(ray, maxToi, true);
+  const hit = world.castRay(ray, maxToi, true, undefined, QUERY_STATIC);
   return hit ? y - hit.timeOfImpact : null;
 }
 
