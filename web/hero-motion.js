@@ -42,6 +42,8 @@ export const HERO_ACTIONS = [
 // 念力托举用 telekinesis_hold_v1 中段，来回（ping-pong）播放，手一直举着
 export const POWER_POSES = [
   { id: 'tk_hold', url: 'motions/telekinesis_hold_v1/motion-only.glb', loop: [12, 108] },
+  // 枪手举枪瞄准（双手持枪，手在下巴高度往前伸）
+  { id: 'aim_pistol', url: 'motions/aim_pistol_v1/motion-only.glb', loop: [20, 110] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false, overlay: true }));
 const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES].map(a => [a.id, a])) };
 // 上半身叠加时不碰的骨：胯、腿、脚

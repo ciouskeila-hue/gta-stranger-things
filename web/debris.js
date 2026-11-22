@@ -7,6 +7,7 @@ import { RAPIER, worldRef, GROUP_DEBRIS } from './physics.js';
 const MAX = 160;
 const live = [];
 const geoBox = new THREE.BoxGeometry(1, 1, 1);
+const geoCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
 const geoChip = (() => {           // 不规则的小石块：随机挤压过的二十面体
   const g = new THREE.IcosahedronGeometry(0.5, 0);
   const p = g.attributes.position;
@@ -15,9 +16,9 @@ const geoChip = (() => {           // 不规则的小石块：随机挤压过的
   return g;
 })();
 const mats = new Map();
-function mat(color, rough) {
-  const k = color + ':' + rough;
-  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 }));
+function mat(color, rough, metal = 0) {
+  const k = color + ':' + rough + ':' + metal;
+  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }));
   return mats.get(k);
 }
 
@@ -27,6 +28,10 @@ export const DEBRIS = {
   wood:     { colors: [0xb89a6e, 0xa3865c, 0xc4a87c], size: [0.02, 0.045], dims: [[0.15, 0.3], [0.12, 0.25], [1.4, 2.6]], density: 600, geo: 'box', rough: 0.85 },
   concrete: { colors: [0x9a958c, 0x8a857d, 0xb0aaa0, 0x77726b], size: [0.03, 0.1], dims: [[0.8, 1.2], [0.6, 1], [0.6, 1.1]], density: 2300, geo: 'chip', rough: 0.98 },
   brick:    { colors: [0x8e4a35, 0x9c5a42, 0x7a3d2c], size: [0.035, 0.1], dims: [[0.8, 1.2], [0.5, 0.9], [0.6, 1.1]], density: 1900, geo: 'chip', rough: 0.95 },
+  // 9mm 弹壳：直径 1 cm、长 1.9 cm 的黄铜管（会弹跳、滚动）
+  brass:    { colors: [0xd2aa50, 0xc09a42], size: [0.005, 0.0052], dims: [[1, 1], [1.9, 1.9], [1, 1]], density: 8500, geo: 'cyl', rough: 0.3, metal: 0.55, bounce: 0.45, life: 25 },
+  // 子弹打进土里翻出来的土块
+  dirt:     { colors: [0x4a3a28, 0x5a4832, 0x3a2e20], size: [0.01, 0.026], dims: [[0.8, 1.2], [0.6, 1], [0.8, 1.2]], density: 1500, geo: 'chip', rough: 1, life: 6 },
 };
 
 // pos：崩出点；n：表面法线（碎块主要往法线方向飞）；opts.speed：初速度
@@ -36,7 +41,7 @@ export function spawnDebris(scene, pos, n, kind = 'concrete', count = 10, opts =
   const T = DEBRIS[kind] || DEBRIS.concrete;
   const sp = opts.speed ?? 4;
   for (let i = 0; i < count; i++) {
-    const s = T.size[0] + Math.random() * (T.size[1] - T.size[0]);
+    const s = (T.size[0] + Math.random() * (T.size[1] - T.size[0])) * (opts.scale ?? 1);
     const R = ([a, b]) => s * (a + Math.random() * (b - a));
     const hx = R(T.dims[0]), hy = R(T.dims[1]), hz = R(T.dims[2]);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
@@ -47,21 +52,48 @@ export function spawnDebris(scene, pos, n, kind = 'concrete', count = 10, opts =
       .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.25)
       .setCcdEnabled(true));
     world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setDensity(T.density)
-      .setFriction(0.7).setRestitution(0.22 + Math.random() * 0.12).setCollisionGroups(GROUP_DEBRIS), body);
+      .setFriction(0.7).setRestitution((T.bounce ?? 0.22) + Math.random() * 0.12).setCollisionGroups(GROUP_DEBRIS), body);
     // 速度：沿法线 + 随机锥形散开 + 一点上抛
     const v = new THREE.Vector3(n.x, n.y, n.z).multiplyScalar(sp * (0.45 + Math.random() * 0.75));
     v.x += (Math.random() - 0.5) * sp * 0.9; v.y += Math.random() * sp * 0.6 + 0.6; v.z += (Math.random() - 0.5) * sp * 0.9;
     if (opts.vel) v.add(opts.vel);
     body.setLinvel({ x: v.x, y: v.y, z: v.z }, true);
-    body.setAngvel({ x: (Math.random() - 0.5) * 30, y: (Math.random() - 0.5) * 30, z: (Math.random() - 0.5) * 30 }, true);
-    const mesh = new THREE.Mesh(T.geo === 'chip' ? geoChip : geoBox, mat(T.colors[(Math.random() * T.colors.length) | 0], T.rough));
-    mesh.scale.set(hx * (T.geo === 'chip' ? 2.2 : 2), hy * (T.geo === 'chip' ? 2.2 : 2), hz * (T.geo === 'chip' ? 2.2 : 2));
+    const spin = opts.spin ?? 30;
+    body.setAngvel({ x: (Math.random() - 0.5) * spin, y: (Math.random() - 0.5) * spin, z: (Math.random() - 0.5) * spin }, true);
+    const geo = T.geo === 'chip' ? geoChip : T.geo === 'cyl' ? geoCyl : geoBox;
+    const mesh = new THREE.Mesh(geo, mat(T.colors[(Math.random() * T.colors.length) | 0], T.rough, T.metal || 0));
+    const k = T.geo === 'chip' ? 2.2 : 2;
+    mesh.scale.set(hx * k, hy * k, hz * k);
     mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
-    live.push({ body, mesh, t: 0, life: 12 + Math.random() * 6, base: mesh.scale.clone() });
+    live.push({ body, mesh, t: 0, life: (T.life ?? 12) + Math.random() * 6, base: mesh.scale.clone() });
     while (live.length > MAX) kill(live.shift(), scene);
   }
   return count;
+}
+
+// 把一个现成的物体（比如枪手手里的枪）变成刚体丢出去：mesh 已经在世界坐标里摆好
+export function spawnProp(scene, mesh, halfExtents, vel, angvel, density = 1200, life = 40) {
+  const world = worldRef();
+  if (!world) return null;
+  mesh.updateMatrixWorld(true);
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  mesh.matrixWorld.decompose(p, q, s);
+  if (mesh.parent) mesh.parent.remove(mesh);
+  mesh.position.copy(p); mesh.quaternion.copy(q); mesh.scale.copy(s);
+  scene.add(mesh);
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
+    .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinearDamping(0.05).setAngularDamping(0.3).setCcdEnabled(true));
+  const [hx, hy, hz] = halfExtents;
+  // 碰撞盒中心不一定在物体原点（枪的原点在握把上）
+  const c = mesh.userData.boxCenter || [0, 0, 0];
+  world.createCollider(RAPIER.ColliderDesc.cuboid(hx * s.x, hy * s.y, hz * s.z).setTranslation(c[0], c[1], c[2])
+    .setDensity(density).setFriction(0.6).setRestitution(0.25).setCollisionGroups(GROUP_DEBRIS), body);
+  if (vel) body.setLinvel({ x: vel.x, y: vel.y, z: vel.z }, true);
+  if (angvel) body.setAngvel({ x: angvel.x, y: angvel.y, z: angvel.z }, true);
+  const d = { body, mesh, t: 0, life, base: mesh.scale.clone(), prop: true };
+  live.push(d);
+  return d;
 }
 
 function kill(d, scene) {

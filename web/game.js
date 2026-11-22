@@ -28,7 +28,9 @@ import { buildRoads } from './forest-roads.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import { loadHeroMotions, createHeroMotion, HERO_ACTIONS } from './hero-motion.js';
 import { createRagdoll } from './ragdoll.js';
-import { spawnDebris, updateDebris, debrisCount } from './debris.js';
+import { spawnDebris, updateDebris, debrisCount, spawnProp } from './debris.js';
+import { sfx } from './sfx.js';
+import { initGunFx, makePistol, muzzleFlash, tracer, decal, updateGunFx, gunFxStats } from './gunfx.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -126,6 +128,12 @@ addEventListener('keydown', e => {
     return;
   }
 
+  // 被枪打倒在地：只有 H（复活）有用
+  if (player.down) {
+    if (e.code === 'KeyH') { e.preventDefault(); revivePlayer(); }
+    return;
+  }
+
   if (mapOpen) {
     if (e.code === 'KeyZ' || e.code === 'Escape' || e.code === 'KeyM') { e.preventDefault(); closeMap(); }
     return;
@@ -139,6 +147,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'KeyR') { e.preventDefault(); openActionMenu(); return; }
+  // G：测试用，生成 / 移除一个朝你开枪的枪手
+  if (e.code === 'KeyG') { e.preventDefault(); toggleGunman(); return; }
   // V：念力（十一的超能力；她的模型还没到，先放在南希身上测试）。人称切换改到 C
   if (e.code === 'KeyV') { e.preventDefault(); toggleTK(); return; }
   if (e.code === 'KeyC') { e.preventDefault(); toggleView(); return; }
@@ -154,6 +164,7 @@ addEventListener('keydown', e => {
 addEventListener('mousedown', e => {
   if (!state.running || e.button !== 0) return;
   if (story.busy) { if (cineAdvance) cineAdvance(); return; }
+  if (player.down) return;
   if (document.pointerLockElement === canvas) { if (TK.on) tkClick(); else doMelee(); }
 });
 addEventListener('wheel', e => {
@@ -311,6 +322,7 @@ async function boot() {
   loadStory();
   buildActor(story.hero);
   initParticles();
+  initGunFx(scene);
   spawnNPCs(6);
   updateHpBar();
   statusEl.textContent = '就绪 — 点击开始';
@@ -1367,6 +1379,8 @@ function buildActor(heroKey = 'mike') {
 function animateActor(dt) {
   if (!actor) return;
   actor.t += dt;
+  // 倒地：骨骼完全交给布娃娃
+  if (player.rag) { FP_CLIP.uFpOn.value = 0; return; }
   const overlay = b => {
     // melee swing: a short, sharp sweep of the whole upper body. The arms are
     // replaced outright (setBoneDelta), the torso is composed on top of the
@@ -1391,6 +1405,28 @@ function animateActor(dt) {
       const f = actor.flinch;
       addBoneDelta(b.spine, -0.45 * f, 0, 0);
       addBoneDelta(b.head, 0.5 * f, 0, 0);
+    }
+    // 中弹：0.06 秒内猛地一抽，然后慢慢缓过来；方向跟着子弹从哪边来
+    if (actor.hitReact) {
+      const h = actor.hitReact, s = h.side;
+      const k = h.t < 0.06 ? h.t / 0.06 : Math.exp(-(h.t - 0.06) * 5);
+      if (h.part === 'head') {
+        addBoneDelta(b.head, 0.75 * k, 0.55 * s * k, 0.2 * s * k);
+        addBoneDelta(b.chest, -0.2 * k, 0.2 * s * k, 0);
+      } else if (h.part === 'leg') {
+        const L = h.limb || 'L';
+        addBoneDelta(b['shin' + L], 0.8 * k, 0, 0);
+        addBoneDelta(b['thigh' + L], -0.35 * k, 0, 0);
+        addBoneDelta(b.spine, -0.25 * k, 0, 0.15 * (L === 'L' ? 1 : -1) * k);
+      } else if (h.part === 'arm') {
+        addBoneDelta(b.chest, 0, 0.45 * s * k, 0);
+        addBoneDelta(b['forearm' + (h.limb || 'R')], -0.9 * k, 0, 0);
+        addBoneDelta(b.head, 0.2 * k, 0, 0);
+      } else {
+        addBoneDelta(b.spine, -0.4 * k, 0.32 * s * k, 0);
+        addBoneDelta(b.chest, -0.3 * k, 0.3 * s * k, 0);
+        addBoneDelta(b.head, 0.35 * k, 0.15 * s * k, 0);
+      }
     }
     // 打到树 / 墙：右手疼得往回缩、甩手，手越伤抖得越久
     if (actor.handPain > 0) {
@@ -1800,7 +1836,11 @@ class NPC {
     const dist = Math.hypot(dx, dz);
 
     let wantX = 0, wantZ = 0;
-    if (this.rising) {
+    if (this.gun && !this.rising && this.stagger <= 0) {
+      // 枪手：保持距离、举枪瞄准、点射（见 GUNFIGHT 一节）
+      const w = gunmanThink(this, dt, dx, dz, dist);
+      wantX = w.x; wantZ = w.z;
+    } else if (this.rising) {
       // 从地上爬起来：这段时间不走动
     } else if (this.stagger > 0) {
       // staggered: no steering, the impulse owns the motion
@@ -1825,7 +1865,7 @@ class NPC {
 
     const accel = this.onGround ? 9 : 1.5;
     // 路人散步 1.3 m/s；被打急了追人是小跑 3.2 m/s（玩家慢走追不上，按 Shift 跑得掉）
-    const pace = this.hostile ? 3.2 : 1.3;
+    const pace = this.gun ? 1.4 : this.hostile ? 3.2 : 1.3;
     this.vel.x += (wantX * pace - this.vel.x) * Math.min(1, accel * dt * 0.5);
     this.vel.z += (wantZ * pace - this.vel.z) * Math.min(1, accel * dt * 0.5);
     this.speed = Math.hypot(this.vel.x, this.vel.z);
@@ -1834,7 +1874,7 @@ class NPC {
     // Face where the feet are going. Facing the player while walking to a
     // wander target makes the body walk sideways — a crab. Only stare at the
     // player when close and hostile (a fight) or standing still nearby.
-    const targetYaw = (this.hostile && dist < 6) ? Math.atan2(dx, dz)
+    const targetYaw = (this.hostile && (dist < 6 || (this.gun && this.gun.aiming))) ? Math.atan2(dx, dz)
       : (this.speed > 0.4 ? Math.atan2(this.vel.x, this.vel.z)
         : (dist < 4 ? Math.atan2(dx, dz) : this.root.rotation.y));
     let d = targetYaw - this.root.rotation.y;
@@ -1855,7 +1895,7 @@ class NPC {
       }
       // reaching swipe at melee range
       if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
-      if (this.hostile && !this.rising && dist < 1.9 && this.attackCd <= 0) {
+      if (this.hostile && !this.gun && !this.rising && dist < 1.9 && this.attackCd <= 0) {
         this.attackCd = 0.9;
         playerHurt(6, this.root.position);
       }
@@ -1870,9 +1910,11 @@ class NPC {
       this.motion.update(dt, this.speed * (1 - this.stagger));
       if (this.rising) applyRising(this, dt);
       overlay(this.bones);
+      if (this.gun) updateGunPose(this, dt);
     } else {
       poseRig(this.bones, this.t, this.speed, overlay);
       if (this.rising) applyRising(this, dt);
+      if (this.gun) updateGunPose(this, dt);
     }
   }
 }
@@ -2040,14 +2082,14 @@ function punchWorld(fwd) {
 // 水平射线打树干网格（只看树干，不看树叶卡片），返回命中点和朝外的法线
 let trunkMeshes = null;
 const _trc = new THREE.Raycaster();
-function trunkRay(x, y, z, dir, far) {
+function trunkRay(x, y, z, dir, far, flat = true) {
   if (!trunkMeshes) {
     const wg = scene.getObjectByName('Hawkins woodland');
     if (!wg) return null;
     trunkMeshes = wg.children.filter(o => o.isInstancedMesh && !(o.material && o.material.alphaTest > 0));
     if (!trunkMeshes.length) { trunkMeshes = null; return null; }
   }
-  _trc.set(new THREE.Vector3(x, y, z), new THREE.Vector3(dir.x, 0, dir.z).normalize());
+  _trc.set(new THREE.Vector3(x, y, z), new THREE.Vector3(dir.x, flat ? 0 : dir.y, dir.z).normalize());
   _trc.far = far;
   const near = trunkMeshes.filter(m => m.visible && m.boundingSphere
     && Math.hypot(m.boundingSphere.center.x - x, m.boundingSphere.center.z - z) < m.boundingSphere.radius + far);
@@ -2059,7 +2101,7 @@ function trunkRay(x, y, z, dir, far) {
     h.object.getMatrixAt(h.instanceId, im);
     n.transformDirection(im);
   }
-  n.y = 0;
+  if (flat) n.y = 0;
   if (n.lengthSq() < 1e-4 || n.dot(_trc.ray.direction) > 0) n.copy(_trc.ray.direction).negate();
   n.normalize();
   return { point: h.point.clone(), normal: n, dist: h.distance };
@@ -2242,6 +2284,7 @@ function tkClick() {
 }
 
 function makeRagdollFor(n, tone) {
+  if (n.gun) dropGun(n);
   n.root.updateMatrixWorld(true);
   const rag = createRagdoll(n.root, n.bones, { tone });
   if (!rag) return null;
@@ -2367,8 +2410,18 @@ function updateTK(dt) {
 // 物理步进之后：刚体 → 骨骼；撞击特效 / 伤害；落定、爬起、死亡淡出
 function syncRagdolls(dt) {
   // 过场 / 自由镜头时玩家不走，物理没推进：有布娃娃或碎块就自己补一步
-  if (!physics.consumeStepped() && physReady && (debrisCount() || npcs.some(n => n.rag))) physics.stepWorld(dt);
+  if (!physics.consumeStepped() && physReady && (debrisCount() || player.rag || npcs.some(n => n.rag))) physics.stepWorld(dt);
   updateDebris(scene, dt);
+  if (player.rag) {
+    player.rag.sync();
+    const imp = player.rag.impacts();
+    if (imp && imp.dv > 4) {
+      const p = imp.pos, gy = surfaceY(p.x, p.z);
+      dustPS.emit({ x: p.x, y: gy + 0.05, z: p.z, spread: 1 + imp.dv * 0.12, count: Math.min(24, imp.dv * 2) | 0, color: 0x8f8474,
+        colorJitter: 0.2, size: 0.14, sizeJitter: 0.7, life: 0.8, lifeJitter: 0.5, drag: 2.6, gravity: -0.35 });
+      shake = Math.max(shake, Math.min(0.3, imp.dv * 0.03));
+    }
+  }
   for (const n of npcs) {
     if (!n.rag) continue;
     n.ragT = (n.ragT || 0) + dt;
@@ -2519,6 +2572,448 @@ function applyRising(n, dt) {
   r.list.forEach((b, i) => b.quaternion.slerpQuaternions(r.q0[i], _rq.copy(b.quaternion), e));
   r.list[0].position.lerpVectors(r.p0, _rp.copy(r.list[0].position), e);
   if (x >= 1) n.rising = null;
+}
+
+// =========================================================================
+//  GUNFIGHT — 测试：一个朝南希开枪的枪手（G 生成 / 移除）
+//
+//   枪手：保持 6–22 m 距离，举枪（aim_pistol 动捕，上半身叠在走路上）、
+//   瞄准 0.55 秒后点射 2–4 发，12 发一个弹匣，打空换弹 2.2 秒。精度随南希的
+//   移动速度、距离变化：站着不动很容易被打中，跑起来就难多了。
+//   每一枪：枪口火光 + 点光源照亮周围、枪口烟、抛壳（黄铜刚体，落地叮当响）、
+//   曳光、套筒后坐；枪声按声速延迟（远处先看到火光后听到）。
+//   子弹是逐段射线：先测南希身上 11 段胶囊（头 / 躯干 / 上臂 / 前臂 / 大腿 /
+//   小腿），再测路人、树干网格、墙和地面，取最近的。
+//   打中南希：按部位扣血（头 55 / 躯干 22 / 腿 13 / 手臂 11），入口血雾、出口
+//   喷血，身后的墙 / 地上溅血；身体按中弹部位和方向抽一下，腿中弹会瘸；屏幕
+//   红闪 + 指向枪手的受击方向提示；血少时屏幕边缘发红。血打空 → 南希变成
+//   布娃娃倒地，枪手停火，按 H 复活。
+//   打中墙 / 地 / 树：火星、墙渣 / 土块 / 树皮、弹孔贴花、偶尔跳弹声。
+//   子弹从镜头边上飞过会有“啪”的破空声。
+// =========================================================================
+const gunLog = [];
+const _g1 = new THREE.Vector3(), _g2 = new THREE.Vector3(), _g3 = new THREE.Vector3();
+const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion();
+
+function toggleGunman() {
+  const existing = npcs.filter(n => n.isGunman);
+  if (existing.length) {
+    for (const n of existing) removeNPC(n);
+    log('测试：枪手已移除');
+    return null;
+  }
+  return spawnGunman(16);
+}
+function removeNPC(n) {
+  if (TK.held === n) TK.held = null;
+  if (TK.cand === n) TK.cand = null;
+  if (n.rag) { n.rag.destroy(); n.rag = null; }
+  if (n.gun) { scene.remove(n.gun.mesh); n.gun = null; }
+  scene.remove(n.root);
+  if (n.motion) n.motion.mixer.stopAllAction();
+  npcs.splice(npcs.indexOf(n), 1);
+}
+function spawnGunman(d = 16, side = 0) {
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  const open = findOpenGround(state.pos.x + fx * d + Math.cos(state.yaw) * side, state.pos.z + fz * d - Math.sin(state.yaw) * side);
+  const n = new NPC(open.x, open.z);
+  n.root.rotation.y = Math.atan2(state.pos.x - open.x, state.pos.z - open.z);
+  n.isGunman = true;
+  n.hostile = true;
+  n.wanderT = 1e9;
+  const mesh = makePistol();
+  scene.add(mesh);
+  const hand = (n.bones.forearmR && n.bones.forearmR.children.find(c => c.isBone)) || n.bones.forearmR;
+  n.gun = { mesh, hand, cd: 0.9, aimT: 0, ammo: 12, burst: 3, reloading: 0, kick: 0, aiming: false,
+    los: true, losT: 0, first: true, shots: 0, hits: 0 };
+  npcs.push(n);
+  log(`测试：枪手出现在前方 ${d} m — 他会朝你开枪（再按 G 移除，H 治疗 / 复活）`, 'warn');
+  return n;
+}
+
+// 枪从手里掉下去：变成刚体，带着手的速度飞出去
+function dropGun(n) {
+  const g = n.gun;
+  if (!g) return;
+  n.gun = null;
+  if (n.motion) n.motion.setOverlay(null);
+  const v = n.vel || _g1.set(0, 0, 0);
+  spawnProp(scene, g.mesh, g.mesh.userData.halfExtents,
+    { x: v.x * 0.5 + (Math.random() - 0.5) * 2, y: 1.5 + Math.random(), z: v.z * 0.5 + (Math.random() - 0.5) * 2 },
+    { x: (Math.random() - 0.5) * 12, y: (Math.random() - 0.5) * 12, z: (Math.random() - 0.5) * 12 }, 1400, 60);
+}
+
+function nancyAimPoint(out) {
+  if (actor && actor.bones.chest && !player.rag) return actor.bones.chest.getWorldPosition(out);
+  return out.set(state.pos.x, state.pos.y + 1.2, state.pos.z);
+}
+
+function gunmanThink(n, dt, dx, dz, dist) {
+  const G = n.gun;
+  G.cd -= dt;
+  G.kick = Math.max(0, G.kick - dt * 9);
+  // 刚复活的 2.5 秒枪手不开火（不然一站起来又被打倒）
+  const alive = !player.down && !(player.invulnT > 0) && actor && !cine && !story.busy;
+  // 视线：每 0.25 s 用物理射线查一次，中间隔着墙 / 树就不开枪
+  G.losT -= dt;
+  if (G.losT <= 0 && alive) {
+    G.losT = 0.25;
+    const h = n.root.position;
+    const t = nancyAimPoint(_g1);
+    const o = _g2.set(h.x, h.y + 1.45, h.z);
+    const dir = _g3.copy(t).sub(o);
+    const L = dir.length();
+    dir.normalize();
+    const hit = physics.castStatic(o.x, o.y, o.z, dir.x, dir.y, dir.z, L);
+    G.los = !hit || hit.toi > L - 0.4;
+  }
+  const canSee = alive && G.los && dist < 40;
+  let wx = 0, wz = 0;
+  if (!alive) { /* 人倒了，停火、站着 */ }
+  else if (!canSee || dist > 22) { wx = dx / dist; wz = dz / dist; }     // 走过去
+  else if (dist < 6) { wx = -dx / dist * 0.7; wz = -dz / dist * 0.7; }   // 太近了往后退
+  if (G.reloading > 0) {
+    G.reloading -= dt;
+    if (G.reloading <= 0) { G.ammo = 12; G.aimT = 0; }
+  }
+  G.aiming = canSee && dist <= 24 && G.reloading <= 0;
+  G.aimT = G.aiming ? G.aimT + dt : 0;
+  if (n.motion) n.motion.setOverlay(G.aiming ? 'aim_pistol' : null);
+  // 身体正对着人才开枪
+  let dy = Math.atan2(dx, dz) - n.root.rotation.y;
+  while (dy > Math.PI) dy -= Math.PI * 2;
+  while (dy < -Math.PI) dy += Math.PI * 2;
+  if (G.aiming && G.aimT > 0.55 && G.cd <= 0 && Math.abs(dy) < 0.2 && (!n.motion || n.motion.overlayWeight > 0.8)) {
+    fireShot(n, dist);
+    G.ammo--; G.burst--;
+    if (G.burst <= 0) { G.burst = 2 + (Math.random() * 3 | 0); G.cd = 0.9 + Math.random() * 0.9; }
+    else G.cd = 0.26 + Math.random() * 0.22;
+    if (G.ammo <= 0) {
+      G.reloading = 2.2;
+      sfx.reload(camera.position.distanceTo(n.root.position));
+      log('枪手在换弹匣 — 现在冲上去！');
+    }
+  }
+  return { x: wx, z: wz };
+}
+
+// 动画之后：枪放到右手里，枪口指向南希（举枪时），否则顺着前臂垂着
+function updateGunPose(n, dt) {
+  const G = n.gun;
+  if (!G || !G.hand) return;
+  n.root.updateMatrixWorld(true);
+  const hp = G.hand.getWorldPosition(_g1);
+  const fp = n.bones.forearmR.getWorldPosition(_g2);
+  const handDir = _g3.copy(hp).sub(fp).normalize();
+  const aw = n.motion ? n.motion.overlayWeight : (G.aiming ? 1 : 0);
+  const fwd = new THREE.Vector3();
+  if (aw > 0.01) {
+    const t = nancyAimPoint(new THREE.Vector3());
+    fwd.copy(t).sub(hp).normalize().lerp(handDir, 1 - aw).normalize();
+  } else fwd.copy(handDir);
+  // 后坐：枪口往上跳，然后回落
+  if (G.kick > 0) { fwd.y += G.kick * 0.6; fwd.normalize(); }
+  const up = new THREE.Vector3(0, 1, 0);
+  if (Math.abs(fwd.y) > 0.95) up.set(0, 0, 1);
+  const right = new THREE.Vector3().crossVectors(up, fwd).normalize();
+  up.crossVectors(fwd, right).normalize();
+  _gm.makeBasis(right, up, fwd);
+  G.mesh.quaternion.setFromRotationMatrix(_gm);
+  G.mesh.position.copy(hp).addScaledVector(handDir, 0.07).addScaledVector(up, -0.01);
+  G.mesh.updateMatrixWorld(true);
+}
+
+// 射线 vs 胶囊（线段 a-b，半径 r），返回射线上的进入距离或 null
+function rayCapsule(o, d, a, b, r, maxT) {
+  const vx = b.x - a.x, vy = b.y - a.y, vz = b.z - a.z;
+  const wx = o.x - a.x, wy = o.y - a.y, wz = o.z - a.z;
+  const B = d.x * vx + d.y * vy + d.z * vz, C = vx * vx + vy * vy + vz * vz;
+  const D = d.x * wx + d.y * wy + d.z * wz, E = vx * wx + vy * wy + vz * wz;
+  const den = C - B * B;
+  let tc = den > 1e-9 ? (E - B * D) / den : 0;
+  tc = C > 1e-9 ? Math.min(1, Math.max(0, tc)) : 0;
+  const sc = Math.max(0, tc * B - D);
+  if (sc > maxT) return null;
+  const px = o.x + d.x * sc - (a.x + vx * tc), py = o.y + d.y * sc - (a.y + vy * tc), pz = o.z + d.z * sc - (a.z + vz * tc);
+  const dist2 = px * px + py * py + pz * pz;
+  if (dist2 > r * r) return null;
+  return Math.max(0, sc - Math.sqrt(r * r - dist2));
+}
+
+// 南希身上的命中区（每发子弹现算，跟着当帧动画走）
+function nancyHitZones() {
+  const B = actor.bones;
+  const W = k => B[k] ? B[k].getWorldPosition(new THREE.Vector3()) : null;
+  const child = k => { const c = B[k] && B[k].children.find(x => x.isBone); return c ? c.getWorldPosition(new THREE.Vector3()) : null; };
+  const head = W('head'), neck = W('neck') || W('chest');
+  const top = head.clone().add(head.clone().sub(neck).normalize().multiplyScalar(0.17));
+  const Z = [
+    ['head', head, top, 0.105],
+    ['torso', W('hips'), neck, 0.165],
+  ];
+  for (const S of ['L', 'R']) {
+    const arm = W('arm' + S), fore = W('forearm' + S), hand = child('forearm' + S) || fore;
+    const thigh = W('thigh' + S), shin = W('shin' + S), foot = W('foot' + S) || shin;
+    Z.push(['arm', arm, fore, 0.055, S], ['arm', fore, hand, 0.045, S], ['leg', thigh, shin, 0.085, S], ['leg', shin, foot, 0.062, S]);
+  }
+  return Z.filter(z => z[1] && z[2]);
+}
+
+// 一发子弹：返回最近的命中
+function traceBullet(o, d, maxT, shooter) {
+  let best = { t: maxT, type: 'none' };
+  // 1) 静态世界（Rapier）：树的碰撞盒比树干粗，打到盒子时再精确测一次树干网格，没打到就穿过去继续
+  let from = o.clone(), left = maxT, travelled = 0;
+  for (let k = 0; k < 4 && left > 0.05; k++) {
+    const h = physics.castStatic(from.x, from.y, from.z, d.x, d.y, d.z, left);
+    if (!h) break;
+    let tree = null;
+    for (const t of treeSpots) if (Math.hypot(t.x - h.x, t.z - h.z) < (t.radius || 0.3) + 0.25 && h.y < (t.y || 0) + 3.2) { tree = t; break; }
+    if (tree) {
+      const tr = trunkRay(from.x, from.y, from.z, d, h.toi + 1.2, false);
+      if (tr) {
+        const t = travelled + tr.dist;
+        if (t < best.t) best = { t, type: 'tree', normal: tr.normal, tree };
+        break;
+      }
+      // 擦着树过去了：从盒子另一边接着测
+      const skip = h.toi + 2 * ((tree.radius || 0.3) + 0.1);
+      from.addScaledVector(d, skip); travelled += skip; left -= skip;
+      continue;
+    }
+    const t = travelled + h.toi;
+    if (t < best.t) best = { t, type: h.ny > 0.6 ? 'ground' : 'wall', normal: new THREE.Vector3(h.nx, h.ny, h.nz) };
+    break;
+  }
+  // 2) 南希
+  if (actor && !player.rag) {
+    for (const [part, a, b, r, side] of nancyHitZones()) {
+      const t = rayCapsule(o, d, a, b, r, best.t);
+      if (t != null && t < best.t) best = { t, type: 'player', part, side };
+    }
+  }
+  // 3) 其他路人（站着的）
+  for (const n of npcs) {
+    if (n === shooter || n.gone || n.rag || n.dead) continue;
+    const p = n.root.position;
+    const t = rayCapsule(o, d, _g1.set(p.x, p.y + 0.2, p.z), _g2.set(p.x, p.y + 1.5, p.z), 0.21, best.t);
+    if (t != null && t < best.t) best = { t, type: 'npc', npc: n };
+  }
+  best.point = o.clone().addScaledVector(d, best.t);
+  return best;
+}
+
+function gaussian() { let u = 0; while (u === 0) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); }
+function camPan(p) {
+  const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+  const dx = p.x - camera.position.x, dz = p.z - camera.position.z;
+  const L = Math.hypot(dx, dz) || 1;
+  return (dx * rx + dz * rz) / L * 0.8;
+}
+
+function fireShot(n, dist) {
+  const G = n.gun;
+  const muzzle = G.mesh.userData.muzzle.getWorldPosition(new THREE.Vector3());
+  const target = nancyAimPoint(new THREE.Vector3());
+  // 精度（弧度标准差）：基础 0.55°，南希跑起来 +1.7°，第一枪 +0.8°，远了略差
+  const mv = Math.hypot(state.vel.x, state.vel.z) / RUN;
+  const sigma = 0.0096 + 0.03 * mv + (G.first ? 0.014 : 0) + 0.0025 * dist / 10;
+  const dir = target.sub(muzzle).normalize();
+  const r = new THREE.Vector3().crossVectors(dir, UPV).normalize();
+  const u = new THREE.Vector3().crossVectors(r, dir).normalize();
+  dir.addScaledVector(r, gaussian() * sigma).addScaledVector(u, gaussian() * sigma * 0.8).normalize();
+  const hit = traceBullet(muzzle, dir, 150, n);
+  G.first = false; G.shots++; G.kick = 0.38;
+
+  // ---- 枪口
+  muzzleFlash(muzzle, dir);
+  dustPS.emit({ x: muzzle.x, y: muzzle.y, z: muzzle.z, dir, spread: 0.5, count: 7, color: 0xb9b6ae, colorJitter: 0.1,
+    size: 0.09, sizeJitter: 0.5, life: 1.3, lifeJitter: 0.4, drag: 2.6, gravity: -0.35 });
+  sparkPS.emit({ x: muzzle.x, y: muzzle.y, z: muzzle.z, dir, spread: 1.2, count: 5, color: 0xffb35a, colorJitter: 0.2,
+    size: 0.025, sizeJitter: 0.5, life: 0.08, lifeJitter: 0.4, drag: 4, gravity: 0 });
+  // 抛壳：从枪的右侧抛壳窗往右上方甩出去
+  const port = G.mesh.userData.port.getWorldPosition(new THREE.Vector3());
+  const gr = new THREE.Vector3(1, 0, 0).applyQuaternion(G.mesh.quaternion);
+  spawnDebris(scene, port, gr, 'brass', 1, { speed: 2.4, vel: new THREE.Vector3(0, 1.4, 0).addScaledVector(dir, -0.4), spin: 70 });
+  const camD = camera.position.distanceTo(muzzle);
+  sfx.gunshot(camD, camPan(muzzle));
+  sfx.casing(camD);
+  tracer(muzzle, hit.point);
+
+  // 子弹从镜头旁边飞过：破空声
+  if (hit.type !== 'player') {
+    const c = camera.position;
+    const tc = Math.max(0, Math.min(hit.t, _g1.copy(c).sub(muzzle).dot(dir)));
+    const near = _g2.copy(muzzle).addScaledVector(dir, tc).distanceTo(c);
+    if (near < 1.8 && tc < hit.t - 0.5) sfx.crack(camPan(hit.point));
+  }
+
+  const rec = { t: +gameTime.toFixed(2), d: +dist.toFixed(1), type: hit.type, part: hit.part || null, dmg: 0 };
+  impactAt(hit, dir, rec);
+  gunLog.push(rec);
+  if (gunLog.length > 200) gunLog.shift();
+}
+
+function impactAt(hit, dir, rec) {
+  const P = hit.point, N = hit.normal;
+  const camD = camera.position.distanceTo(P);
+  if (hit.type === 'player') { bulletHitsNancy(hit, dir, rec); return; }
+  if (hit.type === 'npc') {
+    hit.npc.hurt(P, dir, 38 + Math.random() * 10);
+    bloodSplatBehind(P, dir);
+    sfx.flesh(camD);
+    return;
+  }
+  if (hit.type === 'none') return;
+  if (hit.type === 'ground') {
+    dustPS.emit({ x: P.x, y: P.y + 0.02, z: P.z, dir: _g1.set(-dir.x * 0.4, 1, -dir.z * 0.4).normalize(), spread: 1.6, count: 14,
+      color: 0x6b5a44, colorJitter: 0.2, size: 0.07, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.4, drag: 2.2, gravity: 7 });
+    dustPS.emit({ x: P.x, y: P.y + 0.05, z: P.z, spread: 0.6, count: 5, color: 0x8b7c66, size: 0.16, sizeJitter: 0.5,
+      life: 1.1, drag: 3, gravity: -0.3 });
+    spawnDebris(scene, P, N, 'dirt', 3, { speed: 2.6 });
+    decal('dirt', P, N, 0.16);
+    sfx.impact(camD, false);
+  } else {
+    sparkPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 3.2, count: 14, color: 0xffd08a, colorJitter: 0.2,
+      size: 0.03, sizeJitter: 0.6, life: 0.16, lifeJitter: 0.5, drag: 3, gravity: 6 });
+    const tree = hit.type === 'tree';
+    dustPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 1.2, count: 9, color: tree ? 0x6b5a44 : 0xa39d92, colorJitter: 0.15,
+      size: 0.1, sizeJitter: 0.6, life: 0.9, lifeJitter: 0.4, drag: 2.8, gravity: 0.4 });
+    spawnDebris(scene, P, N, tree ? 'bark' : 'concrete', 2 + (Math.random() * 2 | 0), { speed: 3, scale: 0.45 });
+    decal('hole', P, N, tree ? 0.07 : 0.1);
+    if (tree) woodland.shake?.(hit.tree.x, hit.tree.z, dir.x, dir.z, 0.006);
+    sfx.impact(camD, !tree);
+    if (!tree && Math.random() < 0.3) sfx.ricochet(camD);
+  }
+}
+
+// 子弹穿过身体后血溅到身后的墙 / 地上
+function bloodSplatBehind(P, dir) {
+  const h = physics.castStatic(P.x, P.y, P.z, dir.x, dir.y, dir.z, 3.5);
+  if (h && h.ny < 0.6) decal('blood', new THREE.Vector3(h.x, h.y, h.z), new THREE.Vector3(h.nx, h.ny, h.nz), 0.55 + Math.random() * 0.45, dir);
+  const k = 0.5 + Math.random() * 0.9;
+  const gx = P.x + dir.x * k, gz = P.z + dir.z * k;
+  decal('blood', new THREE.Vector3(gx, surfaceY(gx, gz), gz), UPV, 0.32 + Math.random() * 0.3, dir);
+}
+
+const PART_NAME = { head: '头部', torso: '躯干', arm: '手臂', leg: '腿' };
+const PART_DMG = { head: 55, torso: 22, arm: 11, leg: 13 };
+function bulletHitsNancy(hit, dir, rec) {
+  const P = hit.point;
+  const dmg = Math.round(PART_DMG[hit.part] * (0.85 + Math.random() * 0.3));
+  rec.dmg = dmg;
+  player.hp = Math.max(0, player.hp - dmg);
+  player.hurtT = 1;
+  updateHpBar();
+  // 入口：朝枪手方向的一小团血雾；出口：顺着子弹方向喷出去
+  bloodPS.emit({ x: P.x, y: P.y, z: P.z, dir: _g1.copy(dir).negate(), spread: 2.2, count: 16, color: 0x9a1418, colorJitter: 0.3,
+    size: 0.045, sizeJitter: 0.7, life: 0.35, lifeJitter: 0.5, drag: 3.5, gravity: 5 });
+  // 细血雾：一团很快散开的暗红雾气（真实中弹最显眼的就是这一下“噗”）
+  bloodPS.emit({ x: P.x + dir.x * 0.08, y: P.y, z: P.z + dir.z * 0.08, dir, spread: 1.4, count: 14, color: 0x5e0709, colorJitter: 0.2,
+    size: 0.16, sizeJitter: 0.6, life: 0.28, lifeJitter: 0.4, drag: 7, gravity: 0.6 });
+  bloodPS.emit({ x: P.x + dir.x * 0.1, y: P.y, z: P.z + dir.z * 0.1, dir, spread: 3.6, count: hit.part === 'head' ? 70 : 42,
+    color: 0x6e0a0d, colorJitter: 0.35, size: 0.04, sizeJitter: 0.9, life: 0.9, lifeJitter: 0.6, drag: 1.4, gravity: 12 });
+  bloodSplatBehind(P, dir);
+  // 身体被打得一抽：按部位、按子弹从左还是从右来
+  const rx = Math.cos(actor.root.rotation.y), rz = -Math.sin(actor.root.rotation.y);   // 角色的右边（世界）
+  actor.hitReact = { t: 0, part: hit.part, side: Math.sign(dir.x * rx + dir.z * rz) || 1, limb: hit.side };
+  if (hit.part === 'leg') player.limp = Math.min(1, (player.limp || 0) + 0.6);
+  shake = Math.max(shake, hit.part === 'head' ? 0.6 : 0.36);
+  hitStop = Math.max(hitStop, 0.04);
+  flashScreen(hit.part === 'head' ? 0.75 : 0.5);
+  damageIndicator(_g2.copy(P).addScaledVector(dir, -10));
+  sfx.flesh(camera.position.distanceTo(P) * 0.5);
+  if (TK.held) { releaseHeld(null); log('中弹打断了念力', 'warn'); }
+  log(`中弹：${PART_NAME[hit.part]} -${dmg}（剩余 ${Math.round(player.hp)}）`, 'err');
+  if (player.hp <= 0) playerDown(dir, hit.part);
+}
+
+// 受击方向提示：屏幕中央一圈，红色弧段指向开枪的方向
+function damageIndicator(from) {
+  const el = document.createElement('div');
+  const dx = from.x - state.pos.x, dz = from.z - state.pos.z;
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw), rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+  const ang = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz);
+  el.style.cssText = 'position:fixed;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;'
+    + 'pointer-events:none;z-index:27;border:7px solid transparent;border-top-color:rgba(230,30,24,.85);'
+    + `filter:drop-shadow(0 0 6px rgba(255,0,0,.7));transform:rotate(${ang}rad);transition:opacity 1.3s ease-in;opacity:1`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '0'; }));
+  setTimeout(() => el.remove(), 1500);
+}
+
+// 血少时屏幕边缘发红、心跳一样一下一下
+let lowHpEl = null, downEl = null;
+function updateGunfight(dt) {
+  if (!lowHpEl) {
+    lowHpEl = document.createElement('div');
+    lowHpEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:23;opacity:0;'
+      + 'background:radial-gradient(ellipse at center, rgba(90,0,0,0) 45%, rgba(110,0,0,.55) 80%, rgba(60,0,0,.9) 100%)';
+    document.body.appendChild(lowHpEl);
+  }
+  const hp = player.hp / player.maxHp;
+  const beat = Math.pow(Math.max(0, Math.sin(gameTime * (hp < 0.3 ? 7 : 5))), 6);
+  lowHpEl.style.opacity = hp < 0.6 && !player.down ? String((0.6 - hp) / 0.6 * (0.65 + 0.35 * beat)) : '0';
+  if (player.limp > 0) player.limp = Math.max(0, player.limp - dt * 0.06);
+  if (player.invulnT > 0) player.invulnT -= dt;
+  if (actor && actor.hitReact) { actor.hitReact.t += dt; if (actor.hitReact.t > 1.1) actor.hitReact = null; }
+}
+
+// 南希被打倒：全身变布娃娃，顺着最后一枪的方向倒下
+function playerDown(dir, part) {
+  player.down = true;
+  player.hp = 0;
+  if (TK.on) exitTK();
+  closeActionMenu();
+  if (state.fp) { state.fpBeforeDown = true; toggleView(); }
+  if (actor.motion) actor.motion.setOverlay(null);
+  actor.bones.head && actor.bones.head.scale.setScalar(1);
+  actor.root.rotation.x = 0;
+  actor.root.updateMatrixWorld(true);
+  const rag = createRagdoll(actor.root, actor.bones, { tone: part === 'head' ? 0 : 0.08 });
+  if (rag) {
+    player.rag = rag;
+    actor.root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+    const k = part === 'head' ? 2.2 : 1.4;
+    rag.setVelocity({ x: dir.x * k, y: 0.2, z: dir.z * k }, { x: dir.z * 2.4, y: (Math.random() - 0.5), z: -dir.x * 2.4 });
+  }
+  state.vel.set(0, 0, 0);
+  if (!downEl) {
+    downEl = document.createElement('div');
+    downEl.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:28;pointer-events:none;'
+      + 'font:700 26px/1.5 system-ui,sans-serif;letter-spacing:8px;color:#e9d6d2;text-align:center;'
+      + 'text-shadow:0 2px 12px #000;opacity:0;transition:opacity 1.2s 0.8s';
+    document.body.appendChild(downEl);
+  }
+  downEl.innerHTML = '南 希 倒 下 了<br><span style="font-weight:400;font-size:13px;letter-spacing:2px;color:#c9b3ae">按 H 复活</span>';
+  downEl.style.opacity = '1';
+  canvas.style.transition = 'filter 1.6s';
+  canvas.style.filter = 'grayscale(.75) contrast(1.1) brightness(.85)';
+  log(part === 'head' ? '头部中弹 — 南希倒下了（H 复活）' : '南希倒下了（H 复活）', 'err');
+}
+
+function revivePlayer() {
+  const c = player.rag ? player.rag.pos('pelvis', new THREE.Vector3()) : state.pos.clone();
+  if (player.rag) { player.rag.destroy(); player.rag = null; }
+  player.down = false;
+  player.hp = player.maxHp; player.hand = 0; player.limp = 0;
+  player.invulnT = 2.5;
+  const open = findOpenGround(c.x, c.z);
+  state.pos.set(open.x, surfaceY(open.x, open.z), open.z);
+  state.vel.set(0, 0, 0);
+  if (physReady) physics.setPlayerPosition(open.x, state.pos.y, open.z);
+  if (actor) {
+    scene.remove(actor.root);
+    actor = null;
+  }
+  buildActor(story.hero);
+  state.camPivot = null;
+  if (state.fpBeforeDown) { state.fpBeforeDown = false; toggleView(); }
+  if (downEl) downEl.style.opacity = '0';
+  canvas.style.transition = 'filter .35s';
+  canvas.style.filter = '';
+  updateHpBar(); updateHandHud();
+  log('复活 — 体力已恢复');
 }
 
 // 地上的血泊：不规则的暗红色贴花，几秒内慢慢洇开
@@ -2685,9 +3180,11 @@ function updateFpCam(dt) {
 function updatePlayer(dt) {
   if (state.freecam) return;
   if (!state.running) return;
-  const fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
-  const str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  const speed = (keys.ShiftLeft || keys.ShiftRight) ? RUN : WALK;
+  const down = player.down;
+  const fwd = down ? 0 : (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const str = down ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  // 腿中弹会瘸：跑不快
+  const speed = ((keys.ShiftLeft || keys.ShiftRight) ? RUN : WALK) * (1 - 0.45 * (player.limp || 0));
 
   tmpF.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   tmpR.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
@@ -2715,9 +3212,11 @@ function updatePlayer(dt) {
   state.vel.x += (want.x - state.vel.x) * Math.min(1, accel * dt);
   state.vel.z += (want.z - state.vel.z) * Math.min(1, accel * dt);
 
-  if (keys.Space && state.onGround) { state.vel.y = 7.4; state.onGround = false; }
+  if (keys.Space && state.onGround && !down) { state.vel.y = 7.4; state.onGround = false; }
 
-  if (physReady) {
+  if (player.rag) {
+    // 倒地：胶囊不动，镜头跟着布娃娃
+  } else if (physReady) {
     // Capsule + character controller. The controller sweeps the capsule and
     // resolves it against every building collider, so walls stop the player at
     // their actual surface instead of at a padded grid cell, and the autostep
@@ -2770,7 +3269,10 @@ function updatePlayer(dt) {
   // 离开墙后再慢慢退回去。
   if (!state.fp) {
     const H = actor ? actor.headH : 1.45;
-    camPivotGoal.set(
+    if (player.rag) {
+      const c = player.rag.center(_tk3);
+      camPivotGoal.set(c.x + Math.cos(state.yaw) * TP_SIDE, c.y + 0.75, c.z - Math.sin(state.yaw) * TP_SIDE);
+    } else camPivotGoal.set(
       state.pos.x + Math.cos(state.yaw) * TP_SIDE,
       state.pos.y + H * 0.95,
       state.pos.z - Math.sin(state.yaw) * TP_SIDE);
@@ -2802,7 +3304,7 @@ function updatePlayer(dt) {
     camera.quaternion.setFromEuler(camEuler.set(state.pitch, state.yaw, 0, 'YXZ'));
   }
 
-  if (actor) {
+  if (actor && !player.rag) {
     const hs = Math.hypot(state.vel.x, state.vel.z);
     actor.speed += (hs - actor.speed) * Math.min(1, 10 * dt);
     actor.root.position.copy(state.pos);
@@ -2840,7 +3342,7 @@ function updateCombat(dt) {
         life: 0.9, drag: 0.4, gravity: 9.8 });
     }
   }
-  if (player.hp <= 0 && player.hurtT <= 0) {
+  if (player.hp <= 0 && player.hurtT <= 0 && !player.down) {
     // down but not dead: heal slowly so a test never dead-ends
     player.hp = Math.min(player.maxHp, player.hp + dt * 4);
     updateHpBar();
@@ -3661,6 +4163,7 @@ function frame() {
   // hit-stop: freeze the simulation for a couple of frames on a solid connect,
   // which is what makes an impact feel heavy rather than soft
   if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); dt *= 0.22; }
+  if (state.timeScale != null) dt *= state.timeScale;    // 测试用慢动作
   gameTime += dt;
   updateNancyWind();
   updateTK(dt);                     // 念力托举的力 / 肌肉马达，要在物理步进之前施加
@@ -3672,6 +4175,8 @@ function frame() {
   animateActor(dt);
   if (!cine && state.fp && !state.freecam && state.running) updateFpCam(dt);
   if (bloodPS) { bloodPS.update(dt); sparkPS.update(dt); dustPS.update(dt); }
+  updateGunFx(dt);
+  updateGunfight(dt);
   drawMinimap();
   woodland.update(camera, daySky.visible);
   groundCover.update(camera.position.x, camera.position.z);
@@ -3704,6 +4209,15 @@ window.__game = {
   // 念力测试钩子
   get tk() { return { on: TK.on, held: TK.held ? npcs.indexOf(TK.held) : -1, cand: TK.cand ? npcs.indexOf(TK.cand) : -1, holdT: TK.holdT }; },
   toggleTK, tkClick,
+  // 枪战测试钩子
+  toggleGunman, spawnGunman, revivePlayer,
+  get gunLog() { return gunLog; },
+  get gunFx() { return gunFxStats(); },
+  get gunmen() { return npcs.filter(n => n.isGunman).map(n => ({ hp: Math.round(n.hp), rag: n.ragState, armed: !!n.gun,
+    aiming: !!(n.gun && n.gun.aiming), ammo: n.gun ? n.gun.ammo : 0, aimW: n.motion ? +n.motion.overlayWeight.toFixed(2) : 0,
+    los: n.gun ? n.gun.los : null, pos: n.root.position.toArray().map(v => +v.toFixed(2)),
+    gunPos: n.gun ? n.gun.mesh.position.toArray().map(v => +v.toFixed(2)) : null })); },
+  get down() { return { down: !!player.down, rag: !!player.rag, hp: Math.round(player.hp), limp: +(player.limp || 0).toFixed(2) }; },
   get debris() { return debrisCount(); },
   get woodland() { return woodland; },
   get hand() { return { hand: +(player.hand || 0).toFixed(1), hp: +player.hp.toFixed(1), pain: +(actor?.handPain || 0).toFixed(2) }; },
