@@ -24,6 +24,7 @@ import { createDaySky, createGroundCoverage, createGroundMaterial } from './fore
 import { createForestGroundCover } from './forest-ground-cover.js';
 import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
+import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -1047,6 +1048,7 @@ const SCAN_FILES = {
   eric: 'assets/models/people/eric.glb',
   claudia: 'assets/models/people/claudia.glb',
   carla: 'assets/models/people/carla.glb',
+  nancy: 'assets/models/people/nancy.glb',
 };
 // The player is Mike himself: an AI-reconstructed photoreal body wearing the
 // game's own outfit (brown jacket, red striped tee, jeans, white sneakers).
@@ -1155,6 +1157,8 @@ function bindScanned(key) {
   // capture the character-frame basis per bone, after the A-pose correction so
   // it describes the pose the game actually starts from
   computePoseAxes(model, bones);
+  // 南希：头发丝 + 衣服风动（nancy-wind.js；发丝是异步挂上去的）
+  if (key === 'nancy') attachNancyWind(model, bones);
   return { model, bones };
 }
 
@@ -2806,6 +2810,7 @@ function frame() {
   // which is what makes an impact feel heavy rather than soft
   if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); dt *= 0.22; }
   gameTime += dt;
+  updateNancyWind();
   if (cine) cineCam(); else updatePlayer(dt);
   updateStory(dt);
   updateCombat(dt);

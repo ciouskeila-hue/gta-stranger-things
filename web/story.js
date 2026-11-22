@@ -40,9 +40,16 @@ export const HEROES = {
     blurb: '话不多。盯着一个东西看久了，它会动。',
     home: { x: -180, z: -110 },
   },
+  nancy: {
+    id: 'nancy', name: '南希', full: '南溪', scan: 'nancy',
+    look: { skin: 0xd9b596, hair: 0x4a3527, shirt: 0xd8d2c8, pants: 0x5a6b8c, shoe: 0xf2f2f2 },
+    color: '#ffb3c8', voice: 'small',
+    blurb: '长发女孩，条纹衫牛仔短裤。风吹过来的时候，头发和衣摆都会动。',
+    home: { x: -40, z: -60 },
+  },
 };
 
-export const HERO_ORDER = ['mike', 'hopper', 'eleven'];
+export const HERO_ORDER = ['mike', 'hopper', 'eleven', 'nancy'];
 
 // ---------------------------------------------------------------------------
 //  Missions
