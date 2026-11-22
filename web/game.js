@@ -1836,30 +1836,39 @@ function doMelee() {
 // =========================================================================
 //  PLAYER
 // =========================================================================
+// A point is blocked when a building, tree trunk or solid prop covers it.
+// Placing the Rapier capsule on a blocked point embeds it in the collider:
+// the character controller can never push it out on its own (it only
+// resolves penetration while the player moves), so the player sits frozen
+// inside the building and the camera boom pulls in overhead. Spiral out
+// to the nearest open ground first. Shared by spawnPlayer and switchHero:
+// Nancy's home (-40,-60) sits inside a 13.6 m building, and switching to
+// her used to drop the player straight into it.
+function findOpenGround(x, z) {
+  const ox = x, oz = z;
+  const blocked = (bx, bz) => {
+    if (collides(bx, bz)) return true;
+    for (const t of treeSpots) if (Math.abs(bx - t.x) < 0.8 && Math.abs(bz - t.z) < 0.8) return true;
+    for (const p of propBoxes) if (bx > p.minX - 0.5 && bx < p.maxX + 0.5 && bz > p.minZ - 0.5 && bz < p.maxZ + 0.5) return true;
+    return false;
+  };
+  for (let k = 0; k < 60 && blocked(x, z); k++) {
+    const a = k * 2.399963, r = 1 + k * 0.9;
+    x = ox + Math.cos(a) * r;
+    z = oz + Math.sin(a) * r;
+  }
+  return { x, z };
+}
+
 function spawnPlayer(data) {
   // Start on the map's own Start object (WorldMap1A), else the map centre.
   const s = (data.starts && data.starts[0]) || null;
   const sx = s ? s.mx : WORLD.worldW / 2;
   const sz = s ? s.my : WORLD.worldD / 2;
   state.pos.set(toSceneX(sx), 0, toSceneZ(sz));
-  // The map's Start tile can sit inside a building footprint: the Rapier
-  // capsule would spawn embedded in the wall collider and the character
-  // controller can never push it out, so the player is frozen at spawn and
-  // no key or joystick moves him. Spiral out to the nearest open ground
-  // first — the grid already holds buildings, trees and solid props, and
-  // the tree/prop lists cover the low ones the grid ignores (h <= 1.2).
-  const spawnBlocked = (x, z) => {
-    if (collides(x, z)) return true;
-    for (const t of treeSpots) if (Math.abs(x - t.x) < 0.8 && Math.abs(z - t.z) < 0.8) return true;
-    for (const p of propBoxes) if (x > p.minX - 0.5 && x < p.maxX + 0.5 && z > p.minZ - 0.5 && z < p.maxZ + 0.5) return true;
-    return false;
-  };
   const ox = state.pos.x, oz = state.pos.z;
-  for (let k = 0; k < 60 && spawnBlocked(state.pos.x, state.pos.z); k++) {
-    const a = k * 2.399963, r = 1 + k * 0.9;
-    state.pos.x = ox + Math.cos(a) * r;
-    state.pos.z = oz + Math.sin(a) * r;
-  }
+  const open = findOpenGround(ox, oz);
+  state.pos.x = open.x; state.pos.z = open.z;
   if (state.pos.x !== ox || state.pos.z !== oz) log(`出生点被建筑压住，已挪到空地 (${state.pos.x.toFixed(1)}, ${state.pos.z.toFixed(1)})`);
   state.pos.y = surfaceY(state.pos.x, state.pos.z);
   state.yaw = Math.PI;
@@ -2538,9 +2547,11 @@ function switchHero(key, teleport = true) {
   }
   if (teleport) {
     const home = HEROES[key].home;
-    state.pos.set(home.x, surfaceY(home.x, home.z), home.z);
+    const open = findOpenGround(home.x, home.z);
+    if (open.x !== home.x || open.z !== home.z) log(`${HEROES[key].full}的家被建筑压住，已挪到空地 (${open.x.toFixed(1)}, ${open.z.toFixed(1)})`);
+    state.pos.set(open.x, surfaceY(open.x, open.z), open.z);
     state.vel.set(0, 0, 0);
-    if (physReady) physics.setPlayerPosition(home.x, state.pos.y, home.z);
+    if (physReady) physics.setPlayerPosition(open.x, state.pos.y, open.z);
   }
   buildActor(key);
   log(`切换主角：${HEROES[key].full} — ${HEROES[key].blurb}`);
