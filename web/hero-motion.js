@@ -38,7 +38,14 @@ export const HERO_ACTIONS = [
   { id: 'fear',   name: '惊恐抬头', url: 'motions/look_up_fear_v2/motion-only.glb',      loop: [21, 96] },
   { id: 'fight',  name: '出拳格挡', url: 'motions/punch_block_v3/motion-only.glb',       loop: [0, 116] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false }));
-const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries(HERO_ACTIONS.map(a => [a.id, a])) };
+// 超能力姿态（不进 R 菜单）：只取上半身，叠在走 / 跑 / 待机上，腿照常走路。
+// 念力托举用 telekinesis_hold_v1 中段，来回（ping-pong）播放，手一直举着
+export const POWER_POSES = [
+  { id: 'tk_hold', url: 'motions/telekinesis_hold_v1/motion-only.glb', loop: [12, 108] },
+].map(a => ({ ...a, oneShot: true, locomotion: false, overlay: true }));
+const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES].map(a => [a.id, a])) };
+// 上半身叠加时不碰的骨：胯、腿、脚
+const LOWER_BODY = /hip|pelvis|leg|thigh|calf|knee|foot|ball|toe/i;
 
 // ---------------------------------------------------------------- skeleton profiles
 // map:     目标骨 ← 源骨（UE5 Manny）
@@ -439,6 +446,21 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   let cur = null, curId = null, curT = 0, aw = 0, leaving = false;
   const FADE_OUT = 0.35;
   const stopAction = () => { if (cur) cur.stop(); cur = null; curId = null; aw = 0; leaving = false; };
+  // 上半身叠加姿态：单独一个 mixer，只含上半身旋转轨道；先让主 mixer 写出走跑
+  // 姿态，记下来，再让叠加 mixer 覆盖上半身，最后按权重从走跑姿态 slerp 过去
+  const ovMixer = new THREE.AnimationMixer(model);
+  const ovActs = {}, ovBones = {};
+  for (const def of POWER_POSES) {
+    if (!R[def.id]) continue;
+    const tracks = R[def.id].clip.tracks.filter(t => t.name.endsWith('.quaternion') && !LOWER_BODY.test(t.name.split('.')[0]));
+    const clip = new THREE.AnimationClip('ov_' + def.id, R[def.id].dur, tracks);
+    const a = ovMixer.clipAction(clip);
+    a.setLoop(THREE.LoopPingPong, Infinity);
+    ovActs[def.id] = a;
+    ovBones[def.id] = tracks.map(t => model.getObjectByName(t.name.split('.')[0])).filter(Boolean);
+  }
+  let ovId = null, ovW = 0, ovTarget = 0;
+  const ovSaved = [];
   const w = { idle: 1, walk: 0, run: 0 };
   let phase = 0;
   // 路人不能所有人同一拍晃：待机和步态从随机相位开始
@@ -456,6 +478,18 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       return true;
     },
     cancel() { if (cur) leaving = true; },
+    // 上半身叠加：setOverlay('tk_hold') 淡入，setOverlay(null) 淡出
+    setOverlay(id) {
+      if (id && !ovActs[id]) return false;
+      if (id && id !== ovId) {
+        if (ovId && ovActs[ovId]) ovActs[ovId].stop();
+        ovId = id; ovActs[id].reset().play();
+      }
+      ovTarget = id ? 1 : 0;
+      return true;
+    },
+    get overlay() { return ovTarget > 0 ? ovId : null; },
+    get overlayWeight() { return ovW; },
     update(dt, speed) {
       const s = Math.max(0, speed || 0);
       // 动作权重：淡入 → 保持 → 结尾前淡出；一走动就淡出取消
@@ -487,6 +521,13 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       for (const n in w) acts[n].setEffectiveWeight(w[n] * (1 - aw));
       if (cur) cur.setEffectiveWeight(aw);
       mixer.update(dt);
+      ovW += (ovTarget - ovW) * Math.min(1, dt * (ovTarget > ovW ? 7 : 5));
+      if (ovId && ovW > 0.002) {
+        const bs = ovBones[ovId];
+        for (let i = 0; i < bs.length; i++) (ovSaved[i] || (ovSaved[i] = new THREE.Quaternion())).copy(bs[i].quaternion);
+        ovMixer.update(dt);
+        if (ovW < 0.999) for (let i = 0; i < bs.length; i++) bs[i].quaternion.slerpQuaternions(ovSaved[i], bs[i].quaternion.clone(), ovW);
+      } else if (ovId && ovTarget === 0) { ovActs[ovId].stop(); ovId = null; ovW = 0; }
     },
   };
 }

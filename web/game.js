@@ -27,6 +27,8 @@ import { createWoodland } from './forest-trees.js';
 import { buildRoads } from './forest-roads.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import { loadHeroMotions, createHeroMotion, HERO_ACTIONS } from './hero-motion.js';
+import { createRagdoll } from './ragdoll.js';
+import { spawnDebris, updateDebris, debrisCount } from './debris.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -137,20 +139,22 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'KeyR') { e.preventDefault(); openActionMenu(); return; }
-  if (e.code === 'KeyV') { e.preventDefault(); toggleView(); return; }
+  // V：念力（十一的超能力；她的模型还没到，先放在南希身上测试）。人称切换改到 C
+  if (e.code === 'KeyV') { e.preventDefault(); toggleTK(); return; }
+  if (e.code === 'KeyC') { e.preventDefault(); toggleView(); return; }
 
   if (e.code === 'KeyZ') { e.preventDefault(); openMap(); return; }
   if (e.code === 'Tab') { e.preventDefault(); cycleHero(); return; }
   if (e.code === 'KeyF') toggleUpsideDown();
   if (e.code === 'KeyN') toggleNight();
   if (e.code === 'KeyM') { state.showMap = !state.showMap; mm.style.display = state.showMap ? '' : 'none'; }
-  if (e.code === 'KeyJ' || e.code === 'KeyE') doMelee();
-  if (e.code === 'KeyH') { player.hp = player.maxHp; updateHpBar(); log('恢复体力'); }
+  if (e.code === 'KeyJ' || e.code === 'KeyE') { if (TK.on) tkClick(); else doMelee(); }
+  if (e.code === 'KeyH') { player.hp = player.maxHp; player.hand = 0; updateHpBar(); updateHandHud(); log('恢复体力（手伤也包扎好了）'); }
 });
 addEventListener('mousedown', e => {
   if (!state.running || e.button !== 0) return;
   if (story.busy) { if (cineAdvance) cineAdvance(); return; }
-  if (document.pointerLockElement === canvas) doMelee();
+  if (document.pointerLockElement === canvas) { if (TK.on) tkClick(); else doMelee(); }
 });
 addEventListener('wheel', e => {
   if (!state.running || state.fp) return;
@@ -1388,6 +1392,15 @@ function animateActor(dt) {
       addBoneDelta(b.spine, -0.45 * f, 0, 0);
       addBoneDelta(b.head, 0.5 * f, 0, 0);
     }
+    // 打到树 / 墙：右手疼得往回缩、甩手，手越伤抖得越久
+    if (actor.handPain > 0) {
+      const p = actor.handPain, s = Math.sin(Math.min(1, (1 - p) * 4) * Math.PI * 0.5) * p;
+      const tremble = Math.sin(actor.t * 38) * 0.18 * p;
+      blendBoneDelta(b.armR, -0.75 + tremble * 0.4, 0, -0.25, s);
+      blendBoneDelta(b.forearmR, -1.75 + tremble, 0, 0, s);
+      addBoneDelta(b.chest, 0.1 * s, -0.2 * s, 0);
+      addBoneDelta(b.head, 0.25 * s, -0.3 * s, 0);
+    }
   };
   if (actor.motion) {
     actor.motion.update(dt, actor.speed);
@@ -1409,6 +1422,7 @@ function animateActor(dt) {
   if (heroTalking) applyGesture(actor.bones, actor.t, true, actor.gesture, actor.seed || 0);
   if (actor.swing > 0) actor.swing = Math.max(0, actor.swing - dt);
   if (actor.flinch > 0) actor.flinch = Math.max(0, actor.flinch - dt * 3.2);
+  if (actor.handPain > 0) actor.handPain = Math.max(0, actor.handPain - dt * (1.6 - Math.min(0.9, (player.hand || 0) / 110)));
 }
 
 // =========================================================================
@@ -1609,6 +1623,9 @@ class NPC {
     this.wanderT = 0;
     this.attackCd = 0;
     this.hostile = false;
+    this.rag = null;           // 念力举起 / 抛飞时的布娃娃（ragdoll.js）
+    this.ragState = null;      // 'held' | 'flying' | 'down' | 'dead'
+    this.rising = null;        // 摔倒后爬起来的过渡
     this.baseColors = mesh.userData.baseColors;
     // 路人也用动捕的待机 / 走 / 跑（和主角同一套素材，重定向到各自的扫描骨架）
     this.motion = null;
@@ -1619,7 +1636,7 @@ class NPC {
   }
 
   hurt(point, dir, power) {
-    if (this.dead) return false;
+    if (this.dead || this.rag) return false;
     this.hostile = true;   // being hit is what turns a pedestrian into a fight
     this.hp -= power;
     this.stagger = 1;
@@ -1671,6 +1688,12 @@ class NPC {
       size: 0.1, sizeJitter: 0.9, life: 1.4, lifeJitter: 0.7, drag: 1.2, gravity: 11,
     });
     log('NPC 被击倒', 'warn');
+    // 有物理就倒成布娃娃：顺着这一拳的方向飞出、翻倒、四肢瘫软落地
+    if (makeRagdollFor(this, 0.04)) {
+      this.ragState = 'dead'; this.deadT = 0;
+      this.rag.setVelocity({ x: this.fallDir.x * 4.2, y: 1.6, z: this.fallDir.z * 4.2 },
+        { x: this.fallDir.z * 3.2, y: (Math.random() - 0.5) * 1.5, z: -this.fallDir.x * 3.2 });
+    }
   }
 
   // ground + building collision, the same test the player uses
@@ -1715,6 +1738,9 @@ class NPC {
       }
     }
     this.t += dt;
+
+    // 布娃娃状态：骨骼由物理驱动（见 TELEKINESIS 一节），这里什么都不做
+    if (this.rag || this.gone) return;
 
     if (this.dead) {
       this.deadT += dt;
@@ -1774,7 +1800,9 @@ class NPC {
     const dist = Math.hypot(dx, dz);
 
     let wantX = 0, wantZ = 0;
-    if (this.stagger > 0) {
+    if (this.rising) {
+      // 从地上爬起来：这段时间不走动
+    } else if (this.stagger > 0) {
       // staggered: no steering, the impulse owns the motion
       this.stagger = Math.max(0, this.stagger - dt * 2.6);
       this.speed *= 0.85;
@@ -1827,7 +1855,7 @@ class NPC {
       }
       // reaching swipe at melee range
       if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
-      if (this.hostile && dist < 1.9 && this.attackCd <= 0) {
+      if (this.hostile && !this.rising && dist < 1.9 && this.attackCd <= 0) {
         this.attackCd = 0.9;
         playerHurt(6, this.root.position);
       }
@@ -1840,9 +1868,11 @@ class NPC {
     if (this.motion) {
       // 被击退时的滑动不算走路：受击期间不让腿跟着速度迈步
       this.motion.update(dt, this.speed * (1 - this.stagger));
+      if (this.rising) applyRising(this, dt);
       overlay(this.bones);
     } else {
       poseRig(this.bones, this.t, this.speed, overlay);
+      if (this.rising) applyRising(this, dt);
     }
   }
 }
@@ -1927,7 +1957,7 @@ function doMelee() {
   const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   let best = null, bestD = 1e9, bestPoint = null;
   for (const n of npcs) {
-    if (n.dead) continue;
+    if (n.dead || n.rag) continue;
     const dx = n.root.position.x - origin.x;
     const dz = n.root.position.z - origin.z;
     const d = Math.hypot(dx, dz);
@@ -1943,6 +1973,8 @@ function doMelee() {
     }
   }
   if (!best) {
+    // 没打到人：看拳头前面是不是树 / 墙（Rapier 射线打静态碰撞体）
+    if (punchWorld(fwd)) return;
     // whiff: a little dust at the feet so the swing still reads
     dustPS.emit({
       x: origin.x + fwd.x * 1.2, y: 0.1, z: origin.z + fwd.z * 1.2,
@@ -1951,10 +1983,578 @@ function doMelee() {
     });
     return;
   }
-  best.hurt(bestPoint, fwd, 34 + Math.random() * 12);
+  // 手打伤了，出拳也就没那么狠
+  best.hurt(bestPoint, fwd, (34 + Math.random() * 12) * (1 - (player.hand || 0) / 170));
   hitStop = Math.max(hitStop, 0.055);
   shake = Math.max(shake, 0.34);
   updateHpBar();
+}
+
+// =========================================================================
+//  拳头打树 / 打墙：树会被打得晃、掉叶子、崩树皮；墙崩出墙渣、留下裂纹；
+//  南希的手会受伤（掉血、手疼甩手、伤重了滴血、出拳变弱，H 治好）
+// =========================================================================
+function punchWorld(fwd) {
+  if (!physReady || !actor) return false;
+  const H = actor.headH || 1.45;
+  const oy = state.pos.y + H * 0.8;
+  // 树：直接打树干的真实网格（碰撞盒比树干粗一圈，用它的话木屑会在半空崩出来）
+  const th = trunkRay(state.pos.x, oy, state.pos.z, fwd, 1.25);
+  let P, N, tree = null;
+  if (th) {
+    P = th.point; N = th.normal;
+    let bd = 2;
+    for (const t of treeSpots) { const d = Math.hypot(t.x - P.x, t.z - P.z); if (d < bd) { bd = d; tree = t; } }
+    tree = tree || { x: P.x - N.x * 0.15, z: P.z - N.z * 0.15, y: state.pos.y };
+  } else {
+    const hit = physics.castStatic(state.pos.x, oy, state.pos.z, fwd.x, 0, fwd.z, 1.1);
+    if (!hit || Math.abs(hit.ny) > 0.7) return false;
+    // 打到的是树的碰撞盒、但拳头没碰到树干：落空
+    for (const t of treeSpots) if (Math.hypot(t.x - hit.x, t.z - hit.z) < (t.radius || 0.3) + 0.2) return false;
+    P = new THREE.Vector3(hit.x, hit.y, hit.z);
+    N = new THREE.Vector3(hit.nx, hit.ny, hit.nz);
+  }
+  state.lastPunch = { kind: tree ? 'tree' : 'wall', mesh: !!th, p: P.toArray().map(v => +v.toFixed(2)),
+    from: [+state.pos.x.toFixed(2), +state.pos.z.toFixed(2)], tree: tree ? [+tree.x.toFixed(2), +tree.z.toFixed(2)] : null };
+  hitStop = Math.max(hitStop, 0.075);
+  shake = Math.max(shake, 0.3);
+  if (tree) {
+    woodland.shake?.(tree.x, tree.z, fwd.x, fwd.z, 0.075);
+    spawnDebris(scene, P, N, 'bark', 6 + (Math.random() * 5 | 0), { speed: 3.2 });
+    spawnDebris(scene, P, N, 'wood', 3, { speed: 2.5 });
+    dustPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 1.2, count: 10, color: 0x6b5a44, colorJitter: 0.2,
+      size: 0.07, sizeJitter: 0.6, life: 0.6, lifeJitter: 0.5, drag: 3, gravity: 1.5 });
+    leafFall(tree, 40);
+    handInjury(9, '一拳打在树上');
+  } else {
+    const brick = Math.random() < 0.35;
+    spawnDebris(scene, P, N, brick ? 'brick' : 'concrete', 10 + (Math.random() * 6 | 0), { speed: 4.2 });
+    dustPS.emit({ x: P.x, y: P.y, z: P.z, dir: N, spread: 1.6, count: 22, color: 0xa39d92, colorJitter: 0.15,
+      size: 0.16, sizeJitter: 0.7, life: 1.3, lifeJitter: 0.5, drag: 2.4, gravity: 0.25 });
+    wallCrack(P, N, 0.3 + Math.random() * 0.12);
+    handInjury(15, '一拳砸在墙上');
+  }
+  return true;
+}
+
+// 水平射线打树干网格（只看树干，不看树叶卡片），返回命中点和朝外的法线
+let trunkMeshes = null;
+const _trc = new THREE.Raycaster();
+function trunkRay(x, y, z, dir, far) {
+  if (!trunkMeshes) {
+    const wg = scene.getObjectByName('Hawkins woodland');
+    if (!wg) return null;
+    trunkMeshes = wg.children.filter(o => o.isInstancedMesh && !(o.material && o.material.alphaTest > 0));
+    if (!trunkMeshes.length) { trunkMeshes = null; return null; }
+  }
+  _trc.set(new THREE.Vector3(x, y, z), new THREE.Vector3(dir.x, 0, dir.z).normalize());
+  _trc.far = far;
+  const near = trunkMeshes.filter(m => m.visible && m.boundingSphere
+    && Math.hypot(m.boundingSphere.center.x - x, m.boundingSphere.center.z - z) < m.boundingSphere.radius + far);
+  const h = _trc.intersectObjects(near, false)[0];
+  if (!h) return null;
+  const n = h.face ? h.face.normal.clone() : _trc.ray.direction.clone().negate();
+  if (h.face && h.instanceId != null) {
+    const im = new THREE.Matrix4();
+    h.object.getMatrixAt(h.instanceId, im);
+    n.transformDirection(im);
+  }
+  n.y = 0;
+  if (n.lengthSq() < 1e-4 || n.dot(_trc.ray.direction) > 0) n.copy(_trc.ray.direction).negate();
+  n.normalize();
+  return { point: h.point.clone(), normal: n, dist: h.distance };
+}
+
+// 树冠里飘下来的叶子：慢慢打着旋落地
+function leafFall(tree, count) {
+  const top = (tree.y || 0) + 3;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, r = 0.4 + Math.random() * 2.4;
+    dustPS.emit({ x: tree.x + Math.cos(a) * r, y: top + Math.random() * 5, z: tree.z + Math.sin(a) * r, spread: 0.6, count: 1,
+      color: [0x5d7a2e, 0x6f8a36, 0x8a8a3a, 0x4d6a26][i % 4], colorJitter: 0.2, size: 0.13, sizeJitter: 0.5,
+      life: 3.2, lifeJitter: 0.4, drag: 3.2, gravity: 1.3 });
+  }
+}
+
+// 墙上的裂纹贴花
+const wallCracks = [];
+let crackTex = null;
+function wallCrack(P, N, size) {
+  if (!crackTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const hole = g.createRadialGradient(128, 128, 0, 128, 128, 46);
+    hole.addColorStop(0, 'rgba(40,36,32,.95)'); hole.addColorStop(0.55, 'rgba(70,64,58,.7)'); hole.addColorStop(1, 'rgba(90,84,76,0)');
+    g.fillStyle = hole; g.beginPath(); g.arc(128, 128, 46, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(30,26,22,.9)'; g.lineCap = 'round';
+    for (let k = 0; k < 11; k++) {
+      let x = 128, y = 128, a = k / 11 * Math.PI * 2 + Math.random() * 0.4, w = 3.2;
+      g.beginPath(); g.moveTo(x, y);
+      for (let s = 0; s < 9; s++) { a += (Math.random() - 0.5) * 0.7; x += Math.cos(a) * 13; y += Math.sin(a) * 13; g.lineWidth = w; g.lineTo(x, y); w *= 0.82; }
+      g.stroke();
+    }
+    crackTex = new THREE.CanvasTexture(c);
+    crackTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size * 2, size * 2), new THREE.MeshStandardMaterial({
+    map: crackTex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  m.position.copy(P).addScaledVector(N, 0.01);
+  m.lookAt(P.x + N.x, P.y + N.y, P.z + N.z);
+  m.rotateZ(Math.random() * Math.PI * 2);
+  scene.add(m);
+  wallCracks.push(m);
+  while (wallCracks.length > 24) { const o = wallCracks.shift(); scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+}
+
+let handHudEl = null;
+function updateHandHud() {
+  if (!handHudEl) {
+    handHudEl = document.createElement('div');
+    handHudEl.style.cssText = 'position:fixed;left:24px;bottom:128px;z-index:25;pointer-events:none;'
+      + 'font:600 12px/1 system-ui,sans-serif;color:#ff8a7a;text-shadow:0 1px 3px #000;letter-spacing:1px';
+    document.body.appendChild(handHudEl);
+  }
+  const h = Math.round(player.hand || 0);
+  handHudEl.textContent = h > 0 ? `✋ 右手受伤 ${h}%${h >= 40 ? ' · 流血' : ''}（H 治疗）` : '';
+}
+function handInjury(amount, what) {
+  const a = amount * (0.8 + Math.random() * 0.4);
+  player.hand = Math.min(100, (player.hand || 0) + a);
+  player.hp = Math.max(0, player.hp - a * 0.35);
+  updateHpBar();
+  flashScreen(0.16);
+  if (actor) actor.handPain = 1;
+  const hb = actor && (actor.bones.forearmR && actor.bones.forearmR.children.find(c => c.isBone) || actor.bones.forearmR);
+  if (hb && player.hand > 25) {
+    const p = hb.getWorldPosition(_tk1);
+    bloodPS.emit({ x: p.x, y: p.y, z: p.z, spread: 1.2, count: 6 + (player.hand / 10 | 0), color: 0x8a0f12, colorJitter: 0.3,
+      size: 0.04, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.5, drag: 1.5, gravity: 11 });
+  }
+  updateHandHud();
+  log(`${what} — 右手受伤 ${Math.round(player.hand)}%`, 'warn');
+}
+
+// =========================================================================
+//  TELEKINESIS — 念力（十一的超能力；模型没到之前先挂在南希身上测试）
+//
+//   V 进入 / 退出念力模式：画面转绿、出现准星；
+//   左键：把前方最近的人举到半空（布娃娃，四肢下垂，活人会蹬腿挣扎）；
+//   再按左键：顺着视线抛出去。全身刚体带着速度和翻滚飞出，撞地 / 撞墙由
+//   Rapier 算，落地后按“飞出去多远 + 撞得多狠”算伤害：扔得越远伤得越重。
+//   没死的人躺一会儿会爬起来（并且记仇），死了的躺着，过一会儿淡出。
+//   飞出去的人撞到站着的路人，会把他也撞倒。
+// =========================================================================
+const TK = { on: false, held: null, cand: null, holdT: 0, holdDist: 3.6, t: 0, cool: 0, fx: null };
+const TK_RANGE = 22, TK_CONE = 0.8;
+const TK_FILTER = 'sepia(.42) hue-rotate(62deg) saturate(1.65) contrast(1.08) brightness(.93)';
+const TK_THROW = 19;          // m/s，抛出速度（顺着视线，再加一点上抛）
+const _tk1 = new THREE.Vector3(), _tk2 = new THREE.Vector3(), _tk3 = new THREE.Vector3();
+const _rq = new THREE.Quaternion(), _rp = new THREE.Vector3();
+const UPV = new THREE.Vector3(0, 1, 0);
+
+function tkOverlay() {
+  if (TK.fx) return TK.fx;
+  const vig = document.createElement('div');
+  vig.id = 'tkfx';
+  vig.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:24;opacity:0;transition:opacity .35s;'
+    + 'background:radial-gradient(ellipse at center, rgba(20,255,120,0) 40%, rgba(6,70,30,.5) 82%, rgba(0,30,12,.86) 100%);';
+  const lines = document.createElement('div');
+  lines.style.cssText = 'position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;'
+    + 'background:repeating-linear-gradient(0deg, rgba(150,255,190,.3) 0 1px, transparent 1px 3px)';
+  vig.appendChild(lines);
+  const ret = document.createElement('div');
+  ret.style.cssText = 'position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;'
+    + 'border:1.5px solid rgba(150,255,185,.85);box-shadow:0 0 10px rgba(80,255,140,.7), inset 0 0 6px rgba(80,255,140,.5);'
+    + 'pointer-events:none;z-index:27;opacity:0;transition:opacity .3s, transform .14s';
+  const hud = document.createElement('div');
+  hud.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:27;pointer-events:none;opacity:0;'
+    + 'transition:opacity .3s;font:600 14px/1.6 system-ui,sans-serif;letter-spacing:6px;color:#bfffd4;'
+    + 'text-shadow:0 0 12px rgba(60,255,140,.9);text-align:center;white-space:nowrap';
+  document.body.append(vig, ret, hud);
+  TK.fx = { vig, ret, hud };
+  return TK.fx;
+}
+function tkHud(sub) {
+  tkOverlay().hud.innerHTML = '念 力<br><span style="font-weight:400;font-size:11px;letter-spacing:1px;color:#97e6b3">'
+    + sub + '</span>';
+}
+function pulseReticle(scale = 1.5) {
+  const r = tkOverlay().ret;
+  r.style.transform = `scale(${scale})`;
+  setTimeout(() => { r.style.transform = ''; }, 140);
+}
+
+function toggleTK() { if (TK.on) exitTK(); else enterTK(); }
+function enterTK() {
+  if (!actor) return;
+  if (story.hero !== 'nancy') { log('念力目前只在南希身上测试（十一的模型还没到）', 'warn'); return; }
+  TK.on = true;
+  const fx = tkOverlay();
+  fx.vig.style.opacity = '1'; fx.ret.style.opacity = '1'; fx.hud.style.opacity = '1';
+  canvas.style.transition = 'filter .35s';
+  canvas.style.filter = TK_FILTER;
+  tkHud('左键 举起前方最近的人 · 再按左键 抛出 · V 退出');
+  log('念力模式：左键举起前方最近的人，再按左键抛出', 'warn');
+}
+function exitTK() {
+  if (TK.held) releaseHeld(null);
+  TK.on = false;
+  setTkGlow(null);
+  if (actor && actor.motion) actor.motion.setOverlay(null);
+  if (TK.fx) { TK.fx.vig.style.opacity = '0'; TK.fx.ret.style.opacity = '0'; TK.fx.hud.style.opacity = '0'; }
+  canvas.style.filter = '';
+}
+
+// 前方最近的人：视线左右约 ±37° 以内、22 m 以内，距离为主、偏离视线越多越不优先
+function tkPick() {
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  let best = null, bestScore = Infinity;
+  for (const n of npcs) {
+    if (n.gone || n.rising || (n.dead && !n.rag) || n === TK.held) continue;
+    const p = n.rag ? n.rag.center(_tk1) : _tk1.copy(n.root.position);
+    const dx = p.x - state.pos.x, dz = p.z - state.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > TK_RANGE || d < 0.3) continue;
+    const dot = (dx * fx + dz * fz) / d;
+    if (dot < TK_CONE) continue;
+    const score = d * (1 + (1 - dot) * 4);
+    if (score < bestScore) { bestScore = score; best = n; }
+  }
+  return best;
+}
+function paintEmissive(n, r, g, b) {
+  n && n.mesh.traverse?.(o => { if (o.material && o.material.emissive) o.material.emissive.setRGB(r, g, b); });
+}
+function setTkGlow(n) {
+  if (TK.cand === n) return;
+  if (TK.cand) paintEmissive(TK.cand, 0, 0, 0);
+  TK.cand = n;
+}
+
+function tkClick() {
+  if (!TK.on || !actor || TK.cool > 0) return;
+  TK.cool = 0.25;
+  if (TK.held) { throwHeld(); return; }
+  const n = tkPick();
+  if (!n) { log('前方没有可以举起的人'); pulseReticle(0.7); return; }
+  liftNPC(n);
+}
+
+function makeRagdollFor(n, tone) {
+  n.root.updateMatrixWorld(true);
+  const rag = createRagdoll(n.root, n.bones, { tone });
+  if (!rag) return null;
+  // 皮肤的包围球按站立位置算，人被扔远了会被视锥剔掉
+  n.mesh.traverse?.(o => { if (o.isMesh) o.frustumCulled = false; });
+  n.rag = rag;
+  n.rising = null; n.stagger = 0; n.vel.set(0, 0, 0);
+  n.ragT = 0; n.restT = 0; n.impactPeak = 0;
+  return rag;
+}
+
+function liftNPC(n) {
+  if (!n.rag && !makeRagdollFor(n, 0.5)) { log('这个人没法用念力举起（骨架不全）', 'err'); return; }
+  n.ragState = 'held'; n.ragT = 0;
+  TK.held = n; TK.holdT = 0;
+  const c = n.rag.center(_tk1);
+  TK.holdDist = THREE.MathUtils.clamp(Math.hypot(c.x - state.pos.x, c.z - state.pos.z) * 0.6, 2.8, 4.2);
+  setTkGlow(n);
+  if (actor.motion) { actor.motion.cancel(); actor.motion.setOverlay('tk_hold'); }
+  shake = Math.max(shake, 0.2);
+  pulseReticle(1.6);
+  sparkPS.emit({ x: c.x, y: c.y, z: c.z, spread: 2.2, count: 40, color: 0x8dffb4, colorJitter: 0.25,
+    size: 0.06, sizeJitter: 0.8, life: 0.7, lifeJitter: 0.5, drag: 2.5, gravity: -1.2 });
+  const gx = n.root.position.x, gz = n.root.position.z;
+  dustPS.emit({ x: gx, y: surfaceY(gx, gz) + 0.05, z: gz, spread: 2.4, count: 24, color: 0x8b8270,
+    colorJitter: 0.15, size: 0.16, sizeJitter: 0.6, life: 0.8, lifeJitter: 0.5, drag: 2.8, gravity: -0.3 });
+  tkHud('再按左键 抛出 · 抬高视角扔得更远 · V 放下');
+  log(n.dead ? '念力：举起了尸体' : '念力：把人举到了半空 — 再按左键抛出', 'warn');
+}
+
+// 托举点：南希前方 holdDist，0.9 秒慢慢升到离地约 1 m，跟着视角上下
+function tkHoldTarget(out) {
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  let d = TK.holdDist;
+  for (let k = 0; k < 6 && collides(state.pos.x + fx * d, state.pos.z + fz * d); k++) d *= 0.8;
+  const x = state.pos.x + fx * d, z = state.pos.z + fz * d;
+  const lift = Math.min(1, TK.holdT / 0.9), e = lift * lift * (3 - 2 * lift);
+  const aim = THREE.MathUtils.clamp(Math.sin(state.pitch + 0.08) * d, -0.5, 1.8);
+  const y = state.pos.y + 0.95 + e * (1.05 + aim) + Math.sin(TK.holdT * 1.7) * 0.06;
+  return out.set(x, Math.max(y, surfaceY(x, z) + 0.95), z);
+}
+
+// 被举着的活人：蹬腿、乱抓（马达目标按角色轴：髋 / 肩 [前后, 扭转, 左右]，膝 / 肘一个角）
+function struggleTargets(t) {
+  const s1 = Math.sin(t * 7.3), s2 = Math.sin(t * 7.3 + 2.1), s3 = Math.sin(t * 4.1), s4 = Math.sin(t * 4.1 + 1.4);
+  return {
+    thighL: [-0.5 + 0.55 * s1, 0, 0.14], thighR: [-0.5 + 0.55 * s2, 0, -0.14],
+    shinL: [0.75 + 0.55 * s2], shinR: [0.75 + 0.55 * s1],
+    armL: [-0.95 + 0.7 * s3, 0, 0.55 + 0.3 * s4], armR: [-0.95 + 0.7 * s4, 0, -0.55 - 0.3 * s3],
+    foreL: [-1.15 + 0.45 * s4], foreR: [-1.15 + 0.45 * s3],
+    head: [-0.25 + 0.25 * s3, 0.45 * s4, 0],
+  };
+}
+
+function releaseHeld(vel, spin) {
+  const n = TK.held;
+  if (!n) return;
+  TK.held = null;
+  n.ragState = 'flying'; n.ragT = 0; n.restT = 0; n.impactPeak = 0;
+  n.relPos = n.rag.center(new THREE.Vector3());
+  n.rag.setTone(n.dead ? 0 : 0.1);
+  if (vel) n.rag.setVelocity(vel, spin);
+  setTkGlow(null);
+  if (actor && actor.motion) actor.motion.setOverlay(null);
+  if (TK.on) tkHud('左键 举起前方最近的人 · 再按左键 抛出 · V 退出');
+}
+
+function throwHeld() {
+  const n = TK.held;
+  if (!n) return;
+  const dir = camera.getWorldDirection(_tk1);
+  const v = _tk2.copy(dir).multiplyScalar(TK_THROW);
+  v.y += 4.2;
+  // 往前翻滚：ω = up × 前进方向
+  const h = Math.hypot(dir.x, dir.z) || 1;
+  const spin = _tk3.set(dir.z / h, (Math.random() - 0.5) * 2.4, -dir.x / h);
+  const sm = 2.5 + Math.random() * 2.5;
+  spin.x *= sm; spin.z *= sm;
+  releaseHeld(v.clone(), spin.clone());
+  if (actor.motion) actor.motion.play('push');
+  shake = Math.max(shake, 0.42);
+  pulseReticle(1.9);
+  canvas.style.filter = TK_FILTER + ' brightness(1.45) saturate(1.3)';
+  setTimeout(() => { if (TK.on) canvas.style.filter = TK_FILTER; }, 110);
+  const c = n.relPos;
+  sparkPS.emit({ x: c.x, y: c.y, z: c.z, dir, spread: 3, count: 60, color: 0x9dffbf, colorJitter: 0.25,
+    size: 0.07, sizeJitter: 0.8, life: 0.55, lifeJitter: 0.5, drag: 2.2, gravity: -0.6 });
+  // 脚下一圈冲击波扬尘
+  const gy = surfaceY(state.pos.x, state.pos.z);
+  dustPS.emit({ x: state.pos.x + dir.x, y: gy + 0.05, z: state.pos.z + dir.z, spread: 3.2, count: 26, color: 0x8b8270,
+    colorJitter: 0.15, size: 0.18, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.5, drag: 3, gravity: -0.25 });
+  log('念力：抛出！', 'warn');
+}
+
+// 物理步进之前：托举力、肌肉马达
+function updateTK(dt) {
+  TK.t += dt;
+  if (TK.cool > 0) TK.cool -= dt;
+  if (TK.on && (story.busy || cine || !actor)) exitTK();
+  const held = TK.held;
+  if (held && held.rag) {
+    TK.holdT += dt;
+    held.rag.hold(tkHoldTarget(_tk2), UPV, dt, 1);
+    if (!held.dead) held.rag.setTone(0.55, struggleTargets(held.ragT || 0));
+    if (Math.random() < 0.7) {
+      const c = held.rag.center(_tk3);
+      sparkPS.emit({ x: c.x + (Math.random() - 0.5) * 0.7, y: c.y + (Math.random() - 0.5) * 1.1, z: c.z + (Math.random() - 0.5) * 0.7,
+        spread: 0.5, count: 2, color: 0x86ffae, colorJitter: 0.25, size: 0.05, sizeJitter: 0.6,
+        life: 0.6, lifeJitter: 0.4, drag: 1.5, gravity: -0.9 });
+    }
+  }
+  if (TK.on && !TK.held) setTkGlow(tkPick());
+  if (TK.on) {
+    const n = TK.held || TK.cand;
+    if (n) {
+      // 淡淡的绿色光晕，别把皮肤和衣服的贴图冲成一片青色
+      const k = TK.held ? 0.11 + 0.04 * Math.sin(TK.t * 9) : 0.06 + 0.04 * Math.sin(TK.t * 6);
+      paintEmissive(n, 0.02 * k, k, 0.3 * k);
+    }
+  }
+}
+
+// 物理步进之后：刚体 → 骨骼；撞击特效 / 伤害；落定、爬起、死亡淡出
+function syncRagdolls(dt) {
+  // 过场 / 自由镜头时玩家不走，物理没推进：有布娃娃或碎块就自己补一步
+  if (!physics.consumeStepped() && physReady && (debrisCount() || npcs.some(n => n.rag))) physics.stepWorld(dt);
+  updateDebris(scene, dt);
+  for (const n of npcs) {
+    if (!n.rag) continue;
+    n.ragT = (n.ragT || 0) + dt;
+    n.rag.sync();
+    const imp = n.rag.impacts();
+    const st = n.ragState;
+    if (st !== 'held' && imp && imp.dv > 4.5) ragImpact(n, imp);
+    if (st === 'flying') {
+      if (imp) n.impactPeak = Math.max(n.impactPeak || 0, imp.dv);
+      const v = n.rag.linvel(_tk2);
+      if (v.length() > 5.5) knockOthers(n, n.rag.center(_tk1), v);
+      n.restT = n.rag.resting(0.35) ? (n.restT || 0) + dt : 0;
+      if (n.restT > 0.45 || n.ragT > 9) settleThrown(n);
+    } else if (st === 'down') {
+      n.downT += dt;
+      if (n.downT > 2.2 && n.rag.resting(0.6)) beginGetUp(n);
+    } else if (st === 'dead') {
+      n.deadT += dt;
+      if (n.deadT > 9) {
+        const f = Math.min(1, (n.deadT - 9) / 1.5);
+        n.mesh.traverse?.(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 1 - f; } });
+        if (f >= 1) { n.rag.destroy(); n.rag = null; n.ragState = null; n.gone = true; n.root.visible = false; }
+      }
+    }
+  }
+  for (let i = bloodPools.length - 1; i >= 0; i--) {
+    const b = bloodPools[i];
+    b.t += dt;
+    b.m.scale.setScalar(Math.max(0.05, b.size * (1 - Math.exp(-b.t * 0.7))));
+  }
+}
+
+function ragImpact(n, imp) {
+  const k = imp.dv;
+  const flying = n.ragState === 'flying';
+  const p = imp.pos;
+  const gy = surfaceY(p.x, p.z);
+  const nearGround = p.y - gy < 0.5;
+  // 撞到树：树晃、掉叶子、崩树皮；撞到墙：崩墙渣、留裂纹
+  if (k > 7 && !nearGround) {
+    let tree = null;
+    for (const t of treeSpots) if (Math.hypot(t.x - p.x, t.z - p.z) < (t.radius || 0.3) + 0.55) { tree = t; break; }
+    const hit = !tree && physReady && imp.dir.lengthSq() > 1
+      ? physics.castStatic(p.x, p.y, p.z, ...imp.dir.clone().normalize().toArray(), 0.8) : null;
+    const N = hit ? new THREE.Vector3(hit.nx, hit.ny, hit.nz) : imp.dir.clone().normalize().negate();
+    if (tree) {
+      woodland.shake?.(tree.x, tree.z, imp.dir.x, imp.dir.z, Math.min(0.16, k * 0.008));
+      leafFall(tree, Math.min(60, k * 3) | 0);
+      spawnDebris(scene, p, N, 'bark', Math.min(14, k * 0.7) | 0, { speed: k * 0.25 });
+    } else if (hit) {
+      const P = new THREE.Vector3(hit.x, hit.y, hit.z);
+      spawnDebris(scene, P, N, 'concrete', Math.min(22, k * 1.1) | 0, { speed: k * 0.3 });
+      if (k > 11) wallCrack(P, N, Math.min(0.75, 0.2 + k * 0.025));
+    }
+  }
+  dustPS.emit({ x: p.x, y: nearGround ? gy + 0.06 : p.y, z: p.z, spread: 1 + k * 0.16, count: Math.min(42, 5 + k * 2.2) | 0,
+    color: 0x8f8474, colorJitter: 0.2, size: 0.15, sizeJitter: 0.7, life: 0.9, lifeJitter: 0.5, drag: 2.6, gravity: -0.35 });
+  if (k > 9 && !n.dead) {
+    const dir = _tk3.set(imp.dir.x, Math.abs(imp.dir.y) * 0.3 + 1, imp.dir.z).normalize();
+    bloodPS.emit({ x: p.x, y: p.y + 0.08, z: p.z, dir, spread: 3.6, count: Math.min(70, (k - 7) * 6) | 0,
+      color: 0x7d0c10, colorJitter: 0.35, size: 0.075, sizeJitter: 0.9, life: 0.8, lifeJitter: 0.6, drag: 1.5, gravity: 12 });
+  }
+  const dist = camera.position.distanceTo(p);
+  shake = Math.max(shake, Math.min(0.55, k * 0.035) * THREE.MathUtils.clamp(1 - dist / 30, 0, 1));
+  if (k > 13 && flying) hitStop = Math.max(hitStop, 0.035);
+}
+
+function settleThrown(n) {
+  const c = n.rag.center(_tk1);
+  const rel = n.relPos || c;
+  const dist = Math.hypot(c.x - rel.x, c.z - rel.z);
+  // 伤害 = 飞出去的距离（主要）+ 最狠那一下撞击（砸地 / 撞墙）
+  const dmg = Math.round(dist * 3.2 + Math.max(0, (n.impactPeak || 0) - 9) * 2.6);
+  const wasDead = n.dead;
+  if (!wasDead) n.hp -= dmg;
+  n.lastThrow = { dist: +dist.toFixed(2), dmg, peak: +(n.impactPeak || 0).toFixed(1), dead: wasDead || n.hp <= 0 };
+  n.impactPeak = 0;
+  if (wasDead || n.hp <= 0) {
+    if (!wasDead) log(`飞出 ${dist.toFixed(1)} m · 伤害 ${dmg} · 摔死了`, 'warn');
+    n.hp = 0; n.dead = true; n.hostile = false;
+    n.ragState = 'dead'; n.deadT = 0;
+    n.rag.setTone(0);
+    if (!wasDead) bloodPool(c, 1.1 + Math.random() * 0.5);
+  } else {
+    log(`飞出 ${dist.toFixed(1)} m · 伤害 ${dmg} · 剩余体力 ${Math.max(0, Math.round(n.hp))}`, 'warn');
+    n.ragState = 'down'; n.downT = 0; n.hostile = true;
+    n.rag.setTone(0.06);
+    if (dmg > 30) bloodPool(c, 0.5 + Math.random() * 0.3);
+  }
+}
+
+// 飞出去的人撞到站着的路人：把他也撞飞（动量分一部分过去）
+function knockOthers(n, c, v) {
+  for (const m of npcs) {
+    if (m === n || m.rag || m.dead || m.gone || m.rising) continue;
+    const dx = m.root.position.x - c.x, dz = m.root.position.z - c.z;
+    if (Math.hypot(dx, dz) > 0.7) continue;
+    const h = c.y - m.root.position.y;
+    if (h < 0 || h > 1.9) continue;
+    if (!makeRagdollFor(m, 0.15)) continue;
+    m.ragState = 'flying'; m.hostile = true;
+    m.relPos = m.rag.center(new THREE.Vector3());
+    m.impactPeak = v.length() * 0.8;
+    const hv = Math.hypot(v.x, v.z) || 1;
+    m.rag.setVelocity({ x: v.x * 0.55, y: Math.max(1.6, v.y * 0.4), z: v.z * 0.55 },
+      { x: (v.z / hv) * 3, y: (Math.random() - 0.5) * 2, z: (-v.x / hv) * 3 });
+    n.rag.scaleVelocity(0.6);
+    bloodPS.emit({ x: c.x, y: c.y, z: c.z, dir: _tk3.copy(v).normalize(), spread: 3, count: 30,
+      color: 0x7d0c10, colorJitter: 0.35, size: 0.07, sizeJitter: 0.9, life: 0.7, lifeJitter: 0.5, drag: 1.6, gravity: 12 });
+    shake = Math.max(shake, 0.3);
+    log('撞倒了另一个路人！', 'warn');
+  }
+}
+
+// 摔倒后爬起来：布娃娃最后的姿态作为起点，1.25 秒内过渡回动捕待机
+function beginGetUp(n) {
+  const rag = n.rag;
+  const order = ['pelvis', 'abdomen', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR'];
+  const list = order.map(k => rag.parts[k].bone);
+  rag.sync();
+  const worlds = list.map(b => b.matrixWorld.clone());
+  const pel = rag.pos('pelvis', new THREE.Vector3()), head = rag.pos('head', new THREE.Vector3());
+  const yaw = Math.atan2(head.x - pel.x, head.z - pel.z);   // 朝头那边爬起来
+  rag.destroy();
+  n.rag = null; n.ragState = null;
+  n.root.position.set(pel.x, surfaceY(pel.x, pel.z), pel.z);
+  n.root.rotation.set(0, yaw, 0);
+  n.root.updateMatrixWorld(true);
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const q0 = [];
+  let p0 = null;
+  list.forEach((b, i) => {
+    m.copy(b.parent.matrixWorld).invert().multiply(worlds[i]);
+    const q = new THREE.Quaternion();
+    m.decompose(p, q, s);
+    b.quaternion.copy(q);
+    if (i === 0) { b.position.copy(p); p0 = p.clone(); }
+    b.updateMatrixWorld(true);
+    q0.push(q);
+  });
+  n.rising = { t: 0, dur: 1.25, list, q0, p0 };
+  n.vel.set(0, 0, 0); n.stagger = 0;
+}
+function applyRising(n, dt) {
+  const r = n.rising;
+  r.t += dt;
+  const x = Math.min(1, r.t / r.dur), e = x * x * (3 - 2 * x);
+  r.list.forEach((b, i) => b.quaternion.slerpQuaternions(r.q0[i], _rq.copy(b.quaternion), e));
+  r.list[0].position.lerpVectors(r.p0, _rp.copy(r.list[0].position), e);
+  if (x >= 1) n.rising = null;
+}
+
+// 地上的血泊：不规则的暗红色贴花，几秒内慢慢洇开
+const bloodPools = [];
+let bloodTex = null;
+function bloodPool(p, size) {
+  if (!bloodTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 70;
+      const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, rr = 22 + Math.random() * 46;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      gr.addColorStop(0, 'rgba(70,4,6,0.95)');
+      gr.addColorStop(0.7, 'rgba(84,6,8,0.85)');
+      gr.addColorStop(1, 'rgba(84,6,8,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill();
+    }
+    bloodTex = new THREE.CanvasTexture(c);
+    bloodTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const mat = new THREE.MeshStandardMaterial({ map: bloodTex, transparent: true, depthWrite: false, roughness: 0.18,
+    metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  m.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
+  m.position.set(p.x, surfaceY(p.x, p.z) + 0.03, p.z);
+  m.scale.setScalar(0.05);
+  m.receiveShadow = true;
+  scene.add(m);
+  bloodPools.push({ m, t: 0, size });
+  while (bloodPools.length > 14) {
+    const old = bloodPools.shift();
+    scene.remove(old.m); old.m.geometry.dispose(); old.m.material.dispose();
+  }
 }
 
 // =========================================================================
@@ -2050,7 +2650,7 @@ function toggleView() {
   state.pitch = Math.max(lo, Math.min(hi, state.pitch));
   state.camPivot = null;
   state.fpY = null;
-  log(state.fp ? '第一人称 — 低头能看到自己 · V 切回第三人称' : '第三人称');
+  log(state.fp ? '第一人称 — 低头能看到自己 · C 切回第三人称' : '第三人称');
 }
 
 // 第一人称：镜头放在眼睛位置，头部网格缩没，离镜头 20 cm 以内的自身网格裁掉，
@@ -2126,7 +2726,7 @@ function updatePlayer(dt) {
     const px = state.pos.x, pz = state.pos.z;
     const res = physics.moveCharacter({
       x: state.vel.x * dt, y: state.vel.y * dt, z: state.vel.z * dt,
-    });
+    }, dt);
     if (res) {
       // Recover the velocity actually achieved: when the sweep cancels a
       // component, the input must be zeroed too or it keeps accumulating into
@@ -2208,9 +2808,11 @@ function updatePlayer(dt) {
     actor.root.position.copy(state.pos);
     // 第一人称：身体始终朝视线方向，低头看到的是自己的正面而不是侧身
     if (state.fp) { actor.root.rotation.y = state.yaw + Math.PI; return; }
+    // 念力托举时身体对着目标（视线方向），和 GTA 瞄准时一样
+    const aimTK = TK.on && TK.held;
     // 身体朝玩家想走的方向（按键方向），不是被墙挡偏后的速度方向。按 A / D
     // 也一样转身朝那边走——原来纯左右键时身体保持朝前，横着走像螃蟹。
-    const ty = want.lengthSq() > 0
+    const ty = (want.lengthSq() > 0 && !aimTK)
       ? Math.atan2(want.x, want.z)
       : state.yaw + Math.PI;
     let d = ty - actor.root.rotation.y;
@@ -2227,6 +2829,17 @@ function updateCombat(dt) {
   for (const n of npcs) n.update(dt, ppos);
   separateCharacters(ppos);
   if (player.hurtT > 0) player.hurtT = Math.max(0, player.hurtT - dt * 1.6);
+  // 手伤重了会一直滴血
+  if ((player.hand || 0) >= 40 && actor.bones.forearmR) {
+    player.dripT = (player.dripT || 0) - dt;
+    if (player.dripT <= 0) {
+      player.dripT = 0.25 + Math.random() * 0.5 * (100 / player.hand);
+      const hb = actor.bones.forearmR.children.find(c => c.isBone) || actor.bones.forearmR;
+      const p = hb.getWorldPosition(_tk3);
+      bloodPS.emit({ x: p.x, y: p.y - 0.03, z: p.z, spread: 0.15, count: 1, color: 0x7d0c10, size: 0.035,
+        life: 0.9, drag: 0.4, gravity: 9.8 });
+    }
+  }
   if (player.hp <= 0 && player.hurtT <= 0) {
     // down but not dead: heal slowly so a test never dead-ends
     player.hp = Math.min(player.maxHp, player.hp + dt * 4);
@@ -2241,7 +2854,7 @@ function updateCombat(dt) {
 const SEP_R = 0.8;   // player capsule 0.34 + NPC body ~0.45
 function separateCharacters(ppos) {
   for (const n of npcs) {
-    if (n.dead) continue;
+    if (n.dead || n.rag || n.rising) continue;
     const np = n.root.position;
     const ox = np.x, oz = np.z;
     const dx = np.x - ppos.x, dz = np.z - ppos.z;
@@ -2254,10 +2867,10 @@ function separateCharacters(ppos) {
   }
   for (let i = 0; i < npcs.length; i++) {
     const a = npcs[i];
-    if (a.dead) continue;
+    if (a.dead || a.rag || a.rising) continue;
     for (let j = i + 1; j < npcs.length; j++) {
       const b = npcs[j];
-      if (b.dead) continue;
+      if (b.dead || b.rag || b.rising) continue;
       const ap = a.root.position, bp = b.root.position;
       const aox = ap.x, aoz = ap.z, box = bp.x, boz = bp.z;
       const dx = bp.x - ap.x, dz = bp.z - ap.z;
@@ -2275,7 +2888,7 @@ function separateCharacters(ppos) {
     }
   }
   for (const n of npcs) {
-    if (n.dead) continue;
+    if (n.dead || n.rag) continue;
     const pos = n.root.position;
     pos.y = Math.max(pos.y, surfaceY(pos.x, pos.z));
   }
@@ -2757,6 +3370,7 @@ function onSeasonEnd() {
 function switchHero(key, teleport = true) {
   if (story.busy || !HEROES[key]) return false;
   closeActionMenu();
+  if (TK.on) exitTK();
   // `key === story.hero` is not enough to skip: resetStory() can set
   // story.hero back to mike without rebuilding the body, and then the actor on
   // screen is still someone else. Compare the built body, not the intent.
@@ -3049,7 +3663,9 @@ function frame() {
   if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); dt *= 0.22; }
   gameTime += dt;
   updateNancyWind();
+  updateTK(dt);                     // 念力托举的力 / 肌肉马达，要在物理步进之前施加
   if (cine) cineCam(); else updatePlayer(dt);
+  syncRagdolls(dt);                 // 物理步进之后：刚体姿态 → 骨骼，落地伤害 / 特效
   updateStory(dt);
   updateCombat(dt);
   trackSun();
@@ -3085,6 +3701,48 @@ startEl.addEventListener('click', () => {
 // verification screenshots without touching the game loop.
 window.__game = {
   state, camera, scene, renderer,
+  // 念力测试钩子
+  get tk() { return { on: TK.on, held: TK.held ? npcs.indexOf(TK.held) : -1, cand: TK.cand ? npcs.indexOf(TK.cand) : -1, holdT: TK.holdT }; },
+  toggleTK, tkClick,
+  get debris() { return debrisCount(); },
+  get woodland() { return woodland; },
+  get hand() { return { hand: +(player.hand || 0).toFixed(1), hp: +player.hp.toFixed(1), pain: +(actor?.handPain || 0).toFixed(2) }; },
+  // 测试：站到一棵树正南 / 一栋楼东墙跟前，面朝它
+  standAtTree(k = 0) {
+    const list = treeSpots.filter(t => (t.radius || 0) >= 0.4
+      && !buildings.some(b => t.x > b.minX - 3 && t.x < b.maxX + 3 && t.z > b.minZ - 3 && t.z < b.maxZ + 3));
+    const t = list[k % list.length];
+    this.teleport(t.x, t.z + (t.radius || 0.3) + 0.62);
+    state.yaw = 0; state.pitch = -0.05;
+    return { x: t.x, z: t.z, r: t.radius };
+  },
+  standAtWall(k = 0) {
+    const b = buildings.filter(b => b.h > 3 && b.maxX - b.minX > 6)[k];
+    const z = (b.minZ + b.maxZ) / 2;
+    this.teleport(b.maxX + 0.75, z);
+    state.yaw = Math.PI / 2; state.pitch = -0.05;
+    return { x: b.maxX, z, h: b.h };
+  },
+  ragState() {
+    return npcs.map(n => ({ st: n.ragState, hp: Math.round(n.hp), dead: n.dead, gone: !!n.gone, rising: !!n.rising,
+      last: n.lastThrow || null, c: n.rag ? n.rag.center().toArray().map(v => +v.toFixed(2)) : null,
+      root: n.root.position.toArray().map(v => +v.toFixed(2)) }));
+  },
+  // 把第 i 个路人摆到南希正前方 d 米处（满血、站立）
+  placeNPC(i, d = 5, side = 0) {
+    const n = npcs[i];
+    if (!n) return false;
+    if (n.rag) { n.rag.destroy(); n.rag = null; }
+    if (TK.held === n) TK.held = null;
+    const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+    const x = state.pos.x + fx * d + Math.cos(state.yaw) * side, z = state.pos.z + fz * d - Math.sin(state.yaw) * side;
+    n.root.position.set(x, surfaceY(x, z), z);
+    n.root.rotation.set(0, Math.atan2(-fx, -fz), 0);
+    n.root.visible = true; n.gone = false; n.dead = false; n.hp = n.maxHp; n.ragState = null; n.rising = null;
+    n.hostile = false; n.vel.set(0, 0, 0); n.deadT = 0; n.home.set(x, 0, z); n.wander.set(x, 0, z); n.wanderT = n.t + 99;
+    n.mesh.traverse?.(o => { if (o.material) o.material.opacity = 1; });
+    return true;
+  },
   get npcs() { return npcs; },
   get buildings() { return buildings; },
   get treeSpots() { return treeSpots; },
