@@ -35,9 +35,10 @@
     '#btnAtk{right:112px;bottom:118px;width:64px;height:64px;font-size:15px}',
     '#btnMap{right:36px;bottom:126px;width:52px;height:52px;font-size:13px}',
     '#btnHero{right:104px;bottom:196px;width:52px;height:52px;font-size:13px}',
+    '#btnAct{right:104px;bottom:264px;width:52px;height:52px;font-size:13px}',
     '#btnSkip{right:24px;bottom:126px;width:64px;height:44px;border-radius:22px;font-size:13px;display:none}',
     'body.cinema #btnSkip{display:flex}',
-    'body.cinema #joyWrap,body.cinema #btnAtk,body.cinema #btnMap,body.cinema #btnHero{display:none}',
+    'body.cinema #joyWrap,body.cinema #btnAtk,body.cinema #btnMap,body.cinema #btnHero,body.cinema #btnAct{display:none}',
     '#touchToggle{position:fixed;top:118px;right:14px;z-index:46;font-size:11px;',
     '  letter-spacing:1px;color:#9fb6c6;border:1px solid rgba(120,180,220,.35);border-radius:4px;',
     '  padding:6px 10px;background:rgba(20,30,40,.6)}',
@@ -73,6 +74,7 @@
     '<div class="tbtn" id="btnAtk">攻击</div>' +
     '<div class="tbtn" id="btnMap">地图</div>' +
     '<div class="tbtn" id="btnHero">换人</div>' +
+    '<div class="tbtn" id="btnAct">动作</div>' +
     '<div class="tbtn" id="btnSkip">跳过</div>';
   document.body.appendChild(ui);
   /* 开关单独放：它不能跟着触屏 UI 一起被隐藏，否则藏起来就再也打不开 */
@@ -99,7 +101,7 @@
   var KEY_NAME = {
     KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd',
     Space: ' ', ShiftLeft: 'Shift', KeyE: 'e',
-    KeyZ: 'z', Tab: 'Tab', Backspace: 'Backspace',
+    KeyZ: 'z', Tab: 'Tab', Backspace: 'Backspace', KeyR: 'r',
   };
   var held = {};
   function setKey(code, down) {
@@ -240,6 +242,7 @@
   holdBtn('btnAtk', 'KeyE');     /* 攻击 / 交谈 */
   tapBtn('btnMap', 'KeyZ');      /* 世界地图 */
   tapBtn('btnHero', 'Tab');      /* 切换主角 */
+  tapBtn('btnAct', 'KeyR');      /* 动作菜单（南希） */
   tapBtn('btnSkip', 'Backspace');/* 跳过过场 */
 
   /* ---------------- 开关 ---------------- */

@@ -20,6 +20,22 @@ export const NANCY_MOTIONS = {
   run:  { url: 'motions/run_v3/motion-only.glb',  loop: [41, 68], locomotion: true },
 };
 
+// 按 R 选的动作：只挑原地、站着就能做、和故事搭的。loop 是 24fps 下截取的
+// [起始帧, 结束帧]（按动作幅度自动找出的有效段，去掉了素材首尾的静止空帧）。
+// 播一次，前后各约 0.3 秒和走跑待机混合过渡；一走动就自动取消。
+export const NANCY_ACTIONS = [
+  // 挥手素材后半段都是边挥边走，只截开头原地举手挥的 1.6 秒
+  { id: 'wave',   name: '挥手',     url: 'motions/wave_goodbye_v3/motion-only.glb',      loop: [0, 38] },
+  { id: 'knock',  name: '敲门',     url: 'motions/knock_pattern_v3/motion-only.glb',     loop: [24, 84] },
+  { id: 'photo',  name: '拍照',     url: 'motions/take_photo_v2/motion-only.glb',        loop: [0, 94] },
+  { id: 'pickup', name: '捡东西',   url: 'motions/pick_up_v1/motion-only.glb',           loop: [0, 106] },
+  { id: 'radio',  name: '对讲机',   url: 'motions/radio_talk_v1/motion-only.glb',        loop: [20, 96] },
+  { id: 'push',   name: '意念推',   url: 'motions/telekinesis_push_v3/motion-only.glb',  loop: [0, 80] },
+  { id: 'fear',   name: '惊恐抬头', url: 'motions/look_up_fear_v2/motion-only.glb',      loop: [21, 96] },
+  { id: 'fight',  name: '出拳格挡', url: 'motions/punch_block_v3/motion-only.glb',       loop: [0, 116] },
+].map(a => ({ ...a, oneShot: true, locomotion: false }));
+const ALL_DEFS = { ...NANCY_MOTIONS, ...Object.fromEntries(NANCY_ACTIONS.map(a => [a.id, a])) };
+
 // 目标骨（GLTFLoader 去掉冒号后的 Mixamo 名）← 源骨（UE5 Manny）
 const MAP = {
   mixamorigHips: 'pelvis', mixamorigSpine: 'spine_02', mixamorigSpine1: 'spine_03',
@@ -55,9 +71,14 @@ let loading = null;
 export function loadNancyMotions() {
   if (loading) return loading;
   const loader = new GLTFLoader();
-  loading = Promise.all(Object.entries(NANCY_MOTIONS).map(([k, def]) =>
-    loader.loadAsync(def.url).then(g => [k, g])))
-    .then(list => { SRC = Object.fromEntries(list); return true; });
+  // 走跑待机必须有；单个动作载入失败只是菜单里少一项
+  loading = Promise.all(Object.entries(ALL_DEFS).map(([k, def]) =>
+    loader.loadAsync(def.url).then(g => [k, g], err => {
+      if (!def.oneShot) throw err;
+      console.warn('nancy action failed', k, err);
+      return null;
+    })))
+    .then(list => { SRC = Object.fromEntries(list.filter(Boolean)); return true; });
   return loading;
 }
 export function nancyMotionsReady() { return !!SRC; }
@@ -204,29 +225,40 @@ function retargetClip(key, def, src, T) {
     footFwd.push(f.p.foot_l.clone().sub(f.p.foot_r).applyQuaternion(Y).dot(fwd));
   }
 
-  // 4) 原地化 + 首尾无缝：把首尾残差线性摊到整个周期
+  // 4) 原地化
   const travel = hipsPos[N].clone().sub(hipsPos[0]);
   const tUp = T.basis.up;
   const travelH = horiz(travel, tUp);
   const speed = travelH.length() / (N / FPS);
-  for (let k = 0; k <= N; k++) hipsPos[k].addScaledVector(travel, -k / N);
-  const mean = new THREE.Vector3();
-  for (let k = 0; k < N; k++) mean.add(hipsPos[k]);
-  mean.divideScalar(N);
-  const meanH = horiz(mean, tUp);
-  for (const p of hipsPos) p.sub(meanH);
-  for (const n of T.order) {
-    const arr = local[n];
-    for (let k = 1; k <= N; k++) if (arr[k].dot(arr[k - 1]) < 0) arr[k].set(-arr[k].x, -arr[k].y, -arr[k].z, -arr[k].w);
-    const resid = arr[0].clone().multiply(arr[N].clone().invert());
-    for (let k = 0; k <= N; k++) arr[k] = new THREE.Quaternion().slerp(resid, k / N).multiply(arr[k]);
+  if (def.oneShot) {
+    // 单次动作：从原点起步，动作里的小幅重心晃动保留，净位移（退一步、
+    // 转身挪脚）按平滑曲线扣掉，免得播完角色被物理位置一把拽回去
+    const h0 = horiz(hipsPos[0], tUp);
+    for (let k = 0; k <= N; k++) {
+      const x = k / N, e = x * x * (3 - 2 * x);
+      hipsPos[k].sub(h0).addScaledVector(travelH, -e);
+    }
+  } else {
+    // 循环：首尾残差线性摊到整个周期，保证无缝
+    for (let k = 0; k <= N; k++) hipsPos[k].addScaledVector(travel, -k / N);
+    const mean = new THREE.Vector3();
+    for (let k = 0; k < N; k++) mean.add(hipsPos[k]);
+    mean.divideScalar(N);
+    const meanH = horiz(mean, tUp);
+    for (const p of hipsPos) p.sub(meanH);
+    for (const n of T.order) {
+      const arr = local[n];
+      for (let k = 1; k <= N; k++) if (arr[k].dot(arr[k - 1]) < 0) arr[k].set(-arr[k].x, -arr[k].y, -arr[k].z, -arr[k].w);
+      const resid = arr[0].clone().multiply(arr[N].clone().invert());
+      for (let k = 0; k <= N; k++) arr[k] = new THREE.Quaternion().slerp(resid, k / N).multiply(arr[k]);
+    }
   }
 
   // 5) 步态相位对齐：循环从“左脚最靠前”那一帧开始，走和跑才能按同一相位混合
   let a = 0;
   if (def.locomotion) for (let k = 1; k < N; k++) if (footFwd[k] > footFwd[a]) a = k;
   const idx = [];
-  for (let k = 0; k <= N; k++) idx.push((a + k) % N);
+  for (let k = 0; k <= N; k++) idx.push(def.oneShot ? k : (a + k) % N);
 
   const times = new Float32Array(N + 1);
   for (let k = 0; k <= N; k++) times[k] = k / FPS;
@@ -256,11 +288,11 @@ function retargetClip(key, def, src, T) {
 // 贴地：两套骨架腿长比例不完全一样，只按胯高缩放时跑步会陷地几厘米。
 // 在目标骨架上把整段循环播一遍，量每帧最低那只脚（脚踝 / 脚掌各相对自己的
 // 静止高度），把胯部整体上下平移，让整个循环里最低点正好落在地面上。
-function groundFix(R, T, targetScene) {
+function groundFix(R, T, targetScene, keys) {
   const saved = T.order.map(n => [T.bones[n], T.bones[n].position.clone(), T.bones[n].quaternion.clone()]);
   const feet = ['mixamorigLeftFoot', 'mixamorigRightFoot', 'mixamorigLeftToeBase', 'mixamorigRightToeBase'];
   const restY = feet.map(n => T.rest[n].p.dot(T.basis.up));
-  for (const k of Object.keys(NANCY_MOTIONS)) {
+  for (const k of keys) {
     const mixer = new THREE.AnimationMixer(targetScene);
     const act = mixer.clipAction(R[k].clip);
     act.play();
@@ -292,8 +324,12 @@ function retargetFor(targetScene) {
   const T = targetRest(targetScene);
   if (!T) { cache.set(targetScene, null); return null; }
   const out = {};
-  for (const [k, def] of Object.entries(NANCY_MOTIONS)) out[k] = retargetClip(k, def, SRC[k], T);
-  groundFix(out, T, targetScene);
+  const keys = Object.keys(ALL_DEFS).filter(k => SRC[k]);
+  for (const k of keys) {
+    try { out[k] = retargetClip(k, ALL_DEFS[k], SRC[k], T); }
+    catch (err) { if (!ALL_DEFS[k].oneShot) throw err; console.warn('nancy action retarget failed', k, err); }
+  }
+  groundFix(out, T, targetScene, keys.filter(k => out[k]));
   out.info = { hipH: T.hipH, ratio: T.hipH / sampleSource(SRC.idle, NANCY_MOTIONS.idle).hipH,
     groundLift: Object.fromEntries(Object.keys(NANCY_MOTIONS).map(k => [k, +out[k].groundLift.toFixed(4)])) };
   cache.set(targetScene, out);
@@ -322,12 +358,43 @@ export function createNancyMotion(model, targetScene) {
   }
   acts.walk.timeScale = 0;           // 走/跑由共享相位驱动，不靠 mixer 自己推进
   acts.run.timeScale = 0;
+  // 单次动作
+  const one = {};
+  for (const def of NANCY_ACTIONS) {
+    if (!R[def.id]) continue;
+    const a = mixer.clipAction(R[def.id].clip);
+    a.setLoop(THREE.LoopOnce, 1);
+    a.clampWhenFinished = true;
+    one[def.id] = a;
+  }
+  let cur = null, curId = null, curT = 0, aw = 0, leaving = false;
+  const FADE_OUT = 0.35;
+  const stopAction = () => { if (cur) cur.stop(); cur = null; curId = null; aw = 0; leaving = false; };
   const w = { idle: 1, walk: 0, run: 0 };
   let phase = 0;
   return {
     mixer, info: { ...R.info, walk: { speed: R.walk.speed, dur: R.walk.dur }, run: { speed: R.run.speed, dur: R.run.dur } },
+    actions: NANCY_ACTIONS.map(d => ({ id: d.id, name: d.name, ok: !!one[d.id], dur: R[d.id] ? R[d.id].dur : 0 })),
+    get playing() { return leaving ? null : curId; },
+    play(id) {
+      if (!one[id]) return false;
+      if (cur && cur !== one[id]) cur.stop();
+      cur = one[id]; curId = id; curT = 0; leaving = false;
+      cur.reset(); cur.setEffectiveWeight(aw); cur.play();
+      return true;
+    },
+    cancel() { if (cur) leaving = true; },
     update(dt, speed) {
       const s = Math.max(0, speed || 0);
+      // 动作权重：淡入 → 保持 → 结尾前淡出；一走动就淡出取消
+      if (cur) {
+        curT += dt;
+        if (s > 0.6) leaving = true;
+        if (curT > R[curId].dur - FADE_OUT) leaving = true;
+        const target = leaving ? 0 : 1;
+        aw += (target - aw) * Math.min(1, dt * (leaving ? 7 : 9));
+        if (leaving && aw < 0.02) stopAction();
+      }
       const loco = smooth(0.15, 0.9, s);
       const r = smooth(1.6, 3.2, s);
       const tgt = { idle: 1 - loco, walk: loco * (1 - r), run: loco * r };
@@ -344,7 +411,8 @@ export function createNancyMotion(model, targetScene) {
       phase = (phase + rate * dt) % 1;
       acts.walk.time = phase * R.walk.dur;
       acts.run.time = phase * R.run.dur;
-      for (const n in w) acts[n].setEffectiveWeight(w[n]);
+      for (const n in w) acts[n].setEffectiveWeight(w[n] * (1 - aw));
+      if (cur) cur.setEffectiveWeight(aw);
       mixer.update(dt);
     },
   };

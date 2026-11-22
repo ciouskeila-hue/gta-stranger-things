@@ -26,7 +26,7 @@ import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
 import { buildRoads } from './forest-roads.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
-import { loadNancyMotions, createNancyMotion } from './nancy-motion.js';
+import { loadNancyMotions, createNancyMotion, NANCY_ACTIONS } from './nancy-motion.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -123,13 +123,22 @@ addEventListener('keydown', e => {
     return;
   }
 
+  // 动作菜单开着：数字键选动作，R / Esc 关菜单，其余世界按键不响应
+  if (actionMenuOpen()) {
+    if (e.code === 'KeyR' || e.code === 'Escape') { e.preventDefault(); closeActionMenu(); return; }
+    const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+    if (m) { e.preventDefault(); playAction(+m[2] - 1); }
+    return;
+  }
+  if (e.code === 'KeyR') { e.preventDefault(); openActionMenu(); return; }
+
   if (e.code === 'KeyZ') { e.preventDefault(); openMap(); return; }
   if (e.code === 'Tab') { e.preventDefault(); cycleHero(); return; }
   if (e.code === 'KeyF') toggleUpsideDown();
   if (e.code === 'KeyN') toggleNight();
   if (e.code === 'KeyM') { state.showMap = !state.showMap; mm.style.display = state.showMap ? '' : 'none'; }
   if (e.code === 'KeyJ' || e.code === 'KeyE') doMelee();
-  if (e.code === 'KeyR') { player.hp = player.maxHp; updateHpBar(); log('恢复体力'); }
+  if (e.code === 'KeyH') { player.hp = player.maxHp; updateHpBar(); log('恢复体力'); }
 });
 addEventListener('mousedown', e => {
   if (!state.running || e.button !== 0) return;
@@ -2586,6 +2595,7 @@ function onSeasonEnd() {
 // point.
 function switchHero(key, teleport = true) {
   if (story.busy || !HEROES[key]) return false;
+  closeActionMenu();
   // `key === story.hero` is not enough to skip: resetStory() can set
   // story.hero back to mike without rebuilding the body, and then the actor on
   // screen is still someone else. Compare the built body, not the intent.
@@ -3054,6 +3064,62 @@ $('chapterBtn').addEventListener('click', e => { e.stopPropagation(); openChapte
 $('chapterClose').addEventListener('click', () => closeChapters());
 $('endAgain').addEventListener('click', () => { $('endcard').classList.remove('on'); location.reload(); });
 
+// =========================================================================
+//  动作菜单（按 R）：南希的动捕动作，数字键或点击选择
+// =========================================================================
+let actionMenuEl = null;
+function actionMenuOpen() { return !!actionMenuEl && actionMenuEl.classList.contains('on'); }
+function buildActionMenu() {
+  const st = document.createElement('style');
+  st.textContent =
+    '#actionMenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:none;'
+    + 'min-width:260px;padding:14px 16px 10px;border-radius:10px;background:rgba(6,9,13,.88);'
+    + 'border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#e8edf2;'
+    + 'font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif;user-select:none}'
+    + '#actionMenu.on{display:block}'
+    + '#actionMenu h3{margin:0 0 8px;font-size:15px;letter-spacing:2px;color:#ffd37a}'
+    + '#actionMenu .row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer}'
+    + '#actionMenu .row:hover{background:rgba(255,255,255,.09)}'
+    + '#actionMenu .row.off{opacity:.35;cursor:default}'
+    + '#actionMenu kbd{display:inline-block;min-width:20px;text-align:center;padding:1px 5px;border-radius:4px;'
+    + 'background:rgba(255,255,255,.12);font:12px/1.4 monospace}'
+    + '#actionMenu .tip{margin-top:6px;font-size:12px;color:#8fa3b3}';
+  document.head.appendChild(st);
+  actionMenuEl = document.createElement('div');
+  actionMenuEl.id = 'actionMenu';
+  document.body.appendChild(actionMenuEl);
+}
+function openActionMenu() {
+  if (story.busy) return;
+  if (!actor || !actor.motion) {
+    log('动作目前只有南希能做 — 按 Tab 或 Alt 换到南希');
+    return;
+  }
+  if (!actionMenuEl) buildActionMenu();
+  const acts = actor.motion.actions;
+  actionMenuEl.innerHTML = '<h3>选择动作</h3>' + acts.map((a, i) =>
+    `<div class="row${a.ok ? '' : ' off'}" data-i="${i}"><kbd>${i + 1}</kbd><span>${a.name}</span></div>`).join('')
+    + '<div class="tip">数字键 / 点击选择 · R 或 Esc 关闭 · 走动会打断动作</div>';
+  actionMenuEl.querySelectorAll('.row').forEach(r => r.addEventListener('click', ev => {
+    ev.stopPropagation();
+    playAction(+r.dataset.i);
+  }));
+  actionMenuEl.classList.add('on');
+  document.exitPointerLock?.();
+}
+function closeActionMenu() {
+  if (!actionMenuOpen()) return;
+  actionMenuEl.classList.remove('on');
+  if (state.running) lockPointer();
+}
+function playAction(i) {
+  const def = NANCY_ACTIONS[i];
+  closeActionMenu();
+  if (!def || !actor || !actor.motion) return;
+  if (actor.motion.play(def.id)) log(`动作：${def.name}`);
+  else log(`动作「${def.name}」没载入成功`, 'err');
+}
+
 // 单击 Alt（按下再松开，中间没按别的键）切换主角，和 Tab 一样。判断“单击”
 // 是为了 Alt+Tab 切窗口时不误触发。任务选择用屏幕上的「章节选择」按钮。
 let altTap = false;
@@ -3071,7 +3137,7 @@ addEventListener('keyup', e => {
   const tap = altTap;
   altTap = false;
   if (!tap || !state.running || story.busy || mapOpen) return;
-  if (chaptersEl.classList.contains('on')) return;
+  if (chaptersEl.classList.contains('on') || actionMenuOpen()) return;
   cycleHero();
 }, true);
 // 窗口失焦（比如 Alt+Tab 切出去）时收不到 keyup：清掉所有按住的键，
