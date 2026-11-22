@@ -88,7 +88,8 @@ function buildMixamo() {
     map, aim, inherit, arms,
     roles: { hips: 'mixamorigHips', head: 'mixamorigHead', thighL: 'mixamorigLeftUpLeg', thighR: 'mixamorigRightUpLeg',
       armL: 'mixamorigLeftArm', armR: 'mixamorigRightArm', footL: 'mixamorigLeftFoot', footR: 'mixamorigRightFoot',
-      toeL: 'mixamorigLeftToeBase', toeR: 'mixamorigRightToeBase' },
+      toeL: 'mixamorigLeftToeBase', toeR: 'mixamorigRightToeBase',
+      spine: ['mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2'], neck: 'mixamorigNeck' },
   };
 }
 function buildScan() {
@@ -116,7 +117,8 @@ function buildScan() {
   return {
     map, aim, inherit, arms,
     roles: { hips: 'hip', head: 'head', thighL: 'upperleg_l', thighR: 'upperleg_r', armL: 'upperarm_l', armR: 'upperarm_r',
-      footL: 'foot_l', footR: 'foot_r', toeL: 'ball_l', toeR: 'ball_r' },
+      footL: 'foot_l', footR: 'foot_r', toeL: 'ball_l', toeR: 'ball_r',
+      spine: ['spine_01', 'spine_02', 'spine_03'], neck: 'neck' },
   };
 }
 export const PROFILES = { mixamo: buildMixamo(), scan: buildScan() };
@@ -396,6 +398,75 @@ function groundFix(out, T, targetScene, keys) {
 }
 
 const cache = new WeakMap();
+
+// ---------------------------------------------------------------- posture
+// 动捕素材本身是含胸、低头的（UE5 Manny 的待机 / 走路，头比脚靠前二三十厘米、
+// 视线朝地），重定向后每个角色都像在看手机。这里在目标骨架上把走 / 跑 / 待机
+// 各播一遍，量出平均的
+//   lean：脖子相对胯部往前倾多少度（躯干驼背）
+//   gaze：脸的朝向相对静止姿态往下多少度（低头）
+// 播放时按当前走跑权重，把躯干往后扳、头往上抬到自然的角度（只扣掉平均偏差，
+// 动作本身的起伏和摆动都保留）。
+const POSTURE_TARGET = {            // 度：正常人站 / 走 / 跑时躯干略前倾、视线略向下
+  idle: { lean: 2, gaze: -3 },
+  walk: { lean: 4, gaze: -5 },
+  run:  { lean: 9, gaze: -6 },
+};
+const DEG = Math.PI / 180;
+function postureOf(T, B, restHeadQ, rootQ) {
+  const R = T.roles;
+  const P = n => wp(B[n]);
+  const neck = P(B[R.neck] ? R.neck : R.head), hips = P(R.hips), head = P(R.head);
+  // 角色坐标系（世界空间）：左右轴从两条大腿 + 两只手臂量，上 = 世界 Y
+  const up = new THREE.Vector3(0, 1, 0);
+  const lat = P(R.thighR).sub(P(R.thighL)).add(P(R.armR).sub(P(R.armL)));
+  lat.addScaledVector(up, -lat.dot(up)).normalize();
+  const fwd = new THREE.Vector3().crossVectors(up, lat);
+  const v = neck.clone().sub(hips);
+  const lean = Math.atan2(v.dot(fwd), v.dot(up)) / DEG;
+  // 视线：静止姿态下脸朝角色正前方，现在的头相对静止姿态转了多少
+  const q = wq(B[R.head]).multiply(rootQ.clone().multiply(restHeadQ).invert());
+  const g = T.basis.fwd.clone().applyQuaternion(rootQ).applyQuaternion(q);
+  const gaze = Math.asin(Math.max(-1, Math.min(1, g.dot(up)))) / DEG;
+  const feet = P(R.footL).add(P(R.footR)).multiplyScalar(0.5);
+  return { lean, gaze, ahead: head.clone().sub(feet).dot(fwd), lat, up };
+}
+function postureCalib(out, T, targetScene) {
+  const R = T.roles;
+  if (!R.spine || !T.bones[R.head]) return null;
+  const saved = T.order.map(n => [T.bones[n], T.bones[n].position.clone(), T.bones[n].quaternion.clone()]);
+  const I = new THREE.Quaternion();
+  const res = {};
+  for (const k of Object.keys(LOCOMOTION)) {
+    if (!out[k]) continue;
+    const mixer = new THREE.AnimationMixer(targetScene);
+    const act = mixer.clipAction(out[k].clip);
+    act.play();
+    const steps = Math.max(24, Math.round(out[k].dur * FPS));
+    let lean = 0, gaze = 0, ahead = 0;
+    for (let i = 0; i < steps; i++) {
+      mixer.setTime(i / steps * out[k].dur);
+      targetScene.updateMatrixWorld(true);
+      const p = postureOf(T, T.bones, T.rest[R.head].q, I);
+      lean += p.lean; gaze += p.gaze; ahead += p.ahead;
+    }
+    act.stop();
+    mixer.uncacheRoot(targetScene);
+    res[k] = { lean: lean / steps, gaze: gaze / steps, ahead: ahead / steps };
+  }
+  for (const [b, p, q] of saved) { b.position.copy(p); b.quaternion.copy(q); }
+  targetScene.updateMatrixWorld(true);
+  // 每种步态要扳回来的角度（弧度）：躯干 φ（往后），头 ψ（往上）
+  const fix = {};
+  for (const [k, m] of Object.entries(res)) {
+    const t = POSTURE_TARGET[k];
+    const phi = THREE.MathUtils.clamp(m.lean - t.lean, -4, 27) * DEG;
+    const psi = THREE.MathUtils.clamp(t.gaze - (m.gaze + phi / DEG), -8, 28) * DEG;
+    fix[k] = { phi, psi };
+  }
+  return { measured: res, fix };
+}
+
 function retargetFor(targetScene, profKey, opts) {
   if (!SRC) return null;
   if (cache.has(targetScene)) return cache.get(targetScene);
@@ -408,8 +479,12 @@ function retargetFor(targetScene, profKey, opts) {
     catch (err) { if (!ALL_DEFS[k].oneShot) throw err; console.warn('hero action retarget failed', k, err); }
   }
   groundFix(out, T, targetScene, keys.filter(k => out[k]));
+  out.posture = postureCalib(out, T, targetScene);
+  out.T = T;
   out.info = { profile: profKey, hipH: T.hipH, ratio: T.hipH / sampleSource('idle').hipH,
-    groundLift: Object.fromEntries(Object.keys(LOCOMOTION).map(k => [k, +out[k].groundLift.toFixed(4)])) };
+    groundLift: Object.fromEntries(Object.keys(LOCOMOTION).map(k => [k, +out[k].groundLift.toFixed(4)])),
+    posture: out.posture && Object.fromEntries(Object.entries(out.posture.measured).map(([k, m]) =>
+      [k, { lean: +m.lean.toFixed(1), gaze: +m.gaze.toFixed(1), ahead: +m.ahead.toFixed(3) }])) };
   cache.set(targetScene, out);
   return out;
 }
@@ -463,12 +538,61 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   }
   let ovId = null, ovW = 0, ovTarget = 0;
   const ovSaved = [];
+  // 体态校正用到的骨（克隆出来的模型里按名字找）
+  const T = R.T, RR = T.roles;
+  const MB = {};
+  for (const n of [RR.hips, RR.head, RR.neck, RR.thighL, RR.thighR, RR.armL, RR.armR, RR.footL, RR.footR, ...(RR.spine || [])]) {
+    const b = n && model.getObjectByName(n);
+    if (b) MB[n] = b;
+  }
+  const spineChain = (RR.spine || []).map(n => MB[n]).filter(Boolean);
+  const neckB = MB[RR.neck], headB = MB[RR.head];
+  const postureOk = !!(R.posture && spineChain.length && headB && MB[RR.thighL] && MB[RR.thighR] && MB[RR.armL] && MB[RR.armR]);
+  const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _ax = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0), _lat = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
+  // 绕世界空间轴转一根骨（连带它的子骨）：local' = parent⁻¹ · R · parent · local
+  const rotWorld = (bone, axis, angle) => {
+    if (!bone || !angle) return;
+    bone.parent.getWorldQuaternion(_pq);
+    _ax.copy(axis).applyQuaternion(_pq.clone().invert());
+    _rq.setFromAxisAngle(_ax, angle);
+    bone.quaternion.premultiply(_rq);
+    bone.updateMatrixWorld(true);
+  };
+  let postureOn = true;
+  const applyPosture = (k) => {
+    if (!postureOk || !postureOn || k <= 0) return;
+    const F = R.posture.fix;
+    let phi = 0, psi = 0;
+    for (const n of ['idle', 'walk', 'run']) if (F[n]) { phi += F[n].phi * w[n]; psi += F[n].psi * w[n]; }
+    phi *= k; psi *= k;
+    if (Math.abs(phi) < 1e-4 && Math.abs(psi) < 1e-4) return;
+    model.updateMatrixWorld(true);
+    // 左右轴：两条大腿 + 两只手臂，去掉竖直分量（和量的时候同一个公式）
+    _lat.copy(MB[RR.thighR].getWorldPosition(_a)).sub(MB[RR.thighL].getWorldPosition(_b));
+    _a.copy(MB[RR.armR].getWorldPosition(_a)).sub(MB[RR.armL].getWorldPosition(_b));
+    _lat.add(_a).addScaledVector(_up, -_lat.dot(_up)).normalize();
+    // 躯干：三节脊椎平均分，弯得自然，不是从腰那一个点折过去
+    for (const b of spineChain) rotWorld(b, _lat, phi / spineChain.length);
+    // 头：脖子 40%、头 60%
+    if (neckB) rotWorld(neckB, _lat, psi * 0.4);
+    rotWorld(headB, _lat, neckB ? psi * 0.6 : psi);
+  };
   const w = { idle: 1, walk: 0, run: 0 };
   let phase = 0;
   // 路人不能所有人同一拍晃：待机和步态从随机相位开始
   if (opts.randomPhase) { acts.idle.time = Math.random() * R.idle.dur; phase = Math.random(); }
   return {
     mixer, info: { ...R.info, walk: { speed: R.walk.speed * scale, dur: R.walk.dur }, run: { speed: R.run.speed * scale, dur: R.run.dur } },
+    // 测试：关掉 / 打开体态校正，量当前姿态
+    set postureOn(v) { postureOn = !!v; },
+    get postureOn() { return postureOn; },
+    measure() {
+      if (!postureOk) return null;
+      model.updateMatrixWorld(true);
+      const p = postureOf(T, MB, T.rest[RR.head].q, model.getWorldQuaternion(new THREE.Quaternion()));
+      return { lean: +p.lean.toFixed(1), gaze: +p.gaze.toFixed(1), ahead: +p.ahead.toFixed(3) };
+    },
     actions: HERO_ACTIONS.map(d => ({ id: d.id, name: d.name, ok: !!one[d.id], dur: R[d.id] ? R[d.id].dur : 0 })),
     get playing() { return leaving ? null : curId; },
     get weights() { return { ...w, action: aw }; },
@@ -530,6 +654,8 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
         ovMixer.update(dt);
         if (ovW < 0.999) for (let i = 0; i < bs.length; i++) bs[i].quaternion.slerpQuaternions(ovSaved[i], bs[i].quaternion.clone(), ovW);
       } else if (ovId && ovTarget === 0) { ovActs[ovId].stop(); ovId = null; ovW = 0; }
+      // 单次动作（捡东西、拍照……）本身就要弯腰，校正减半；叠加姿态（念力 / 举枪）照常校正
+      applyPosture(1 - aw * 0.5);
     },
   };
 }

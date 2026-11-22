@@ -140,19 +140,29 @@ addEventListener('keydown', e => {
     return;
   }
 
-  // 动作菜单开着：数字键选动作，R / Esc 关菜单，其余世界按键不响应
+  // 选人菜单开着：数字键 / 点击选角色，R / Esc 关菜单
+  if (heroMenuOpen()) {
+    if (e.code === 'KeyR' || e.code === 'Escape') { e.preventDefault(); closeHeroMenu(); return; }
+    const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
+    if (m) { e.preventDefault(); pickHero(+m[2] - 1); }
+    return;
+  }
+  // 动作菜单开着：数字键选动作，Q / Esc 关菜单，其余世界按键不响应
   if (actionMenuOpen()) {
-    if (e.code === 'KeyR' || e.code === 'Escape') { e.preventDefault(); closeActionMenu(); return; }
+    if (e.code === 'KeyQ' || e.code === 'Escape') { e.preventDefault(); closeActionMenu(); return; }
     const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
     if (m) { e.preventDefault(); playAction(+m[2] - 1); }
     return;
   }
-  if (e.code === 'KeyR') { e.preventDefault(); openActionMenu(); return; }
-  // G：测试用，生成 / 移除一个朝你开枪的枪手
-  if (e.code === 'KeyG') { e.preventDefault(); if (!state.void) toggleGunman(); return; }
-  // V：十一的超能力。按一下 = 念力，连按两下 = 心灵感应（进入 / 离开虚空）。人称切换在 C
+  // R：选人（指定换成谁）；Q：动作菜单
+  if (e.code === 'KeyR') { e.preventDefault(); openHeroMenu(); return; }
+  if (e.code === 'KeyQ') { e.preventDefault(); openActionMenu(); return; }
+  // G（或单击 Ctrl）：第一 / 第三人称
+  if (e.code === 'KeyG') { e.preventDefault(); if (!e.repeat) toggleView(); return; }
+  // T：测试用，生成 / 移除一个朝你开枪的枪手
+  if (e.code === 'KeyT') { e.preventDefault(); if (!state.void) toggleGunman(); return; }
+  // V：十一的超能力。按一下 = 念力，连按两下 = 心灵感应（进入 / 离开虚空）
   if (e.code === 'KeyV') { e.preventDefault(); if (!e.repeat) onVPress(); return; }
-  if (e.code === 'KeyC') { e.preventDefault(); toggleView(); return; }
 
   if (e.code === 'KeyZ') { e.preventDefault(); openMap(); return; }
   if (e.code === 'Tab') { e.preventDefault(); cycleHero(); return; }
@@ -3263,7 +3273,9 @@ const FP_CLIP = { uFpCam: { value: new THREE.Vector3() }, uFpR: { value: 0.3 }, 
 // 眼睛位置：headMix 是水平位置在 胯部(0) 和 头骨(1) 之间取多少，fwd 再往前推多少；
 // 裁切是一个“帽子”：镜头周围半径 clipR、往下 clipDrop 以内的自身网格（脖子、肩膀顶、
 // 上胸、头发）不画，低头看到的是肚子、手、腿和脚。都按身高缩放。
-const FP_TUNE = { headMix: 1, fwd: 0.2, up: 0.075, clipR: 0.3, clipDrop: 0.34, lean: 0.21 };
+// lean：第一人称时身体绕脚往后仰多少弧度，好让低头能看到脚。原来 0.21 是在抵消
+// 动捕自带的前倾（头比脚靠前 25–30 cm）；体态校正后只剩 15–20 cm，跟着减到 0.15
+const FP_TUNE = { headMix: 1, fwd: 0.2, up: 0.075, clipR: 0.3, clipDrop: 0.34, lean: 0.15 };
 function installFpClip(mat) {
   if (mat.userData.fpClip) return;
   mat.userData.fpClip = true;
@@ -3292,7 +3304,7 @@ function toggleView() {
   state.pitch = Math.max(lo, Math.min(hi, state.pitch));
   state.camPivot = null;
   state.fpY = null;
-  log(state.fp ? '第一人称 — 低头能看到自己 · C 切回第三人称' : '第三人称');
+  log(state.fp ? '第一人称 — 低头能看到自己 · G 或 Ctrl 切回第三人称' : '第三人称');
 }
 
 // 第一人称：镜头放在眼睛位置，头部网格缩没，离镜头 20 cm 以内的自身网格裁掉，
@@ -4028,7 +4040,7 @@ function onSeasonEnd() {
 function switchHero(key, teleport = true) {
   if (story.busy || !HEROES[key]) return false;
   if (state.void) leaveVoid(true);
-  closeActionMenu();
+  closeActionMenu(); closeHeroMenu();
   if (TK.on) exitTK();
   // `key === story.hero` is not enough to skip: resetStory() can set
   // story.hero back to mike without rebuilding the body, and then the actor on
@@ -4372,6 +4384,17 @@ window.__game = {
   get voidState() { return { on: !!state.void, busy: !!state.voidBusy, ripples: voidFx ? voidFx.ripples : 0,
     pos: state.pos.toArray().map(v => +v.toFixed(2)), inVoidScene: !!(voidFx && actor && actor.root.parent === voidFx.scene) }; },
   enterVoid, leaveVoid,
+  // 体态校正测试：on=false 关掉（对比用）；返回每个人当前的前倾 / 视线角度
+  posture(on) {
+    const all = [actor && actor.motion, ...npcs.map(n => n.motion)].filter(Boolean);
+    if (on != null) for (const m of all) m.postureOn = on;
+    return {
+      actor: actor && actor.motion ? { hero: actor.hero, now: actor.motion.measure(), calib: actor.motion.info.posture } : null,
+      npcs: npcs.filter(n => n.motion && !n.rag).map(n => n.motion.measure()),
+    };
+  },
+  get heroMenu() { return heroMenuOpen(); },
+  get actionMenu() { return actionMenuOpen(); },
   // 测试：把某个模型摆到正前方 d 米处（看身高 / 朝向 / 贴地），返回量出来的身高
   showModel(key, d = 2.5, side = 0) {
     const s = bindScanned(key);
@@ -4589,7 +4612,7 @@ function actionMenuOpen() { return !!actionMenuEl && actionMenuEl.classList.cont
 function buildActionMenu() {
   const st = document.createElement('style');
   st.textContent =
-    '#actionMenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:none;'
+    '#actionMenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;display:none;'
     + 'min-width:260px;padding:14px 16px 10px;border-radius:10px;background:rgba(6,9,13,.88);'
     + 'border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#e8edf2;'
     + 'font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif;user-select:none}'
@@ -4616,7 +4639,7 @@ function openActionMenu() {
   const acts = actor.motion.actions;
   actionMenuEl.innerHTML = '<h3>选择动作</h3>' + acts.map((a, i) =>
     `<div class="row${a.ok ? '' : ' off'}" data-i="${i}"><kbd>${i + 1}</kbd><span>${a.name}</span></div>`).join('')
-    + '<div class="tip">数字键 / 点击选择 · R 或 Esc 关闭 · 走动会打断动作</div>';
+    + '<div class="tip">数字键 / 点击选择 · Q 或 Esc 关闭 · 走动会打断动作</div>';
   actionMenuEl.querySelectorAll('.row').forEach(r => r.addEventListener('click', ev => {
     ev.stopPropagation();
     playAction(+r.dataset.i);
@@ -4637,6 +4660,72 @@ function playAction(i) {
   else log(`动作「${def.name}」没载入成功`, 'err');
 }
 
+// ---- R：选人菜单（直接点名换成谁，不用 Tab 一个个轮）----
+let heroMenuEl = null;
+function heroMenuOpen() { return !!heroMenuEl && heroMenuEl.classList.contains('on'); }
+function openHeroMenu() {
+  if (story.busy || player.down) return;
+  closeActionMenu();
+  if (!heroMenuEl) {
+    if (!actionMenuEl) buildActionMenu();          // 复用动作菜单的样式
+    const st = document.createElement('style');
+    st.textContent = '#heroMenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;display:none;'
+      + 'min-width:340px;padding:14px 16px 10px;border-radius:10px;background:rgba(6,9,13,.9);'
+      + 'border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#e8edf2;'
+      + 'font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif;user-select:none}'
+      + '#heroMenu.on{display:block}'
+      + '#heroMenu h3{margin:0 0 8px;font-size:15px;letter-spacing:2px;color:#ffd37a}'
+      + '#heroMenu .row{display:flex;align-items:flex-start;gap:10px;padding:7px 8px;border-radius:6px;cursor:pointer}'
+      + '#heroMenu .row:hover{background:rgba(255,255,255,.09)}'
+      + '#heroMenu .row.cur{background:rgba(255,211,122,.12);cursor:default}'
+      + '#heroMenu .nm{font-weight:600}#heroMenu .bl{font-size:12px;color:#8fa3b3}'
+      + '#heroMenu kbd{display:inline-block;min-width:20px;text-align:center;padding:1px 5px;margin-top:2px;border-radius:4px;'
+      + 'background:rgba(255,255,255,.12);font:12px/1.4 monospace}'
+      + '#heroMenu .tip{margin-top:6px;font-size:12px;color:#8fa3b3}';
+    document.head.appendChild(st);
+    heroMenuEl = document.createElement('div');
+    heroMenuEl.id = 'heroMenu';
+    document.body.appendChild(heroMenuEl);
+  }
+  heroMenuEl.innerHTML = '<h3>选择角色</h3>' + HERO_ORDER.map((k, i) => {
+    const h = HEROES[k], cur = actor && actor.hero === k;
+    return `<div class="row${cur ? ' cur' : ''}" data-i="${i}"><kbd>${i + 1}</kbd><div>`
+      + `<div class="nm" style="color:${h.color || '#fff'}">${h.full}${cur ? '（当前）' : ''}</div><div class="bl">${h.blurb}</div></div></div>`;
+  }).join('') + '<div class="tip">数字键 / 点击选择 · R 或 Esc 关闭 · Tab / Alt 依次轮换</div>';
+  heroMenuEl.querySelectorAll('.row').forEach(r => r.addEventListener('click', ev => { ev.stopPropagation(); pickHero(+r.dataset.i); }));
+  heroMenuEl.classList.add('on');
+  document.exitPointerLock?.();
+}
+function closeHeroMenu() {
+  if (!heroMenuOpen()) return;
+  heroMenuEl.classList.remove('on');
+  if (state.running) lockPointer();
+}
+function pickHero(i) {
+  const k = HERO_ORDER[i];
+  closeHeroMenu();
+  if (!k) return;
+  if (actor && actor.hero === k) { log(`已经是${HEROES[k].full}了`); return; }
+  switchHero(k);
+}
+
+// 单击 Ctrl（按下再松开，中间没按别的键、没点鼠标）切换第一 / 第三人称，和 G 一样。
+// 必须是“单击”：Ctrl+W 之类的组合键不能误触发。
+let ctrlTap = false;
+addEventListener('keydown', e => {
+  if (e.key === 'Control') { if (!e.repeat) ctrlTap = true; return; }
+  ctrlTap = false;
+}, true);
+addEventListener('mousedown', () => { ctrlTap = false; }, true);
+addEventListener('keyup', e => {
+  if (e.key !== 'Control') return;
+  const tap = ctrlTap;
+  ctrlTap = false;
+  if (!tap || !state.running || story.busy || mapOpen || player.down) return;
+  if (chaptersEl.classList.contains('on') || actionMenuOpen() || heroMenuOpen()) return;
+  toggleView();
+}, true);
+
 // 单击 Alt（按下再松开，中间没按别的键）切换主角，和 Tab 一样。判断“单击”
 // 是为了 Alt+Tab 切窗口时不误触发。任务选择用屏幕上的「章节选择」按钮。
 let altTap = false;
@@ -4654,13 +4743,13 @@ addEventListener('keyup', e => {
   const tap = altTap;
   altTap = false;
   if (!tap || !state.running || story.busy || mapOpen) return;
-  if (chaptersEl.classList.contains('on') || actionMenuOpen()) return;
+  if (chaptersEl.classList.contains('on') || actionMenuOpen() || heroMenuOpen()) return;
   cycleHero();
 }, true);
 // 窗口失焦（比如 Alt+Tab 切出去）时收不到 keyup：清掉所有按住的键，
 // 否则回来时角色会一直自己往前走
 addEventListener('blur', () => {
-  altTap = false;
+  altTap = false; ctrlTap = false;
   for (const k in keys) keys[k] = false;
 });
 

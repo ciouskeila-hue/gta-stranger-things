@@ -105,7 +105,7 @@
   var KEY_NAME = {
     KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd',
     Space: ' ', ShiftLeft: 'Shift', KeyE: 'e',
-    KeyZ: 'z', Tab: 'Tab', Backspace: 'Backspace', KeyR: 'r', KeyV: 'v', KeyC: 'c',
+    KeyZ: 'z', Tab: 'Tab', Backspace: 'Backspace', KeyR: 'r', KeyV: 'v', KeyQ: 'q', KeyG: 'g',
   };
   var held = {};
   function setKey(code, down) {
@@ -247,9 +247,9 @@
   holdBtn('btnJump', 'Space');   /* 跳跃；过场里就是“继续对白” */
   holdBtn('btnAtk', 'KeyE');     /* 攻击 / 交谈 */
   tapBtn('btnMap', 'KeyZ');      /* 世界地图 */
-  tapBtn('btnHero', 'Tab');      /* 切换主角 */
-  tapBtn('btnAct', 'KeyR');      /* 动作菜单（南希） */
-  tapBtn('btnView', 'KeyC');     /* 第一 / 第三人称 */
+  tapBtn('btnHero', 'KeyR');     /* 选人菜单 */
+  tapBtn('btnAct', 'KeyQ');      /* 动作菜单 */
+  tapBtn('btnView', 'KeyG');     /* 第一 / 第三人称 */
   tapBtn('btnTK', 'KeyV');       /* 念力（攻击键 = 举起 / 抛出） */
   tapBtn('btnSkip', 'Backspace');/* 跳过过场 */
 
