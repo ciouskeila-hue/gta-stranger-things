@@ -24,6 +24,7 @@ import { createDaySky, createGroundCoverage, createGroundMaterial } from './fore
 import { createForestGroundCover } from './forest-ground-cover.js';
 import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
+import { buildRoads } from './forest-roads.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
@@ -257,6 +258,9 @@ async function boot() {
   scene.add(skirt);
 
   statusEl.textContent = `生成 ${data.buildings.length} 栋建筑…`;
+  // City roads as geometry (asphalt + centre dashes + curbs). This only
+  // adds meshes on top of the road tiles; the forest ground is untouched.
+  buildRoads(scene, data);
   buildCity(data);
   buildWater(data);
   buildProps(data);
