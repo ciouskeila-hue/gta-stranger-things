@@ -26,6 +26,7 @@ import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
 import { buildRoads } from './forest-roads.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
+import { loadNancyMotions, createNancyMotion } from './nancy-motion.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -1058,6 +1059,8 @@ const MIXAMO_BONE_MAP = {
   thighL: 'mixamorigLeftUpLeg', shinL: 'mixamorigLeftLeg', footL: 'mixamorigLeftFoot',
   thighR: 'mixamorigRightUpLeg', shinR: 'mixamorigRightLeg', footR: 'mixamorigRightFoot',
 };
+// Uthana 导出的南希只有 0.94 m 高（麦克 1.45 m、霍普 1.86 m），按角色身高缩放
+const MIXAMO_HEIGHT = { nancy: 1.62 };
 const SCAN_REST = {};          // filled by alignArms() at bind time
 
 // Scans bind in a T-pose, and their bone-local axes are not world axes (the
@@ -1105,9 +1108,12 @@ function loadScans() {
       scanCache.set(key, g);
       res(key);
     }, undefined, err => { console.warn('scan failed', key, err); res(null); })));
-  return Promise.all(jobs).then(list => {
+  // 南希的基础动作（web/motions，UE5 骨架，载入后在 buildActor 里重定向）
+  const motions = loadNancyMotions().catch(err => { console.warn('nancy motions failed', err); return false; });
+  return Promise.all([Promise.all(jobs), motions]).then(([list, motionOk]) => {
     scanReady = list.some(Boolean);
     log(`真人扫描：${list.filter(Boolean).length} 个（${list.filter(Boolean).join(' / ')}）`);
+    if (motionOk) log('南希动作：待机 / 走 / 跑 已载入');
     return scanReady;
   });
 }
@@ -1144,11 +1150,22 @@ function bindScanned(key) {
     }
     if (b) bones[ours] = b;
   }
-  // Uthana/Mixamo 骨架的原点在胯部，脚在原点下约 0.56m，直接放进游戏会整个人
-  // 陷进地里半米（实测脚踝 -0.49m、鞋底 -0.56m）。把模型整体抬起来，让脚底贴地。
+  // Uthana/Mixamo 骨架有三个问题，在这里一次修正：
+  //  1) 朝向：骨架面朝 +X，游戏约定模型正面是 +Z，不转的话一走路就横着走（螃蟹步）；
+  //  2) 尺寸：整个人只有 0.94 m，按 MIXAMO_HEIGHT 缩放到角色身高；
+  //  3) 原点在胯部，脚在原点下约 0.56m，整体抬起让鞋底贴地。
   if (usedMixamo) {
     model.updateMatrixWorld(true);
-    let minY = Infinity;
+    if (bones.head && bones.hips && bones.thighL && bones.thighR && bones.armL && bones.armR) {
+      const P = k => bones[k].getWorldPosition(new THREE.Vector3());
+      const up = P('head').sub(P('hips')).normalize();
+      const right = P('thighR').sub(P('thighL')).add(P('armR').sub(P('armL')));
+      right.addScaledVector(up, -right.dot(up));
+      const fwd = new THREE.Vector3().crossVectors(up, right);
+      model.rotation.y = -Math.atan2(fwd.x, fwd.z);
+      model.updateMatrixWorld(true);
+    }
+    let minY = Infinity, maxY = -Infinity;
     model.traverse(o => {
       if (!o.isMesh || !o.geometry) return;
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
@@ -1156,9 +1173,14 @@ function bindScanned(key) {
       for (const cx of [bb.min.x, bb.max.x]) for (const cy of [bb.min.y, bb.max.y]) for (const cz of [bb.min.z, bb.max.z]) {
         const y = E[1] * cx + E[5] * cy + E[9] * cz + E[13];
         if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
       }
     });
-    if (isFinite(minY) && minY < -0.01) model.position.y = -minY;
+    const want = MIXAMO_HEIGHT[key];
+    const s = (want && isFinite(maxY - minY) && maxY - minY > 0.1) ? want / (maxY - minY) : 1;
+    model.scale.setScalar(s);
+    if (isFinite(minY) && minY * s < -0.01) model.position.y = -minY * s;
+    model.updateMatrixWorld(true);
   }
   // Hands-in-pockets body: the sleeves share cloth with the jacket, so a full
   // arm swing would drag the whole hem. Flag it for poseRig to damp.
@@ -1299,12 +1321,21 @@ function buildActor(heroKey = 'mike') {
     // same hand waving with a different face
     seed: Math.random() * 3,
   };
+  // 南希用动捕素材（重定向到她的 Mixamo 骨架）驱动走跑待机，不走程序化 poseRig
+  if (scanned && hero.scan === 'nancy') {
+    try {
+      actor.motion = createNancyMotion(mesh, scanCache.get('nancy').scene);
+    } catch (err) {
+      console.warn('nancy motion retarget failed', err);
+      actor.motion = null;
+    }
+  }
 }
 
 function animateActor(dt) {
   if (!actor) return;
   actor.t += dt;
-  poseRig(actor.bones, actor.t, actor.speed, b => {
+  const overlay = b => {
     // melee swing: a short, sharp sweep of the whole upper body. The arms are
     // replaced outright (setBoneDelta), the torso is composed on top of the
     // walk cycle so it keeps the existing sway.
@@ -1323,7 +1354,13 @@ function animateActor(dt) {
       addBoneDelta(b.spine, -0.45 * f, 0, 0);
       addBoneDelta(b.head, 0.5 * f, 0, 0);
     }
-  });
+  };
+  if (actor.motion) {
+    actor.motion.update(dt, actor.speed);
+    overlay(actor.bones);
+  } else {
+    poseRig(actor.bones, actor.t, actor.speed, overlay);
+  }
   // Speech. Applied after poseRig so the gesture replaces the walk-cycle arms
   // rather than being overwritten by them a frame later.
   const heroTalking = !!(cine && cine.talking && cine.talking.hero);
@@ -3017,13 +3054,32 @@ $('chapterBtn').addEventListener('click', e => { e.stopPropagation(); openChapte
 $('chapterClose').addEventListener('click', () => closeChapters());
 $('endAgain').addEventListener('click', () => { $('endcard').classList.remove('on'); location.reload(); });
 
-// Tab opens chapter select; if a chapter is already armed, Tab switches hero
-// instead, which keeps one key for "who am I" and does not bury the chapter
-// list behind a menu the player will never find.
+// 单击 Alt（按下再松开，中间没按别的键）开 / 关任务选择。原来绑的 Alt+Tab
+// 会被 Windows 拿去切窗口，网页根本收不到；判断“单击”是为了 Alt+Tab 切出去
+// 时不误触发。Tab 仍然是切换主角。
+let altTap = false;
 addEventListener('keydown', e => {
-  if (!state.running || story.busy || mapOpen) return;
-  if (e.code === 'Tab' && e.altKey) { e.preventDefault(); openChapters(); }
+  if (e.key === 'Alt') {
+    e.preventDefault();               // 别让浏览器把焦点挪到它的菜单栏
+    if (!e.repeat) altTap = true;
+    return;
+  }
+  altTap = false;                     // Alt 按住期间按了别的键：是组合键，不算单击
 }, true);
+addEventListener('keyup', e => {
+  if (e.key !== 'Alt') return;
+  e.preventDefault();
+  const tap = altTap;
+  altTap = false;
+  if (!tap || !state.running || story.busy || mapOpen) return;
+  if (chaptersEl.classList.contains('on')) closeChapters(); else openChapters();
+}, true);
+// 窗口失焦（比如 Alt+Tab 切出去）时收不到 keyup：清掉所有按住的键，
+// 否则回来时角色会一直自己往前走
+addEventListener('blur', () => {
+  altTap = false;
+  for (const k in keys) keys[k] = false;
+});
 
 boot().then(() => {
   applyPalette(DAY);
