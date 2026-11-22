@@ -265,7 +265,8 @@ async function boot() {
   // adds meshes on top of the road tiles; the forest ground is untouched.
   buildRoads(scene, data);
   buildCity(data);
-  buildWater(data);
+  // No water surface: every non-road tile is grass, so the lake quads that
+  // used to sit on the ground are gone (buildWater removed).
   buildProps(data);
   const solidFootprints = buildings.concat(propBoxes);
   woodland = createWoodland(scene, data, {
@@ -865,30 +866,6 @@ function buildCity(data) {
 // =========================================================================
 //  WATER
 // =========================================================================
-function buildWater(data) {
-  if (!data.water.length) return;
-  // One quad per drawn water cell. The cells tile exactly, so the surface
-  // follows the shoreline the artist drew instead of the bounding box of an
-  // irregular lake (which previously drowned the surrounding woods).
-  const geo = new THREE.PlaneGeometry(1, 1);
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0x2f6f96, roughness: 0.16, metalness: 0.28, transparent: true, opacity: 0.88,
-  });
-  const mesh = new THREE.InstancedMesh(geo, mat, data.water.length);
-  const dummy = new THREE.Object3D();
-  data.water.forEach((w, i) => {
-    const c = w.c || WORLD.tileM;
-    dummy.position.set(toSceneX(w.x + c / 2), 0.05, toSceneZ(w.y + c / 2));
-    dummy.rotation.set(-Math.PI / 2, 0, 0);
-    dummy.scale.set(c, c, 1);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-  });
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  log(`水域：${data.water.length} 格水面`);
-}
-
 // =========================================================================
 //  PROPS  — the map's own Unit objects (bushes, mailboxes, chests, ramps…)
 // =========================================================================
