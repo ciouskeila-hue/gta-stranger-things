@@ -3054,9 +3054,8 @@ $('chapterBtn').addEventListener('click', e => { e.stopPropagation(); openChapte
 $('chapterClose').addEventListener('click', () => closeChapters());
 $('endAgain').addEventListener('click', () => { $('endcard').classList.remove('on'); location.reload(); });
 
-// 单击 Alt（按下再松开，中间没按别的键）开 / 关任务选择。原来绑的 Alt+Tab
-// 会被 Windows 拿去切窗口，网页根本收不到；判断“单击”是为了 Alt+Tab 切出去
-// 时不误触发。Tab 仍然是切换主角。
+// 单击 Alt（按下再松开，中间没按别的键）切换主角，和 Tab 一样。判断“单击”
+// 是为了 Alt+Tab 切窗口时不误触发。任务选择用屏幕上的「章节选择」按钮。
 let altTap = false;
 addEventListener('keydown', e => {
   if (e.key === 'Alt') {
@@ -3072,7 +3071,8 @@ addEventListener('keyup', e => {
   const tap = altTap;
   altTap = false;
   if (!tap || !state.running || story.busy || mapOpen) return;
-  if (chaptersEl.classList.contains('on')) closeChapters(); else openChapters();
+  if (chaptersEl.classList.contains('on')) return;
+  cycleHero();
 }, true);
 // 窗口失焦（比如 Alt+Tab 切出去）时收不到 keyup：清掉所有按住的键，
 // 否则回来时角色会一直自己往前走
