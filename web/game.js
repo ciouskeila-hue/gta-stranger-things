@@ -1046,6 +1046,18 @@ const SCAN_BONE_MAP = {
   thighL: 'upperleg_l', shinL: 'lowerleg_l', footL: 'foot_l',
   thighR: 'upperleg_r', shinR: 'lowerleg_r', footR: 'foot_r',
 };
+// 南希换成 Uthana 自动绑骨（Mixamo 骨架，52 根骨）后，骨骼名全是
+// mixamorig:xxx，扫描名对不上。按这个表再找一遍，找不到才算缺失。
+// 注意：three.js 的 GLTFLoader 会把骨骼名里的冒号去掉，所以这里写的是
+// 去冒号后的名字（mixamorigHips，不是 mixamorig:Hips）。
+const MIXAMO_BONE_MAP = {
+  hips: 'mixamorigHips', spine: 'mixamorigSpine', chest: 'mixamorigSpine2',
+  neck: 'mixamorigNeck', head: 'mixamorigHead',
+  shoulderL: 'mixamorigLeftShoulder', armL: 'mixamorigLeftArm', forearmL: 'mixamorigLeftForeArm',
+  shoulderR: 'mixamorigRightShoulder', armR: 'mixamorigRightArm', forearmR: 'mixamorigRightForeArm',
+  thighL: 'mixamorigLeftUpLeg', shinL: 'mixamorigLeftLeg', footL: 'mixamorigLeftFoot',
+  thighR: 'mixamorigRightUpLeg', shinR: 'mixamorigRightLeg', footR: 'mixamorigRightFoot',
+};
 const SCAN_REST = {};          // filled by alignArms() at bind time
 
 // Scans bind in a T-pose, and their bone-local axes are not world axes (the
@@ -1120,10 +1132,33 @@ function bindScanned(key) {
       }
     }
   });
+  let usedMixamo = false;
   for (const [ours, theirs] of Object.entries(SCAN_BONE_MAP)) {
     let b = null;
     model.traverse(o => { if (!b && o.isBone && o.name === theirs) b = o; });
+    // 扫描名找不到就按 Mixamo 名再找（Uthana 绑的南希）
+    if (!b) {
+      const mix = MIXAMO_BONE_MAP[ours];
+      if (mix) model.traverse(o => { if (!b && o.isBone && o.name === mix) b = o; });
+      if (b) usedMixamo = true;
+    }
     if (b) bones[ours] = b;
+  }
+  // Uthana/Mixamo 骨架的原点在胯部，脚在原点下约 0.56m，直接放进游戏会整个人
+  // 陷进地里半米（实测脚踝 -0.49m、鞋底 -0.56m）。把模型整体抬起来，让脚底贴地。
+  if (usedMixamo) {
+    model.updateMatrixWorld(true);
+    let minY = Infinity;
+    model.traverse(o => {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const bb = o.geometry.boundingBox, E = o.matrixWorld.elements;
+      for (const cx of [bb.min.x, bb.max.x]) for (const cy of [bb.min.y, bb.max.y]) for (const cz of [bb.min.z, bb.max.z]) {
+        const y = E[1] * cx + E[5] * cy + E[9] * cz + E[13];
+        if (y < minY) minY = y;
+      }
+    });
+    if (isFinite(minY) && minY < -0.01) model.position.y = -minY;
   }
   // Hands-in-pockets body: the sleeves share cloth with the jacket, so a full
   // arm swing would drag the whole hem. Flag it for poseRig to damp.
