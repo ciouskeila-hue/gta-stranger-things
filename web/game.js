@@ -31,6 +31,7 @@ import { createRagdoll } from './ragdoll.js';
 import { spawnDebris, updateDebris, debrisCount, spawnProp } from './debris.js';
 import { sfx } from './sfx.js';
 import { initGunFx, makePistol, muzzleFlash, tracer, decal, updateGunFx, gunFxStats } from './gunfx.js';
+import { createVoid } from './void.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -148,9 +149,9 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyR') { e.preventDefault(); openActionMenu(); return; }
   // G：测试用，生成 / 移除一个朝你开枪的枪手
-  if (e.code === 'KeyG') { e.preventDefault(); toggleGunman(); return; }
-  // V：念力（十一的超能力；她的模型还没到，先放在南希身上测试）。人称切换改到 C
-  if (e.code === 'KeyV') { e.preventDefault(); toggleTK(); return; }
+  if (e.code === 'KeyG') { e.preventDefault(); if (!state.void) toggleGunman(); return; }
+  // V：十一的超能力。按一下 = 念力，连按两下 = 心灵感应（进入 / 离开虚空）。人称切换在 C
+  if (e.code === 'KeyV') { e.preventDefault(); if (!e.repeat) onVPress(); return; }
   if (e.code === 'KeyC') { e.preventDefault(); toggleView(); return; }
 
   if (e.code === 'KeyZ') { e.preventDefault(); openMap(); return; }
@@ -193,6 +194,7 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   atmosphere.resize();
+  if (voidFx) voidFx.resize();
 });
 
 const logEl = document.getElementById('log');
@@ -1068,6 +1070,9 @@ const SCAN_FILES = {
   claudia: 'assets/models/people/claudia.glb',
   carla: 'assets/models/people/carla.glb',
   nancy: 'assets/models/people/nancy.glb',
+  // 十一和布伦纳：Uthana 自动绑骨（和南希同一套 Mixamo 52 骨）
+  eleven: 'assets/models/people/eleven.glb',
+  brenner: 'assets/models/people/brenner.glb',
 };
 // The player is Mike himself: an AI-reconstructed photoreal body wearing the
 // game's own outfit (brown jacket, red striped tee, jeans, white sneakers).
@@ -1094,7 +1099,8 @@ const MIXAMO_BONE_MAP = {
   thighR: 'mixamorigRightUpLeg', shinR: 'mixamorigRightLeg', footR: 'mixamorigRightFoot',
 };
 // Uthana 导出的南希只有 0.94 m 高（麦克 1.45 m、霍普 1.86 m），按角色身高缩放
-const MIXAMO_HEIGHT = { nancy: 1.62 };
+const MIXAMO_HEIGHT = { nancy: 1.62, eleven: 1.52, brenner: 1.85 };
+const MIXAMO_MEASURE = new Map();
 const SCAN_REST = {};          // filled by alignArms() at bind time
 
 // Scans bind in a T-pose, and their bone-local axes are not world axes (the
@@ -1139,6 +1145,7 @@ function loadScans() {
   const loader = new GLTFLoader();
   const jobs = Object.entries(SCAN_FILES).map(([key, url]) =>
     new Promise(res => loader.load(url, g => {
+      if (key === 'eleven' || key === 'brenner') shrinkTextures(g.scene);
       scanCache.set(key, g);
       res(key);
     }, undefined, err => { console.warn('scan failed', key, err); res(null); })));
@@ -1149,6 +1156,32 @@ function loadScans() {
     log(`真人扫描：${list.filter(Boolean).length} 个（${list.filter(Boolean).join(' / ')}）`);
     if (motionOk) log('主角动作：待机 / 走 / 跑 + 8 个动作 已载入');
     return scanReady;
+  });
+}
+
+// 十一 / 布伦纳的贴图是 4 张 4096²（颜色 / 法线 / 粗糙度 / 金属度），一个人就要
+// 三四百 MB 显存，集成显卡吃不消。游戏镜头下人物最多占半个屏幕高，颜色 / 法线
+// 缩到 2048、粗糙度 / 金属度缩到 1024，看不出区别。
+function shrinkTextures(root) {
+  const done = new Set();
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      for (const [k, max] of [['map', 2048], ['normalMap', 2048], ['roughnessMap', 1024], ['metalnessMap', 1024], ['aoMap', 1024], ['emissiveMap', 1024]]) {
+        const t = m[k];
+        if (!t || !t.image || done.has(t)) continue;
+        done.add(t);
+        const img = t.image, w = img.width, h = img.height;
+        if (!(w > max || h > max)) continue;
+        const s = max / Math.max(w, h);
+        const c = document.createElement('canvas');
+        c.width = Math.round(w * s); c.height = Math.round(h * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        if (img.close) img.close();
+        t.image = c;
+        t.needsUpdate = true;
+      }
+    }
   });
 }
 
@@ -1199,21 +1232,20 @@ function bindScanned(key) {
       model.rotation.y = -Math.atan2(fwd.x, fwd.z);
       model.updateMatrixWorld(true);
     }
-    let minY = Infinity, maxY = -Infinity;
-    model.traverse(o => {
-      if (!o.isMesh || !o.geometry) return;
-      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      const bb = o.geometry.boundingBox, E = o.matrixWorld.elements;
-      for (const cx of [bb.min.x, bb.max.x]) for (const cy of [bb.min.y, bb.max.y]) for (const cz of [bb.min.z, bb.max.z]) {
-        const y = E[1] * cx + E[5] * cy + E[9] * cz + E[13];
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    });
+    // 量真实的蒙皮网格（按骨骼变形后的顶点），不看几何体自带的包围盒 —— 十一 / 布伦纳
+    // 的网格节点和骨架不在同一个坐标系里，原始包围盒差了一个数量级。每个模型量一次就缓存
+    let minY, maxY;
+    const mc = MIXAMO_MEASURE.get(key);
+    if (mc && Math.abs(mc.rotY - model.rotation.y) < 1e-6) ({ minY, maxY } = mc);
+    else {
+      const box = new THREE.Box3().setFromObject(model, true);
+      minY = box.min.y; maxY = box.max.y;
+      MIXAMO_MEASURE.set(key, { minY, maxY, rotY: model.rotation.y });
+    }
     const want = MIXAMO_HEIGHT[key];
     const s = (want && isFinite(maxY - minY) && maxY - minY > 0.1) ? want / (maxY - minY) : 1;
     model.scale.setScalar(s);
-    if (isFinite(minY) && minY * s < -0.01) model.position.y = -minY * s;
+    if (isFinite(minY)) model.position.y = -minY * s;
     model.updateMatrixWorld(true);
   }
   // Hands-in-pockets body: the sleeves share cloth with the jacket, so a full
@@ -1234,7 +1266,8 @@ function bindScanned(key) {
   computePoseAxes(model, bones);
   // 南希：头发丝 + 衣服风动（nancy-wind.js；发丝是异步挂上去的）
   if (key === 'nancy') attachNancyWind(model, bones);
-  return { model, bones };
+  model.userData.mixamo = usedMixamo;
+  return { model, bones, mixamo: usedMixamo };
 }
 
 function makeRig(palette) {
@@ -1367,7 +1400,7 @@ function buildActor(heroKey = 'mike') {
       const src = scanCache.get(hero.scan).scene;
       const hints = src.userData || {};
       // 麦克的夹克袖子和衣身是一块布（pockets）：手臂动作收到一半以内
-      actor.motion = createHeroMotion(mesh, src, hero.scan === 'nancy' ? 'mixamo' : 'scan',
+      actor.motion = createHeroMotion(mesh, src, scanned.mixamo ? 'mixamo' : 'scan',
         { armDamp: hints.pockets ? 0.45 : 0 });
     } catch (err) {
       console.warn('hero motion retarget failed', heroKey, err);
@@ -1992,7 +2025,7 @@ function updateHpBar() {
 
 // a melee swing: hit the nearest NPC inside the arc, once per swing
 function doMelee() {
-  if (!state.running) return;
+  if (!state.running || state.void) return;
   if (actor.swing > 0.05) return;
   actor.swing = SWING_TIME;
   const origin = new THREE.Vector3(state.pos.x, 0, state.pos.z);
@@ -2178,7 +2211,7 @@ function handInjury(amount, what) {
 }
 
 // =========================================================================
-//  TELEKINESIS — 念力（十一的超能力；模型没到之前先挂在南希身上测试）
+//  TELEKINESIS — 念力（十一的超能力）
 //
 //   V 进入 / 退出念力模式：画面转绿、出现准星；
 //   左键：把前方最近的人举到半空（布娃娃，四肢下垂，活人会蹬腿挣扎）；
@@ -2230,7 +2263,7 @@ function pulseReticle(scale = 1.5) {
 function toggleTK() { if (TK.on) exitTK(); else enterTK(); }
 function enterTK() {
   if (!actor) return;
-  if (story.hero !== 'nancy') { log('念力目前只在南希身上测试（十一的模型还没到）', 'warn'); return; }
+  if (story.hero !== 'eleven') { log('念力是十一的超能力 — 按 Tab 切换到十一', 'warn'); return; }
   TK.on = true;
   const fx = tkOverlay();
   fx.vig.style.opacity = '1'; fx.ret.style.opacity = '1'; fx.hud.style.opacity = '1';
@@ -2246,6 +2279,120 @@ function exitTK() {
   if (actor && actor.motion) actor.motion.setOverlay(null);
   if (TK.fx) { TK.fx.vig.style.opacity = '0'; TK.fx.ret.style.opacity = '0'; TK.fx.hud.style.opacity = '0'; }
   canvas.style.filter = '';
+}
+
+// =========================================================================
+//  心灵感应 — 十一的虚空（连按两下 V 进入 / 离开）
+//   黑色无边的空间，脚下一层浅水（真实镜面倒影 + 脚步涟漪）。外面的世界
+//   在这期间暂停。具体玩法以后再设计。
+// =========================================================================
+let voidFx = null, vTapTimer = null, voidFadeEl = null, voidHudEl = null;
+const V_DOUBLE_MS = 300;
+function onVPress() {
+  if (vTapTimer) {                        // 第二下：心灵感应
+    clearTimeout(vTapTimer); vTapTimer = null;
+    toggleVoid();
+    return;
+  }
+  // 第一下先等 0.3 秒，看是不是双击；不是才开 / 关念力
+  vTapTimer = setTimeout(() => {
+    vTapTimer = null;
+    if (!state.void) toggleTK();
+  }, V_DOUBLE_MS);
+}
+function toggleVoid() { if (state.void) leaveVoid(); else enterVoid(); }
+function voidFade(on, ms = 380) {
+  if (!voidFadeEl) {
+    voidFadeEl = document.createElement('div');
+    voidFadeEl.style.cssText = 'position:fixed;inset:0;background:#000;pointer-events:none;z-index:29;opacity:0;';
+    document.body.appendChild(voidFadeEl);
+  }
+  voidFadeEl.style.transition = `opacity ${ms}ms ease-in-out`;
+  voidFadeEl.style.opacity = on ? '1' : '0';
+}
+function enterVoid() {
+  if (!actor || state.void || state.voidBusy) return false;
+  if (story.hero !== 'eleven') { log('心灵感应是十一的超能力 — 按 Tab 切换到十一', 'warn'); return false; }
+  if (story.busy || cine || player.down) return false;
+  if (TK.on) exitTK();
+  closeActionMenu();
+  if (!voidFx) voidFx = createVoid(renderer);
+  state.voidBusy = true;
+  voidFade(true);
+  sfx.voidIn();
+  setTimeout(() => {
+    state.voidSave = { pos: state.pos.clone(), yaw: state.yaw, pitch: state.pitch, showMap: state.showMap };
+    state.void = true;
+    state.pos.set(0, 0, 0);
+    state.vel.set(0, 0, 0);
+    state.camPivot = null;
+    voidFx.scene.add(actor.root);
+    actor.root.position.copy(state.pos);
+    mm.style.display = 'none';
+    document.body.classList.add('in-void');
+    if (!voidHudEl) {
+      voidHudEl = document.createElement('div');
+      voidHudEl.style.cssText = 'position:fixed;left:50%;top:9%;transform:translateX(-50%);z-index:27;pointer-events:none;'
+        + 'font:600 14px/1.7 system-ui,sans-serif;letter-spacing:8px;color:#c9d2e0;text-align:center;opacity:0;transition:opacity 1.2s';
+      document.body.appendChild(voidHudEl);
+    }
+    voidHudEl.innerHTML = '虚 空<br><span style="font-weight:400;font-size:11px;letter-spacing:2px;color:#8590a3">心灵感应 · 连按两下 V 返回</span>';
+    voidHudEl.style.opacity = '1';
+    voidFx.ripple(0, 0, 2.2);
+    voidFx.ripple(0, 0, 1.2);
+    voidFade(false, 900);
+    state.voidBusy = false;
+    log('十一进入了虚空（心灵感应）— 连按两下 V 返回', 'warn');
+  }, 400);
+  return true;
+}
+function leaveVoid(instant = false) {
+  if (!state.void || (state.voidBusy && !instant)) return false;
+  const back = () => {
+    const s = state.voidSave || { pos: state.pos.clone(), yaw: state.yaw, pitch: state.pitch, showMap: true };
+    state.void = false;
+    if (actor) scene.add(actor.root);
+    state.pos.copy(s.pos);
+    state.vel.set(0, 0, 0);
+    state.yaw = s.yaw; state.pitch = s.pitch;
+    state.camPivot = null;
+    if (physReady) physics.setPlayerPosition(state.pos.x, state.pos.y, state.pos.z);
+    if (actor) actor.root.position.copy(state.pos);
+    state.showMap = s.showMap;
+    mm.style.display = state.showMap ? '' : 'none';
+    document.body.classList.remove('in-void');
+    if (voidHudEl) voidHudEl.style.opacity = '0';
+    state.voidBusy = false;
+  };
+  if (instant) { back(); voidFade(false, 200); return true; }
+  state.voidBusy = true;
+  voidFade(true);
+  sfx.voidOut();
+  setTimeout(() => { back(); voidFade(false, 700); log('回到了现实'); }, 400);
+  return true;
+}
+// 每一步在脚下荡开一圈涟漪：脚落地（脚踝高度最低、且刚刚换了支撑脚）时触发
+function updateVoid(dt) {
+  if (!voidFx || !actor) return;
+  voidFx.update(dt, camera, state.pos);
+  const sp = Math.hypot(state.vel.x, state.vel.z);
+  const fl = actor.bones.footL, fr = actor.bones.footR;
+  if (fl && fr) {
+    const yl = fl.getWorldPosition(_tk1).y, yr = fr.getWorldPosition(_tk2).y;
+    const lower = yl < yr ? 'L' : 'R';
+    state.voidT = (state.voidT || 0) + dt;
+    if (sp > 0.3 && lower !== state.voidFoot && state.voidT > 0.2) {
+      const p = lower === 'L' ? _tk1 : _tk2;
+      voidFx.ripple(p.x, p.z, Math.min(1.6, 0.55 + sp * 0.18));
+      state.voidFoot = lower; state.voidT = 0;
+    } else if (sp <= 0.3 && state.voidT > 2.6) {
+      // 站着不动：偶尔一滴水落下来的那种小涟漪
+      voidFx.ripple(state.pos.x + (Math.random() - 0.5) * 0.3, state.pos.z + (Math.random() - 0.5) * 0.3, 0.35);
+      state.voidT = 0;
+    }
+  }
+  if (state.onGround && state.voidAir) voidFx.ripple(state.pos.x, state.pos.z, 2);   // 跳起来落水
+  state.voidAir = !state.onGround;
 }
 
 // 前方最近的人：视线左右约 ±37° 以内、22 m 以内，距离为主、偏离视线越多越不优先
@@ -2985,11 +3132,11 @@ function playerDown(dir, part) {
       + 'text-shadow:0 2px 12px #000;opacity:0;transition:opacity 1.2s 0.8s';
     document.body.appendChild(downEl);
   }
-  downEl.innerHTML = '南 希 倒 下 了<br><span style="font-weight:400;font-size:13px;letter-spacing:2px;color:#c9b3ae">按 H 复活</span>';
+  downEl.innerHTML = [...HEROES[story.hero].name].join(' ') + ' 倒 下 了<br><span style="font-weight:400;font-size:13px;letter-spacing:2px;color:#c9b3ae">按 H 复活</span>';
   downEl.style.opacity = '1';
   canvas.style.transition = 'filter 1.6s';
   canvas.style.filter = 'grayscale(.75) contrast(1.1) brightness(.85)';
-  log(part === 'head' ? '头部中弹 — 南希倒下了（H 复活）' : '南希倒下了（H 复活）', 'err');
+  log((part === 'head' ? '头部中弹 — ' : '') + HEROES[story.hero].name + '倒下了（H 复活）', 'err');
 }
 
 function revivePlayer() {
@@ -3216,6 +3363,14 @@ function updatePlayer(dt) {
 
   if (player.rag) {
     // 倒地：胶囊不动，镜头跟着布娃娃
+  } else if (state.void) {
+    // 虚空：一片无限大的平静水面，没有墙也没有坡
+    state.vel.y -= GRAV * dt;
+    state.pos.x += state.vel.x * dt;
+    state.pos.z += state.vel.z * dt;
+    state.pos.y = Math.max(0, state.pos.y + state.vel.y * dt);
+    state.onGround = state.pos.y <= 0;
+    if (state.onGround && state.vel.y < 0) state.vel.y = 0;
   } else if (physReady) {
     // Capsule + character controller. The controller sweeps the capsule and
     // resolves it against every building collider, so walls stop the player at
@@ -3258,7 +3413,7 @@ function updatePlayer(dt) {
   const limX = WORLD.worldW / 2 + 30, limZ = WORLD.worldD / 2 + 30;
   const boundedX = THREE.MathUtils.clamp(state.pos.x, -limX, limX);
   const boundedZ = THREE.MathUtils.clamp(state.pos.z, -limZ, limZ);
-  if (boundedX !== state.pos.x || boundedZ !== state.pos.z) {
+  if (!state.void && (boundedX !== state.pos.x || boundedZ !== state.pos.z)) {
     state.pos.set(boundedX, Math.max(state.pos.y, surfaceY(boundedX, boundedZ)), boundedZ);
     if (physReady) physics.setPlayerPosition(state.pos.x, state.pos.y, state.pos.z);
   }
@@ -3285,14 +3440,14 @@ function updatePlayer(dt) {
     const vx = -Math.sin(state.yaw) * cp, vy = Math.sin(state.pitch), vz = -Math.cos(state.yaw) * cp;
     let dist = state.camDist || TP_DIST;
     for (let k = 0; k < 8; k++) {
-      if (!collides(state.camPivot.x - vx * dist, state.camPivot.z - vz * dist)) break;
+      if (state.void || !collides(state.camPivot.x - vx * dist, state.camPivot.z - vz * dist)) break;
       dist *= 0.8;
     }
     const curD = state.camDistCur ?? dist;
     state.camDistCur = dist < curD ? dist : curD + (dist - curD) * Math.min(1, 3 * dt);
     const d = state.camDistCur;
     const cx = state.camPivot.x - vx * d, cz = state.camPivot.z - vz * d;
-    camera.position.set(cx, Math.max(surfaceY(cx, cz) + 0.25, state.camPivot.y - vy * d), cz);
+    camera.position.set(cx, Math.max((state.void ? 0 : surfaceY(cx, cz)) + 0.25, state.camPivot.y - vy * d), cz);
     // hit shake: a decaying random offset
     if (shake > 0) {
       shake = Math.max(0, shake - dt * 2.4);
@@ -3644,7 +3799,7 @@ function cineCam(origin) {
 // woman's body on screen breaks the shot faster than any camera choice can fix.
 const SPEAKER_SCAN = {
   '威尔': 'eric', '麦克': 'eric', '霍普': 'eric',
-  '乔伊斯': 'carla', '南希': 'claudia', '十一': 'claudia',
+  '乔伊斯': 'carla', '南希': 'claudia', '十一': 'eleven', '布伦纳': 'brenner',
 };
 
 // A body for the other half of the conversation. Drawn from the crowd scans so
@@ -3671,7 +3826,7 @@ function makeListener(x, z, lookX, lookZ, speaker) {
   root.userData.bones = bones;
   // 过场里的对话对象也用动捕待机（说话时手势叠在上面）
   if (scanned) {
-    try { root.userData.motion = createHeroMotion(mesh, scanCache.get(key).scene, 'scan', { randomPhase: true }); }
+    try { root.userData.motion = createHeroMotion(mesh, scanCache.get(key).scene, scanned.mixamo ? 'mixamo' : 'scan', { randomPhase: true }); }
     catch (err) { console.warn('listener motion retarget failed', key, err); }
   }
   root.userData.face = attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh });
@@ -3717,6 +3872,7 @@ function skipScene() {
 // ---- playing a mission ------------------------------------------------------
 async function playChapter(ch) {
   if (story.busy) return;
+  if (state.void) leaveVoid(true);
   // Each mission is written for one hero. If the player walked to it as someone
   // else, the story takes that hero over on the spot rather than teleporting
   // them home — the scene is happening right here.
@@ -3871,6 +4027,7 @@ function onSeasonEnd() {
 // point.
 function switchHero(key, teleport = true) {
   if (story.busy || !HEROES[key]) return false;
+  if (state.void) leaveVoid(true);
   closeActionMenu();
   if (TK.on) exitTK();
   // `key === story.hero` is not enough to skip: resetStory() can set
@@ -4169,21 +4326,23 @@ function frame() {
   updateTK(dt);                     // 念力托举的力 / 肌肉马达，要在物理步进之前施加
   if (cine) cineCam(); else updatePlayer(dt);
   syncRagdolls(dt);                 // 物理步进之后：刚体姿态 → 骨骼，落地伤害 / 特效
-  updateStory(dt);
-  updateCombat(dt);
+  // 在虚空里时外面的世界暂停：不触发任务点，路人 / 枪手也不动
+  if (!state.void) { updateStory(dt); updateCombat(dt); }
   trackSun();
   animateActor(dt);
   if (!cine && state.fp && !state.freecam && state.running) updateFpCam(dt);
   if (bloodPS) { bloodPS.update(dt); sparkPS.update(dt); dustPS.update(dt); }
+  if (window.__shows) for (const m of window.__shows) m.update(dt, 0);
   updateGunFx(dt);
   updateGunfight(dt);
-  drawMinimap();
+  if (!state.void) drawMinimap();
   woodland.update(camera, daySky.visible);
   groundCover.update(camera.position.x, camera.position.z);
   updateMist(dt);
   updateHUD(dt);
   daySky.position.copy(camera.position);
-  atmosphere.render(scene, camera, sun, daySky.visible ? 0.70 * woodlandMist : 0);
+  if (state.void && voidFx) { updateVoid(dt); voidFx.render(camera); }
+  else atmosphere.render(scene, camera, sun, daySky.visible ? 0.70 * woodlandMist : 0);
 }
 
 const startEl = document.getElementById('start');
@@ -4209,6 +4368,29 @@ window.__game = {
   // 念力测试钩子
   get tk() { return { on: TK.on, held: TK.held ? npcs.indexOf(TK.held) : -1, cand: TK.cand ? npcs.indexOf(TK.cand) : -1, holdT: TK.holdT }; },
   toggleTK, tkClick,
+  // 虚空测试钩子
+  get voidState() { return { on: !!state.void, busy: !!state.voidBusy, ripples: voidFx ? voidFx.ripples : 0,
+    pos: state.pos.toArray().map(v => +v.toFixed(2)), inVoidScene: !!(voidFx && actor && actor.root.parent === voidFx.scene) }; },
+  enterVoid, leaveVoid,
+  // 测试：把某个模型摆到正前方 d 米处（看身高 / 朝向 / 贴地），返回量出来的身高
+  showModel(key, d = 2.5, side = 0) {
+    const s = bindScanned(key);
+    if (!s) return null;
+    const root = new THREE.Group();
+    root.add(s.model);
+    const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+    const x = state.pos.x + fx * d + Math.cos(state.yaw) * side, z = state.pos.z + fz * d - Math.sin(state.yaw) * side;
+    root.position.set(x, surfaceY(x, z), z);
+    root.rotation.y = Math.atan2(-fx, -fz);
+    root.name = '__show_' + key;
+    scene.add(root);
+    const mo = createHeroMotion(s.model, scanCache.get(key).scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: true });
+    if (mo) { root.userData.motion = mo; (window.__shows = window.__shows || []).push(mo); }
+    root.updateMatrixWorld(true);
+    const head = s.bones.head.getWorldPosition(new THREE.Vector3()).y - root.position.y;
+    const box = new THREE.Box3().setFromObject(root);
+    return { mixamo: s.mixamo, headY: +head.toFixed(2), minY: +(box.min.y - root.position.y).toFixed(2), maxY: +(box.max.y - root.position.y).toFixed(2), motion: !!mo };
+  },
   // 枪战测试钩子
   toggleGunman, spawnGunman, revivePlayer,
   get gunLog() { return gunLog; },

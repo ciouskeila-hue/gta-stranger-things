@@ -132,6 +132,20 @@ export const sfx = {
       t += 0.07 + Math.random() * 0.1;
     }
   },
+  // 进入虚空：低沉的吸气一样的下沉声 + 一声水滴
+  voidIn() {
+    if (!ensure()) return;
+    const t0 = ctx.currentTime + 0.01;
+    noise(t0, 0.9, { type: 'lowpass', f0: 2400, f1: 120, q: 1.5, gain: 0.5, attack: 0.25, decay: 0.6 });
+    tone(t0, 180, 46, 1.1, 0.35, 'sine');
+    tone(t0 + 0.55, 1400, 520, 0.18, 0.12, 'sine');
+  },
+  voidOut() {
+    if (!ensure()) return;
+    const t0 = ctx.currentTime + 0.01;
+    noise(t0, 0.7, { type: 'bandpass', f0: 200, f1: 2600, q: 0.9, gain: 0.45, attack: 0.3, decay: 0.35 });
+    tone(t0, 60, 170, 0.6, 0.25, 'sine');
+  },
   // 换弹匣
   reload(dist = 10) {
     if (!ensure()) return;
