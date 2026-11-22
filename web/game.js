@@ -26,7 +26,7 @@ import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
 import { buildRoads } from './forest-roads.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
-import { loadNancyMotions, createNancyMotion, NANCY_ACTIONS } from './nancy-motion.js';
+import { loadHeroMotions, createHeroMotion, HERO_ACTIONS } from './hero-motion.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -37,9 +37,14 @@ import {
 } from './face.js';
 
 const EYE = 1.62;
-const WALK = 5.2;
-const RUN  = 10.5;
+// 默认是慢走（真人步行约 1.4–1.8 m/s），按住 Shift 才跑。原来默认 5.2 m/s 实际是在小跑
+const WALK = 1.7;
+const RUN  = 5.6;
 const GRAV = 24;
+// 镜头：第三人称是 GTA 式过肩近景（角色偏左、离镜头约 2.7 m），第一人称从眼睛看出去
+const TP_DIST = 2.7, TP_SIDE = 0.42, TP_FOV = 56, TP_NEAR = 0.1;
+const FP_FOV = 72, FP_NEAR = 0.03;
+const PITCH_TP = [-0.9, 0.6], PITCH_FP = [-1.5, 1.25];
 
 const app = document.getElementById('app');
 const coarsePointer = matchMedia('(pointer: coarse)').matches;
@@ -64,7 +69,7 @@ const NIGHT_SUN = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
 const daySky = createDaySky(DAY_SUN);
 scene.add(daySky);
 
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
+const camera = new THREE.PerspectiveCamera(TP_FOV, innerWidth / innerHeight, TP_NEAR, 1600);
 scene.fog = new THREE.FogExp2(DAY.fog, 0.0022);
 scene.background = new THREE.Color(DAY.sky);
 
@@ -101,6 +106,7 @@ const state = {
   running: false, yaw: 0, pitch: -0.08,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(),
   onGround: true, upsideDown: false, night: false, showMap: true, t: 0,
+  fp: false,                // 第一人称（V 切换）
 };
 
 addEventListener('keydown', e => {
@@ -131,6 +137,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'KeyR') { e.preventDefault(); openActionMenu(); return; }
+  if (e.code === 'KeyV') { e.preventDefault(); toggleView(); return; }
 
   if (e.code === 'KeyZ') { e.preventDefault(); openMap(); return; }
   if (e.code === 'Tab') { e.preventDefault(); cycleHero(); return; }
@@ -146,9 +153,9 @@ addEventListener('mousedown', e => {
   if (document.pointerLockElement === canvas) doMelee();
 });
 addEventListener('wheel', e => {
-  if (!state.running) return;
-  // camera pull-back / push-in, clamped to the third-person range
-  state.camDist = THREE.MathUtils.clamp((state.camDist || 5.4) + e.deltaY * 0.004, 2.6, 12);
+  if (!state.running || state.fp) return;
+  // 第三人称拉远 / 拉近
+  state.camDist = THREE.MathUtils.clamp((state.camDist || TP_DIST) + e.deltaY * 0.003, 1.8, 6);
 }, { passive: true });
 addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -161,7 +168,8 @@ document.addEventListener('mousemove', e => {
   if (!locked) return;
   state.yaw   -= e.movementX * 0.0022;
   state.pitch -= e.movementY * 0.0022;
-  state.pitch = Math.max(-0.9, Math.min(0.6, state.pitch));
+  const [lo, hi] = state.fp ? PITCH_FP : PITCH_TP;
+  state.pitch = Math.max(lo, Math.min(hi, state.pitch));
 });
 
 addEventListener('resize', () => {
@@ -1117,12 +1125,12 @@ function loadScans() {
       scanCache.set(key, g);
       res(key);
     }, undefined, err => { console.warn('scan failed', key, err); res(null); })));
-  // 南希的基础动作（web/motions，UE5 骨架，载入后在 buildActor 里重定向）
-  const motions = loadNancyMotions().catch(err => { console.warn('nancy motions failed', err); return false; });
+  // 主角的动捕动作（web/motions，UE5 骨架，载入后在 buildActor 里重定向到各自骨架）
+  const motions = loadHeroMotions().catch(err => { console.warn('hero motions failed', err); return false; });
   return Promise.all([Promise.all(jobs), motions]).then(([list, motionOk]) => {
     scanReady = list.some(Boolean);
     log(`真人扫描：${list.filter(Boolean).length} 个（${list.filter(Boolean).join(' / ')}）`);
-    if (motionOk) log('南希动作：待机 / 走 / 跑 已载入');
+    if (motionOk) log('主角动作：待机 / 走 / 跑 + 8 个动作 已载入');
     return scanReady;
   });
 }
@@ -1311,14 +1319,11 @@ function buildActor(heroKey = 'mike') {
                                   : makeRig(hero.look || PLAYER_LOOK);
   const root = new THREE.Group();
   root.add(mesh);
-
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.03;
-  root.add(blob);
+  // 不再加脚底的圆形假阴影：角色本身就投射真实阴影，两个叠在一起很假
 
   root.position.copy(state.pos);
+  // 第一人称要绕身体的左右轴往后仰（见 FP_TUNE.lean），先 yaw 再 pitch
+  root.rotation.order = 'YXZ';
   scene.add(root);
   actor = {
     root, mesh, bones, t: 0, speed: 0, swing: 0, flinch: 0, hero: heroKey,
@@ -1330,12 +1335,25 @@ function buildActor(heroKey = 'mike') {
     // same hand waving with a different face
     seed: Math.random() * 3,
   };
-  // 南希用动捕素材（重定向到她的 Mixamo 骨架）驱动走跑待机，不走程序化 poseRig
-  if (scanned && hero.scan === 'nancy') {
+  // 头骨离脚底多高：第三人称镜头的高度、第一人称的眼睛位置都按它算
+  root.updateMatrixWorld(true);
+  actor.headH = bones.head ? bones.head.getWorldPosition(new THREE.Vector3()).y - root.position.y : 1.45;
+  // 第一人称：自己身上离镜头太近的部分（脖子、肩膀顶、头发）在像素着色器里裁掉，
+  // 低头时看到的是胸口、腿和脚，而不是从脖子里往下看
+  mesh.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) installFpClip(m);
+  });
+  // 所有主角都用动捕素材（重定向到各自骨架）驱动走跑待机和动作，不走程序化 poseRig
+  if (scanned) {
     try {
-      actor.motion = createNancyMotion(mesh, scanCache.get('nancy').scene);
+      const src = scanCache.get(hero.scan).scene;
+      const hints = src.userData || {};
+      // 麦克的夹克袖子和衣身是一块布（pockets）：手臂动作收到一半以内
+      actor.motion = createHeroMotion(mesh, src, hero.scan === 'nancy' ? 'mixamo' : 'scan',
+        { armDamp: hints.pockets ? 0.45 : 0 });
     } catch (err) {
-      console.warn('nancy motion retarget failed', err);
+      console.warn('hero motion retarget failed', heroKey, err);
       actor.motion = null;
     }
   }
@@ -1370,6 +1388,13 @@ function animateActor(dt) {
   } else {
     poseRig(actor.bones, actor.t, actor.speed, overlay);
   }
+  // 第一人称时把头缩没（镜头在眼睛里，不能看到自己脸的内侧）、打开近处裁切、
+  // 身体绕脚往后仰一点（动捕待机是前倾的，头比脚靠前 25–30 cm，不仰的话低头时
+  // 脚藏在胸口后面）；过场里全部恢复
+  const fpBody = state.fp && !cine && !state.freecam;
+  if (actor.bones.head) actor.bones.head.scale.setScalar(fpBody ? 0.001 : 1);
+  FP_CLIP.uFpOn.value = fpBody ? 1 : 0;
+  actor.root.rotation.x = fpBody ? -FP_TUNE.lean : 0;
   // Speech. Applied after poseRig so the gesture replaces the walk-cycle arms
   // rather than being overwritten by them a frame later.
   const heroTalking = !!(cine && cine.talking && cine.talking.hero);
@@ -1556,19 +1581,13 @@ class NPC {
     const root = new THREE.Group();
     root.add(mesh);
 
-    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.44, 16),
-      new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false }));
-    blob.rotation.x = -Math.PI / 2;
-    blob.position.y = 0.025;
-    root.add(blob);
-
     root.position.set(x, surfaceY(x, z), z);
     scene.add(root);
 
     this.root = root;
     this.mesh = mesh;
     this.bones = bones;
-    this.blob = blob;
+    this.blob = null;          // 圆形假阴影已去掉，只保留真实投影
     this.vel = new THREE.Vector3();
     this.hp = 100;
     this.maxHp = 100;
@@ -1708,7 +1727,7 @@ class NPC {
       this.root.rotation.y = this.fallYaw || 0;
       const tilt = -ease * (Math.PI / 2) * 0.94;
       this.root.rotation.x = tilt;
-      this.blob.material.opacity = 0.3 * (1 - Math.min(1, this.deadT / 3));
+      if (this.blob) this.blob.material.opacity = 0.3 * (1 - Math.min(1, this.deadT / 3));
       if (this.deadT > 3) {
         const f = Math.min(1, (this.deadT - 3) / 1.2);
         // a scanned body is a glTF scene graph, not one skinned mesh — fade
@@ -1949,6 +1968,75 @@ const tmpR = new THREE.Vector3();
 
 const camGoal = new THREE.Vector3();
 const lookGoal = new THREE.Vector3();
+const camPivotGoal = new THREE.Vector3();
+const camEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+// 第一人称近处裁切：只装在玩家自己的材质上。保留材质原有的 onBeforeCompile
+// （南希衣服的风动就是靠它），并且区分着色器缓存键，免得和没裁切的材质共用程序。
+const FP_CLIP = { uFpCam: { value: new THREE.Vector3() }, uFpR: { value: 0.3 }, uFpDrop: { value: 0.34 }, uFpOn: { value: 0 } };
+// 眼睛位置：headMix 是水平位置在 胯部(0) 和 头骨(1) 之间取多少，fwd 再往前推多少；
+// 裁切是一个“帽子”：镜头周围半径 clipR、往下 clipDrop 以内的自身网格（脖子、肩膀顶、
+// 上胸、头发）不画，低头看到的是肚子、手、腿和脚。都按身高缩放。
+const FP_TUNE = { headMix: 1, fwd: 0.2, up: 0.075, clipR: 0.3, clipDrop: 0.34, lean: 0.21 };
+function installFpClip(mat) {
+  if (mat.userData.fpClip) return;
+  mat.userData.fpClip = true;
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey();
+  mat.onBeforeCompile = function (shader, renderer) {
+    if (prev) prev.call(this, shader, renderer);
+    Object.assign(shader.uniforms, FP_CLIP);
+    shader.vertexShader = 'varying vec3 vFpWP;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n  vFpWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = 'varying vec3 vFpWP;\nuniform vec3 uFpCam;\nuniform float uFpR;\nuniform float uFpDrop;\nuniform float uFpOn;\n'
+      + shader.fragmentShader.replace('void main() {',
+        'void main() {\n  if (uFpOn > 0.5 && uFpCam.y - vFpWP.y < uFpDrop && distance(vFpWP.xz, uFpCam.xz) < uFpR) discard;');
+  };
+  mat.customProgramCacheKey = () => prevKey + '|fpclip';
+  mat.needsUpdate = true;
+}
+
+// V：第一 / 第三人称切换
+function toggleView() {
+  state.fp = !state.fp;
+  camera.fov = state.fp ? FP_FOV : TP_FOV;
+  camera.near = state.fp ? FP_NEAR : TP_NEAR;
+  camera.updateProjectionMatrix();
+  const [lo, hi] = state.fp ? PITCH_FP : PITCH_TP;
+  state.pitch = Math.max(lo, Math.min(hi, state.pitch));
+  state.camPivot = null;
+  state.fpY = null;
+  log(state.fp ? '第一人称 — 低头能看到自己 · V 切回第三人称' : '第三人称');
+}
+
+// 第一人称：镜头放在眼睛位置，头部网格缩没，离镜头 20 cm 以内的自身网格裁掉，
+// 低头能看到自己的胸口、腿和脚。高度取头骨（跟着当帧动画走）；水平位置取
+// 头骨前方和胯部前方的中点：这些扫描/绑骨的头在待机里本身前探 15–30 cm，
+// 完全贴着头骨放，低头时脚会落到镜头后面。在动画更新之后调用。
+const _fpV = new THREE.Vector3(), _fpH = new THREE.Vector3();
+function updateFpCam(dt) {
+  if (!actor || !actor.bones.head) return;
+  const h = actor.bones.head.getWorldPosition(_fpV);
+  const hip = (actor.bones.hips || actor.bones.head).getWorldPosition(_fpH);
+  const s = (actor.headH || 1.4) / 1.4;
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  const y = h.y + FP_TUNE.up * s;
+  // 竖直方向轻微平滑，走路时的头部起伏保留但不晃眼
+  state.fpY = state.fpY == null ? y : state.fpY + (y - state.fpY) * Math.min(1, 16 * dt);
+  const m = FP_TUNE.headMix;
+  camera.position.set(hip.x + (h.x - hip.x) * m + fx * FP_TUNE.fwd * s, state.fpY,
+                      hip.z + (h.z - hip.z) * m + fz * FP_TUNE.fwd * s);
+  if (shake > 0) {
+    shake = Math.max(0, shake - dt * 2.4);
+    const k = shake * shake * 0.12;
+    camera.position.x += (Math.random() - 0.5) * k;
+    camera.position.y += (Math.random() - 0.5) * k;
+  }
+  camera.quaternion.setFromEuler(camEuler.set(state.pitch, state.yaw, 0, 'YXZ'));
+  FP_CLIP.uFpCam.value.copy(camera.position);
+  FP_CLIP.uFpR.value = FP_TUNE.clipR * s;
+  FP_CLIP.uFpDrop.value = FP_TUNE.clipDrop * s;
+}
 
 function updatePlayer(dt) {
   if (state.freecam) return;
@@ -2015,37 +2103,50 @@ function updatePlayer(dt) {
     if (physReady) physics.setPlayerPosition(state.pos.x, state.pos.y, state.pos.z);
   }
 
-  // ---- third-person boom: pull in when the camera would sit inside a wall ----
-  let dist = state.camDist || 5.4;
-  for (let k = 0; k < 6; k++) {
-    const px = state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist;
-    const pz = state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist;
-    if (!collides(px, pz)) break;
-    dist *= 0.78;
+  // ---- 第三人称：GTA 式过肩镜头 ----
+  // 支点在角色右肩上方，镜头沿视线方向往后拉 TP_DIST；朝向直接取鼠标的
+  // yaw/pitch，只平滑支点（跟随），转视角时画面不会摆。撞墙时镜头立刻拉近、
+  // 离开墙后再慢慢退回去。
+  if (!state.fp) {
+    const H = actor ? actor.headH : 1.45;
+    camPivotGoal.set(
+      state.pos.x + Math.cos(state.yaw) * TP_SIDE,
+      state.pos.y + H * 0.95,
+      state.pos.z - Math.sin(state.yaw) * TP_SIDE);
+    if (!state.camPivot || state.camPivot.distanceTo(camPivotGoal) > 4) state.camPivot = camPivotGoal.clone();
+    const kf = Math.min(1, 16 * dt), ky = Math.min(1, 9 * dt);
+    state.camPivot.x += (camPivotGoal.x - state.camPivot.x) * kf;
+    state.camPivot.z += (camPivotGoal.z - state.camPivot.z) * kf;
+    state.camPivot.y += (camPivotGoal.y - state.camPivot.y) * ky;
+    const cp = Math.cos(state.pitch);
+    const vx = -Math.sin(state.yaw) * cp, vy = Math.sin(state.pitch), vz = -Math.cos(state.yaw) * cp;
+    let dist = state.camDist || TP_DIST;
+    for (let k = 0; k < 8; k++) {
+      if (!collides(state.camPivot.x - vx * dist, state.camPivot.z - vz * dist)) break;
+      dist *= 0.8;
+    }
+    const curD = state.camDistCur ?? dist;
+    state.camDistCur = dist < curD ? dist : curD + (dist - curD) * Math.min(1, 3 * dt);
+    const d = state.camDistCur;
+    const cx = state.camPivot.x - vx * d, cz = state.camPivot.z - vz * d;
+    camera.position.set(cx, Math.max(surfaceY(cx, cz) + 0.25, state.camPivot.y - vy * d), cz);
+    // hit shake: a decaying random offset
+    if (shake > 0) {
+      shake = Math.max(0, shake - dt * 2.4);
+      const s = shake * shake * 0.3;
+      camera.position.x += (Math.random() - 0.5) * s;
+      camera.position.y += (Math.random() - 0.5) * s;
+      camera.position.z += (Math.random() - 0.5) * s;
+    }
+    camera.quaternion.setFromEuler(camEuler.set(state.pitch, state.yaw, 0, 'YXZ'));
   }
-  const cx = state.pos.x + Math.sin(state.yaw) * Math.cos(state.pitch) * dist;
-  const cz = state.pos.z + Math.cos(state.yaw) * Math.cos(state.pitch) * dist;
-  const cy = Math.max(surfaceY(cx, cz) + 0.5,
-    state.pos.y + EYE + 0.55 + Math.sin(-state.pitch) * dist * 0.85);
-  camGoal.set(cx, cy, cz);
-
-  // hit shake: a decaying random offset, applied after the lerp so it reads
-  if (shake > 0) {
-    shake = Math.max(0, shake - dt * 2.4);
-    const s = shake * shake * 0.55;
-    camGoal.x += (Math.random() - 0.5) * s;
-    camGoal.y += (Math.random() - 0.5) * s;
-    camGoal.z += (Math.random() - 0.5) * s;
-  }
-  camera.position.lerp(camGoal, Math.min(1, 12 * dt));
-  lookGoal.set(state.pos.x, state.pos.y + 1.35, state.pos.z);
-  if (shake > 0) lookGoal.y += (Math.random() - 0.5) * shake * 0.14;
-  camera.lookAt(lookGoal);
 
   if (actor) {
     const hs = Math.hypot(state.vel.x, state.vel.z);
     actor.speed += (hs - actor.speed) * Math.min(1, 10 * dt);
     actor.root.position.copy(state.pos);
+    // 第一人称：身体始终朝视线方向，低头看到的是自己的正面而不是侧身
+    if (state.fp) { actor.root.rotation.y = state.yaw + Math.PI; return; }
     // Face where the player is steering, not the velocity the wall let
     // through: sliding along a wall deflects the velocity sideways and the
     // body would turn 90° to face it — a crab walk. A pure strafe keeps the
@@ -2383,13 +2484,6 @@ function makeListener(x, z, lookX, lookZ, speaker) {
   const root = new THREE.Group();
   root.name = '__listener';
   root.add(mesh);
-  // without a contact shadow the stand-in reads as a hologram hovering over the
-  // asphalt — the crowd NPCs all have one and this body is built outside that path
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.44, 16),
-    new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.32, depthWrite: false }));
-  blob.rotation.x = -Math.PI / 2;
-  blob.position.y = 0.025;
-  root.add(blob);
   root.position.set(x, surfaceY(x, z), z);
   // Face the player. The model's front is +Z rotated by root.rotation.y (the
   // same convention updatePlayer writes for the actor), so the yaw that points
@@ -2893,6 +2987,7 @@ function frame() {
   updateCombat(dt);
   trackSun();
   animateActor(dt);
+  if (!cine && state.fp && !state.freecam && state.running) updateFpCam(dt);
   if (bloodPS) { bloodPS.update(dt); sparkPS.update(dt); dustPS.update(dt); }
   drawMinimap();
   woodland.update(camera, daySky.visible);
@@ -2970,6 +3065,7 @@ window.__game = {
   playerHp() { return Math.round(player.hp); },
   // story hooks, used by the verification drivers
   get story() { return story; },
+  fpTune: FP_TUNE,
   get hero() { return story.hero; },
   get cineStandIn() { return cine ? cine.standIn : null; },
   get cineTalking() { return cine ? cine.talking : null; },
@@ -3092,7 +3188,7 @@ function buildActionMenu() {
 function openActionMenu() {
   if (story.busy) return;
   if (!actor || !actor.motion) {
-    log('动作目前只有南希能做 — 按 Tab 或 Alt 换到南希');
+    log('这个角色的动作没载入成功');
     return;
   }
   if (!actionMenuEl) buildActionMenu();
@@ -3113,7 +3209,7 @@ function closeActionMenu() {
   if (state.running) lockPointer();
 }
 function playAction(i) {
-  const def = NANCY_ACTIONS[i];
+  const def = HERO_ACTIONS[i];
   closeActionMenu();
   if (!def || !actor || !actor.motion) return;
   if (actor.motion.play(def.id)) log(`动作：${def.name}`);
