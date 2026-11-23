@@ -69,6 +69,23 @@ export function createPrologueAudio() {
     const o = ctx.createOscillator(); o.frequency.value = 6800; ringG = ctx.createGain(); ringG.gain.value = 0.04; o.connect(ringG).connect(g); o.start();
   });
   let heartT = 0;
+  bed('crickets', g => {                               // 秋夜的虫鸣：几只不同频率的蟋蟀，各自的节奏
+    for (const [f, r] of [[4300, 7.3], [4700, 5.1], [3900, 9.2]]) {
+      const o = ctx.createOscillator(); o.frequency.value = f; const og = ctx.createGain(); og.gain.value = 0;
+      const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = r; const lg = ctx.createGain(); lg.gain.value = 0.012;
+      lfo.connect(lg).connect(og.gain); o.connect(og).connect(g); o.start(); lfo.start();
+    }
+  });
+  bed('wind', g => {                                   // 林子里的风：低频起伏的噪声
+    const n = noiseSrc(); n.playbackRate.value = 0.4; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 380; f.Q.value = 0.6;
+    const ng = ctx.createGain(); ng.gain.value = 0.28; const lfo = ctx.createOscillator(); lfo.frequency.value = 0.13; const lg = ctx.createGain(); lg.gain.value = 0.18; lfo.connect(lg).connect(ng.gain); lfo.start();
+    n.connect(f).connect(ng).connect(g); n.start();
+  });
+  bed('tv', g => {                                     // 楼上的电视：闷着的人声频段
+    const n = noiseSrc(); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 650; f.Q.value = 1.4; const ng = ctx.createGain(); ng.gain.value = 0.06;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 3.1; const lg = ctx.createGain(); lg.gain.value = 0.05; lfo.connect(lg).connect(ng.gain); lfo.start();
+    n.connect(f).connect(ng).connect(g); n.start();
+  });
   const fade = (name, v, tc = 0.4) => { const g = beds[name]; if (g) g.gain.setTargetAtTime(v, now(), tc); };
 
   // ---------------------------------------------------------------- 一次性事件
@@ -114,6 +131,24 @@ export function createPrologueAudio() {
       for (let i = 0; i < 24; i++) tone({ t: 0.6 + i * 0.22, f0: notes[i % 8] * 2, type: 'square', gain: 0.025, d: 0.2 });
     },
     heartbeat(k = 1) { tone({ f0: 60, f1: 40, gain: 0.35 * k, d: 0.16 }); tone({ t: 0.22, f0: 55, f1: 38, gain: 0.25 * k, d: 0.16 }); },
+    // ---- 第一幕
+    shutter() { burst({ f0: 5200, f1: 3000, q: 2, gain: 0.35, d: 0.03 }); burst({ t: 0.06, f0: 3800, f1: 2200, q: 2, gain: 0.25, d: 0.04 }); tone({ t: 0.09, f0: 900, f1: 300, gain: 0.05, d: 0.25, type: 'triangle' }); },
+    phoneRing(n = 1) { for (let r = 0; r < n; r++) for (let i = 0; i < 20; i++) { tone({ t: r * 3 + i * 0.05, f0: 1300, gain: 0.08, d: 0.03, type: 'square' }); tone({ t: r * 3 + i * 0.05 + 0.025, f0: 1650, gain: 0.06, d: 0.02, type: 'square' }); } },
+    phonePick() { burst({ type: 'lowpass', f0: 1500, f1: 300, gain: 0.35, d: 0.08 }); tone({ t: 0.05, f0: 350, gain: 0.02, d: 0.6 }); },
+    breath() { burst({ type: 'bandpass', f0: 900, f1: 1500, q: 0.7, gain: 0.12, a: 0.25, d: 0.5 }); burst({ t: 0.9, type: 'bandpass', f0: 1400, f1: 700, q: 0.7, gain: 0.07, a: 0.1, d: 0.6 }); },
+    static_(d = 0.6) { burst({ type: 'bandpass', f0: 2600, f1: 2400, q: 0.4, gain: 0.14, a: 0.02, d }); },
+    dice() { for (let i = 0; i < 6; i++) burst({ t: i * 0.07 * (1 + i * 0.2), type: 'bandpass', f0: 2400 + Math.random() * 1500, f1: 1800, q: 4, gain: 0.12 / (1 + i * 0.4), d: 0.03 }); },
+    tap(k = 1) { tone({ f0: 180, f1: 120, gain: 0.25 * k, d: 0.08 }); burst({ type: 'lowpass', f0: 1600, f1: 400, gain: 0.18 * k, d: 0.05 }); },
+    drag() { burst({ type: 'bandpass', f0: 700, f1: 1100, q: 2, gain: 0.08, a: 0.05, d: 0.5 }); },
+    knock() { for (let i = 0; i < 3; i++) { tone({ t: i * 0.2, f0: 120, f1: 80, gain: 0.45, d: 0.1 }); burst({ t: i * 0.2, type: 'lowpass', f0: 1200, f1: 300, gain: 0.3, d: 0.06 }); } },
+    carDoor(open = true) { if (open) { burst({ f0: 2400, f1: 1500, q: 3, gain: 0.2, d: 0.05 }); burst({ t: 0.04, type: 'lowpass', f0: 600, f1: 200, gain: 0.15, d: 0.3 }); } else { tone({ f0: 80, f1: 45, gain: 0.6, d: 0.3 }); burst({ type: 'lowpass', f0: 1200, f1: 150, gain: 0.5, d: 0.25 }); } },
+    engineStart() { burst({ type: 'bandpass', f0: 300, f1: 500, q: 3, gain: 0.25, a: 0.05, d: 0.8 }); tone({ t: 0.7, f0: 60, f1: 36, gain: 0.35, a: 0.05, d: 0.9, type: 'sawtooth' }); },
+    wiper() { burst({ type: 'bandpass', f0: 1800, f1: 1300, q: 5, gain: 0.05, a: 0.05, d: 0.45 }); tone({ t: 0.48, f0: 220, f1: 160, gain: 0.05, d: 0.06 }); },
+    recorder(on = true) { burst({ f0: on ? 2600 : 1900, f1: 1200, q: 3, gain: 0.25, d: 0.04 }); tone({ t: 0.02, f0: 140, f1: 100, gain: 0.15, d: 0.08 }); },
+    bikeFall() { for (const f of [410, 690, 1180]) tone({ f0: f, f1: f * 0.98, gain: 0.06, d: 0.5 }); burst({ type: 'lowpass', f0: 1100, f1: 150, gain: 0.55, d: 0.35 }); for (let i = 0; i < 5; i++) burst({ t: 0.08 + i * 0.06, f0: 3000, f1: 2000, q: 2, gain: 0.04, d: 0.05 }); },
+    gravel(k = 1) { for (let i = 0; i < 4; i++) burst({ t: i * 0.03, type: 'highpass', f0: 2500, f1: 1500, q: 0.8, gain: 0.05 * k, d: 0.05 }); },
+    owl() { tone({ f0: 410, f1: 380, gain: 0.05, a: 0.08, d: 0.35 }); tone({ t: 0.55, f0: 400, f1: 360, gain: 0.04, a: 0.08, d: 0.5 }); },
+    snap() { burst({ f0: 3200, f1: 1800, q: 2, gain: 0.3, d: 0.03 }); tone({ f0: 700, f1: 300, gain: 0.08, d: 0.07 }); },
   };
 
   return {

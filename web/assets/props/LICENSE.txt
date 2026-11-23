@@ -1,0 +1,15 @@
+Props (assets/props/*.glb)
+==========================
+
+All models in this folder come from Poly Haven (https://polyhaven.com/models)
+and are licensed CC0 1.0 (public domain) â€” no attribution required, credited anyway.
+Each file was converted by tools/blender/ph_convert.py: polycount reduced to a
+per-model budget, textures downscaled (256â€“1024 px) and packed into one GLB.
+manifest.json lists every model with its Poly Haven URL, triangle counts and
+texture size.
+
+Photoscans / models by the Poly Haven team and contributors
+(Rico Cilliers, Kless Gyzen, James Ray Cock, Jorge Camacho, Dario Barresi,
+Greg Zaal and others â€” see each asset page for the individual author).
+
+assets/textures/bark_brown_02_*, pine_bark_* : Poly Haven textures (CC0) ¡ª https://polyhaven.com/a/bark_brown_02 , https://polyhaven.com/a/pine_bark

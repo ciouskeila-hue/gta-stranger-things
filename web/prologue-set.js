@@ -19,8 +19,8 @@ const BEVEL = !(typeof location !== 'undefined' && /nobevel/.test(location.searc
 const rnd = (() => { let s = 1983; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
 
 // ---------------------------------------------------------------- textures
-function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-function tex(c, rep = [1, 1], srgb = true) {
+export function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+export function tex(c, rep = [1, 1], srgb = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rep[0], rep[1]);
@@ -29,7 +29,7 @@ function tex(c, rep = [1, 1], srgb = true) {
   return t;
 }
 // 高度图（灰度 canvas）→ 法线贴图
-function normalFrom(hc, strength = 2) {
+export function normalFrom(hc, strength = 2) {
   const w = hc.width, h = hc.height;
   const src = hc.getContext('2d').getImageData(0, 0, w, h).data;
   const out = canvas(w, h), og = out.getContext('2d'), img = og.createImageData(w, h);
@@ -43,13 +43,13 @@ function normalFrom(hc, strength = 2) {
   og.putImageData(img, 0, 0);
   return out;
 }
-function speckle(g, w, h, n, a, col = '0,0,0', rmax = 1.4) {
+export function speckle(g, w, h, n, a, col = '0,0,0', rmax = 1.4) {
   for (let i = 0; i < n; i++) {
     g.fillStyle = `rgba(${col},${a * rnd()})`;
     g.beginPath(); g.arc(rnd() * w, rnd() * h, 0.3 + rnd() * rmax, 0, TAU); g.fill();
   }
 }
-function grime(g, w, h, a = 0.12) {
+export function grime(g, w, h, a = 0.12) {
   for (let i = 0; i < 26; i++) {
     const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * w * 0.25;
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -59,7 +59,7 @@ function grime(g, w, h, a = 0.12) {
 }
 
 // 墙：上半截刷漆的煤渣砖（奶白），下半截一圈灰绿色墙裙，中间一道深色腰线
-function wallTextures() {
+export function wallTextures() {
   const S = 512, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d');
   g.fillStyle = '#e4dfcf'; g.fillRect(0, 0, S, S);
   hg.fillStyle = '#c0c0c0'; hg.fillRect(0, 0, S, S);
@@ -75,7 +75,7 @@ function wallTextures() {
   grime(g, S, S, 0.08);
   return { map: tex(c), normalMap: tex(normalFrom(hc, 3), [1, 1], false) };
 }
-function wainscotTexture() {
+export function wainscotTexture() {
   const c = canvas(256, 64), g = c.getContext('2d');
   g.fillStyle = '#7f9488'; g.fillRect(0, 0, 256, 64);
   speckle(g, 256, 64, 600, 0.12, '20,30,25');
@@ -84,7 +84,7 @@ function wainscotTexture() {
   return tex(c);
 }
 // 地：30 cm 灰绿 / 米灰两色油毡块，蜡面发亮，带鞋印擦痕
-function floorTextures() {
+export function floorTextures() {
   const S = 512, c = canvas(S), g = c.getContext('2d'), rc = canvas(S), rg = rc.getContext('2d');
   const n = 8, t = S / n;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -108,7 +108,7 @@ function floorTextures() {
   for (let i = 0; i <= n; i++) { rg.beginPath(); rg.moveTo(i * t, 0); rg.lineTo(i * t, S); rg.stroke(); rg.beginPath(); rg.moveTo(0, i * t); rg.lineTo(S, i * t); rg.stroke(); }
   return { map: tex(c), roughnessMap: tex(rc, [1, 1], false) };
 }
-function ceilingTexture() {
+export function ceilingTexture() {
   const S = 256, c = canvas(S), g = c.getContext('2d');
   g.fillStyle = '#d9d6cc'; g.fillRect(0, 0, S, S);
   speckle(g, S, S, 2500, 0.35, '110,105,95', 1);                      // 吸音板的虫蛀小孔
@@ -116,7 +116,7 @@ function ceilingTexture() {
   grime(g, S, S, 0.06);
   return tex(c);
 }
-function concreteTextures(base = [128, 126, 120]) {
+export function concreteTextures(base = [128, 126, 120]) {
   const S = 512, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d');
   g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, S, S); hg.fillStyle = '#808080'; hg.fillRect(0, 0, S, S);
   for (let i = 0; i < 9000; i++) { const v = (rnd() - 0.5) * 50; g.fillStyle = `rgba(${base[0] + v},${base[1] + v},${base[2] + v},.35)`; g.fillRect(rnd() * S, rnd() * S, 2, 2); hg.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},.12)`; hg.fillRect(rnd() * S, rnd() * S, 3, 3); }
@@ -125,14 +125,14 @@ function concreteTextures(base = [128, 126, 120]) {
   grime(g, S, S, 0.18);
   return { map: tex(c), normalMap: tex(normalFrom(hc, 2.5), [1, 1], false) };
 }
-function groundTexture() {
+export function groundTexture() {
   const S = 512, c = canvas(S), g = c.getContext('2d');
   g.fillStyle = '#7d7b70'; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 14000; i++) { const k = rnd(); g.fillStyle = k < 0.5 ? `rgba(60,55,40,${0.5 * rnd()})` : k < 0.8 ? `rgba(40,52,30,${0.6 * rnd()})` : `rgba(90,85,70,${0.4 * rnd()})`; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 5); }
   for (let i = 0; i < 60; i++) { const x = rnd() * S, y = rnd() * S, r = 10 + rnd() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(25,25,18,.35)'); gr.addColorStop(1, 'rgba(15,15,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
   return tex(c);
 }
-function asphaltTexture() {
+export function asphaltTexture() {
   const S = 512, c = canvas(S), g = c.getContext('2d');
   g.fillStyle = '#1d1e1f'; g.fillRect(0, 0, S, S);
   speckle(g, S, S, 9000, 0.5, '70,70,70', 1.3);
@@ -140,7 +140,7 @@ function asphaltTexture() {
   return tex(c);
 }
 // 菱形网格铁丝网（alpha）
-function fenceTexture() {
+export function fenceTexture() {
   const S = 128, c = canvas(S), g = c.getContext('2d');
   g.clearRect(0, 0, S, S);
   g.strokeStyle = 'rgba(170,175,170,1)'; g.lineWidth = 3.2;
@@ -148,7 +148,7 @@ function fenceTexture() {
   const t = tex(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function signTexture(lines, { w = 512, h = 128, bg = '#f1efe6', fg = '#1e2a3a', border = '#1e2a3a', font = 'bold 54px "Arial Narrow", Arial, sans-serif', glow = false } = {}) {
+export function signTexture(lines, { w = 512, h = 128, bg = '#f1efe6', fg = '#1e2a3a', border = '#1e2a3a', font = 'bold 54px "Arial Narrow", Arial, sans-serif', glow = false } = {}) {
   const c = canvas(w, h), g = c.getContext('2d');
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
   if (border) { g.strokeStyle = border; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); }
@@ -158,7 +158,7 @@ function signTexture(lines, { w = 512, h = 128, bg = '#f1efe6', fg = '#1e2a3a', 
   grime(g, w, h, 0.08);
   return tex(c);
 }
-function clockTexture(hh, mm) {
+export function clockTexture(hh, mm) {
   const S = 256, c = canvas(S), g = c.getContext('2d'), r = S / 2;
   g.fillStyle = '#f4f1e6'; g.beginPath(); g.arc(r, r, r - 4, 0, TAU); g.fill();
   g.lineWidth = 10; g.strokeStyle = '#222'; g.stroke();
@@ -171,7 +171,7 @@ function clockTexture(hh, mm) {
   return tex(c);
 }
 // CRT 屏幕：绿色荧光、扫描线；内容每帧重画（脑电波形 / 读数）
-function makeCRT(kind) {
+export function makeCRT(kind) {
   const c = canvas(256, 192), g = c.getContext('2d'), t = tex(c);
   let ph = rnd() * 10;
   const draw = (dt, level) => {

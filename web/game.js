@@ -33,6 +33,7 @@ import { sfx } from './sfx.js';
 import { initGunFx, makePistol, muzzleFlash, tracer, decal, updateGunFx, gunFxStats } from './gunfx.js';
 import { createVoid } from './void.js';
 import { createPrologue } from './prologue.js';
+import { createAct1 } from './act1.js';
 import {
   HEROES, HERO_ORDER, MISSIONS, ACTS, missionById,
   missionUnlocked, nextMission, availableMissions,
@@ -3927,12 +3928,51 @@ function startPrologue(from = 'intro') {
       refreshObjective();
       state.showMap = true; mm.style.display = '';
       log(res && res.completed === false ? '序章已退出' : '序章完成 — 前一晚 · 1983 年 11 月 6 日 20:45');
+      // 冷开场结束，直接切回前一晚：第一幕 m01
+      if (!res || res.completed !== false) setTimeout(() => startAct1('m01'), 60);
+    },
+  });
+}
+
+// =========================================================================
+//  第一幕（act1.js）：m01–m05 每关一个独立关卡，连着打；打完回到霍金斯，接 m06
+// =========================================================================
+const ACT1 = ['m01', 'm02', 'm03', 'm04', 'm05'];
+function startAct1(id = 'm01', from) {
+  if (pro && pro.active) return;
+  if (!bootReady || !scanReady) { setTimeout(() => startAct1(id, from), 300); return; }
+  if (TK.on) exitTK();
+  if (state.void) leaveVoid(true);
+  closeActionMenu(); closeHeroMenu(); closeChapters();
+  story.busy = true;
+  const m = missionById(id); log((m ? m.act + ' · ' + m.title : id));
+  releaseGPU(scene);
+  pro = createAct1({
+    renderer, camera, keys, state, bindScanned, scanCache, createHeroMotion, mission: id, from,
+    onMission(mid) { story.done.add(mid); saveStory(); },
+    onExit(res) {
+      pro = null;
+      story.busy = false;
+      camera.fov = TP_FOV; camera.near = TP_NEAR; camera.updateProjectionMatrix();
+      state.fp = false; state.camPivot = null;
+      if (res && res.completed !== false) {
+        story.done.add(id); if (res.id === 'm04' && res.next === 'm06') { story.done.add('m04'); story.done.add('m05'); }
+        saveStory();
+        if (ACT1.includes(res.next)) { setTimeout(() => startAct1(res.next), 60); return; }
+      }
+      const nc = nextMission(story.done);
+      if (nc && nc.hero) switchHero(nc.hero);
+      story.marker = nc ? { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id } : null;
+      refreshObjective();
+      state.showMap = true; mm.style.display = '';
+      log(res && res.completed === false ? '已退出关卡' : '第一幕完成');
     },
   });
 }
 
 async function playChapter(ch) {
   if (ch && ch.prologue) { startPrologue(); return; }
+  if (ch && ch.act1) { startAct1(ch.id); return; }
   if (story.busy) return;
   if (state.void) leaveVoid(true);
   // Each mission is written for one hero. If the player walked to it as someone
@@ -4828,7 +4868,8 @@ boot().then(() => {
   bootReady = true;
   const qs = new URLSearchParams(location.search);
   // ?prologue=1 直接进序章（&from=trial / corridor / outside / slope 从检查点开始）
-  if (qs.get('prologue') === '1') { started = true; startEl.classList.add('hidden'); state.running = true; startPrologue(qs.get('from') || 'intro'); }
+  if (qs.get('act1')) { started = true; startEl.classList.add('hidden'); state.running = true; startAct1(qs.get('act1'), qs.get('from') || undefined); }
+  else if (qs.get('prologue') === '1') { started = true; startEl.classList.add('hidden'); state.running = true; startPrologue(qs.get('from') || 'intro'); }
   else if (pendingPrologue) startPrologue(pendingPrologue);
   if (new URLSearchParams(location.search).get('autostart') === '1') {
     started = true;

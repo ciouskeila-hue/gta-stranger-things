@@ -1,0 +1,678 @@
+﻿{
+    "television_02":  {
+                          "tris":  2310,
+                          "trisSrc":  2310,
+                          "tex":  1024,
+                          "dims":  [
+                                       0.4,
+                                       0.411,
+                                       0.35
+                                   ],
+                          "kb":  1210,
+                          "source":  "polyhaven.com/a/television_02",
+                          "license":  "CC0"
+                      },
+    "sofa_03":  {
+                    "tris":  7999,
+                    "trisSrc":  8003,
+                    "tex":  1024,
+                    "dims":  [
+                                 2.731,
+                                 1.118,
+                                 0.925
+                             ],
+                    "kb":  1805,
+                    "source":  "polyhaven.com/a/sofa_03",
+                    "license":  "CC0"
+                },
+    "boombox":  {
+                    "tris":  4000,
+                    "trisSrc":  10168,
+                    "tex":  512,
+                    "dims":  [
+                                 0.723,
+                                 0.47,
+                                 0.186
+                             ],
+                    "kb":  517,
+                    "source":  "polyhaven.com/a/boombox",
+                    "license":  "CC0"
+                },
+    "cassette_player":  {
+                            "tris":  2497,
+                            "trisSrc":  4830,
+                            "tex":  512,
+                            "dims":  [
+                                         0.13,
+                                         0.237,
+                                         0.049
+                                     ],
+                            "kb":  445,
+                            "source":  "polyhaven.com/a/cassette_player",
+                            "license":  "CC0"
+                        },
+    "book_encyclopedia_set_01":  {
+                                     "tris":  5983,
+                                     "trisSrc":  67306,
+                                     "tex":  1024,
+                                     "dims":  [
+                                                  0.551,
+                                                  0.237,
+                                                  0.164
+                                              ],
+                                     "kb":  1037,
+                                     "source":  "polyhaven.com/a/book_encyclopedia_set_01",
+                                     "license":  "CC0"
+                                 },
+    "cardboard_box_01":  {
+                             "tris":  2500,
+                             "trisSrc":  16952,
+                             "tex":  512,
+                             "dims":  [
+                                          0.387,
+                                          0.342,
+                                          0.516
+                                      ],
+                             "kb":  151,
+                             "source":  "polyhaven.com/a/cardboard_box_01",
+                             "license":  "CC0"
+                         },
+    "plastic_crate_01":  {
+                             "tris":  4000,
+                             "trisSrc":  18320,
+                             "tex":  512,
+                             "dims":  [
+                                          0.299,
+                                          0.264,
+                                          0.412
+                                      ],
+                             "kb":  371,
+                             "source":  "polyhaven.com/a/plastic_crate_01",
+                             "license":  "CC0"
+                         },
+    "wooden_crate_01":  {
+                            "tris":  2997,
+                            "trisSrc":  6576,
+                            "tex":  512,
+                            "dims":  [
+                                         0.825,
+                                         0.35,
+                                         0.409
+                                     ],
+                            "kb":  204,
+                            "source":  "polyhaven.com/a/wooden_crate_01",
+                            "license":  "CC0"
+                        },
+    "pull_chain_light_socket":  {
+                                    "tris":  1498,
+                                    "trisSrc":  10902,
+                                    "tex":  256,
+                                    "dims":  [
+                                                 0.11,
+                                                 0.166,
+                                                 0.11
+                                             ],
+                                    "kb":  90,
+                                    "source":  "polyhaven.com/a/pull_chain_light_socket",
+                                    "license":  "CC0"
+                                },
+    "dartboard":  {
+                      "tris":  2500,
+                      "trisSrc":  6800,
+                      "tex":  512,
+                      "dims":  [
+                                   0.451,
+                                   0.451,
+                                   0.04
+                               ],
+                      "kb":  230,
+                      "source":  "polyhaven.com/a/dartboard",
+                      "license":  "CC0"
+                  },
+    "throw_pillows_01":  {
+                             "tris":  2999,
+                             "trisSrc":  6362,
+                             "tex":  512,
+                             "dims":  [
+                                          1.022,
+                                          0.45,
+                                          0.628
+                                      ],
+                             "kb":  241,
+                             "source":  "polyhaven.com/a/throw_pillows_01",
+                             "license":  "CC0"
+                         },
+    "side_table_01":  {
+                          "tris":  2756,
+                          "trisSrc":  2756,
+                          "tex":  512,
+                          "dims":  [
+                                       0.55,
+                                       0.551,
+                                       0.45
+                                   ],
+                          "kb":  196,
+                          "source":  "polyhaven.com/a/side_table_01",
+                          "license":  "CC0"
+                      },
+    "wicker_basket_01":  {
+                             "tris":  3999,
+                             "trisSrc":  22276,
+                             "tex":  512,
+                             "dims":  [
+                                          0.384,
+                                          0.119,
+                                          0.293
+                                      ],
+                             "kb":  268,
+                             "source":  "polyhaven.com/a/wicker_basket_01",
+                             "license":  "CC0"
+                         },
+    "electric_stove":  {
+                           "tris":  5988,
+                           "trisSrc":  13914,
+                           "tex":  1024,
+                           "dims":  [
+                                        0.503,
+                                        0.859,
+                                        0.648
+                                    ],
+                           "kb":  2845,
+                           "source":  "polyhaven.com/a/electric_stove",
+                           "license":  "CC0"
+                       },
+    "vintage_microwave":  {
+                              "tris":  4000,
+                              "trisSrc":  8120,
+                              "tex":  1024,
+                              "dims":  [
+                                           1.074,
+                                           0.526,
+                                           0.746
+                                       ],
+                              "kb":  2623,
+                              "source":  "polyhaven.com/a/vintage_microwave",
+                              "license":  "CC0"
+                          },
+    "pot_enamel_01":  {
+                          "tris":  2498,
+                          "trisSrc":  11416,
+                          "tex":  512,
+                          "dims":  [
+                                       0.263,
+                                       0.178,
+                                       0.18
+                                   ],
+                          "kb":  135,
+                          "source":  "polyhaven.com/a/pot_enamel_01",
+                          "license":  "CC0"
+                      },
+    "vintage_electric_kettle":  {
+                                    "tris":  3000,
+                                    "trisSrc":  14838,
+                                    "tex":  512,
+                                    "dims":  [
+                                                 0.321,
+                                                 0.306,
+                                                 0.248
+                                             ],
+                                    "kb":  595,
+                                    "source":  "polyhaven.com/a/vintage_electric_kettle",
+                                    "license":  "CC0"
+                                },
+    "jug_01":  {
+                   "tris":  2000,
+                   "trisSrc":  5770,
+                   "tex":  512,
+                   "dims":  [
+                                0.275,
+                                0.211,
+                                0.168
+                            ],
+                   "kb":  97,
+                   "source":  "polyhaven.com/a/jug_01",
+                   "license":  "CC0"
+               },
+    "painted_wooden_chair_01":  {
+                                    "tris":  724,
+                                    "trisSrc":  724,
+                                    "tex":  512,
+                                    "dims":  [
+                                                 0.432,
+                                                 0.956,
+                                                 0.54
+                                             ],
+                                    "kb":  142,
+                                    "source":  "polyhaven.com/a/painted_wooden_chair_01",
+                                    "license":  "CC0"
+                                },
+    "mantel_clock_01":  {
+                            "tris":  2998,
+                            "trisSrc":  25721,
+                            "tex":  512,
+                            "dims":  [
+                                         0.342,
+                                         0.16,
+                                         0.126
+                                     ],
+                            "kb":  587,
+                            "source":  "polyhaven.com/a/mantel_clock_01",
+                            "license":  "CC0"
+                        },
+    "standing_picture_frame_01":  {
+                                      "tris":  1634,
+                                      "trisSrc":  1634,
+                                      "tex":  256,
+                                      "dims":  [
+                                                   0.1,
+                                                   0.25,
+                                                   0.201
+                                               ],
+                                      "kb":  141,
+                                      "source":  "polyhaven.com/a/standing_picture_frame_01",
+                                      "license":  "CC0"
+                                  },
+    "hanging_picture_frame_01":  {
+                                     "tris":  2586,
+                                     "trisSrc":  2586,
+                                     "tex":  256,
+                                     "dims":  [
+                                                  0.594,
+                                                  0.841,
+                                                  0.016
+                                              ],
+                                     "kb":  164,
+                                     "source":  "polyhaven.com/a/hanging_picture_frame_01",
+                                     "license":  "CC0"
+                                 },
+    "metal_trash_can":  {
+                            "tris":  3994,
+                            "trisSrc":  13960,
+                            "tex":  512,
+                            "dims":  [
+                                         1.847,
+                                         0.906,
+                                         0.557
+                                     ],
+                            "kb":  407,
+                            "source":  "polyhaven.com/a/metal_trash_can",
+                            "license":  "CC0"
+                        },
+    "metal_office_desk":  {
+                              "tris":  6898,
+                              "trisSrc":  6898,
+                              "tex":  1024,
+                              "dims":  [
+                                           2.0,
+                                           0.788,
+                                           0.947
+                                       ],
+                              "kb":  1571,
+                              "source":  "polyhaven.com/a/metal_office_desk",
+                              "license":  "CC0"
+                          },
+    "drawer_cabinet":  {
+                           "tris":  5997,
+                           "trisSrc":  26406,
+                           "tex":  1024,
+                           "dims":  [
+                                        1.141,
+                                        1.881,
+                                        0.49
+                                    ],
+                           "kb":  615,
+                           "source":  "polyhaven.com/a/drawer_cabinet",
+                           "license":  "CC0"
+                       },
+    "steel_frame_shelves_01":  {
+                                   "tris":  4348,
+                                   "trisSrc":  4348,
+                                   "tex":  1024,
+                                   "dims":  [
+                                                10.974,
+                                                21.405,
+                                                5.021
+                                            ],
+                                   "kb":  1559,
+                                   "source":  "polyhaven.com/a/steel_frame_shelves_01",
+                                   "license":  "CC0"
+                               },
+    "metal_tool_chest":  {
+                             "tris":  3997,
+                             "trisSrc":  13360,
+                             "tex":  512,
+                             "dims":  [
+                                          0.685,
+                                          0.652,
+                                          0.408
+                                      ],
+                             "kb":  291,
+                             "source":  "polyhaven.com/a/metal_tool_chest",
+                             "license":  "CC0"
+                         },
+    "tool_cart":  {
+                      "tris":  6000,
+                      "trisSrc":  29394,
+                      "tex":  1024,
+                      "dims":  [
+                                   1.273,
+                                   0.967,
+                                   0.754
+                               ],
+                      "kb":  2498,
+                      "source":  "polyhaven.com/a/tool_cart",
+                      "license":  "CC0"
+                  },
+    "propane_tank":  {
+                         "tris":  3000,
+                         "trisSrc":  5238,
+                         "tex":  512,
+                         "dims":  [
+                                      0.337,
+                                      0.554,
+                                      0.338
+                                  ],
+                         "kb":  208,
+                         "source":  "polyhaven.com/a/propane_tank",
+                         "license":  "CC0"
+                     },
+    "metal_jerrycan":  {
+                           "tris":  3000,
+                           "trisSrc":  20022,
+                           "tex":  512,
+                           "dims":  [
+                                        0.35,
+                                        0.455,
+                                        0.172
+                                    ],
+                           "kb":  214,
+                           "source":  "polyhaven.com/a/metal_jerrycan",
+                           "license":  "CC0"
+                       },
+    "old_tyre":  {
+                     "tris":  2880,
+                     "trisSrc":  2880,
+                     "tex":  512,
+                     "dims":  [
+                                  0.6,
+                                  0.6,
+                                  0.165
+                              ],
+                     "kb":  190,
+                     "source":  "polyhaven.com/a/old_tyre",
+                     "license":  "CC0"
+                 },
+    "rubber_boots":  {
+                         "tris":  2998,
+                         "trisSrc":  56128,
+                         "tex":  512,
+                         "dims":  [
+                                      0.891,
+                                      0.373,
+                                      0.267
+                                  ],
+                         "kb":  165,
+                         "source":  "polyhaven.com/a/rubber_boots",
+                         "license":  "CC0"
+                     },
+    "mounted_fluorescent_lights":  {
+                                       "tris":  2996,
+                                       "trisSrc":  17820,
+                                       "tex":  512,
+                                       "dims":  [
+                                                    0.912,
+                                                    0.035,
+                                                    0.645
+                                                ],
+                                       "kb":  243,
+                                       "source":  "polyhaven.com/a/mounted_fluorescent_lights",
+                                       "license":  "CC0"
+                                   },
+    "clipboard":  {
+                      "tris":  1499,
+                      "trisSrc":  6176,
+                      "tex":  256,
+                      "dims":  [
+                                   0.228,
+                                   0.042,
+                                   0.336
+                               ],
+                      "kb":  96,
+                      "source":  "polyhaven.com/a/clipboard",
+                      "license":  "CC0"
+                  },
+    "office_notepads":  {
+                            "tris":  666,
+                            "trisSrc":  666,
+                            "tex":  256,
+                            "dims":  [
+                                         1.103,
+                                         0.022,
+                                         0.66
+                                     ],
+                            "kb":  42,
+                            "source":  "polyhaven.com/a/office_notepads",
+                            "license":  "CC0"
+                        },
+    "binder_notebook":  {
+                            "tris":  1998,
+                            "trisSrc":  18077,
+                            "tex":  256,
+                            "dims":  [
+                                         0.583,
+                                         0.025,
+                                         0.2
+                                     ],
+                            "kb":  120,
+                            "source":  "polyhaven.com/a/binder_notebook",
+                            "license":  "CC0"
+                        },
+    "vintage_stapler":  {
+                            "tris":  1498,
+                            "trisSrc":  4370,
+                            "tex":  256,
+                            "dims":  [
+                                         0.209,
+                                         0.095,
+                                         0.047
+                                     ],
+                            "kb":  114,
+                            "source":  "polyhaven.com/a/vintage_stapler",
+                            "license":  "CC0"
+                        },
+    "wall_clock":  {
+                       "tris":  1999,
+                       "trisSrc":  3658,
+                       "tex":  512,
+                       "dims":  [
+                                    0.321,
+                                    0.322,
+                                    0.047
+                                ],
+                       "kb":  185,
+                       "source":  "polyhaven.com/a/wall_clock",
+                       "license":  "CC0"
+                   },
+    "fire_alarm":  {
+                       "tris":  1199,
+                       "trisSrc":  2705,
+                       "tex":  256,
+                       "dims":  [
+                                    0.099,
+                                    0.144,
+                                    0.026
+                                ],
+                       "kb":  100,
+                       "source":  "polyhaven.com/a/fire_alarm",
+                       "license":  "CC0"
+                   },
+    "security_light":  {
+                           "tris":  2499,
+                           "trisSrc":  4668,
+                           "tex":  512,
+                           "dims":  [
+                                        0.322,
+                                        0.531,
+                                        0.417
+                                    ],
+                           "kb":  601,
+                           "source":  "polyhaven.com/a/security_light",
+                           "license":  "CC0"
+                       },
+    "hanging_industrial_lamp":  {
+                                    "tris":  4000,
+                                    "trisSrc":  9530,
+                                    "tex":  512,
+                                    "dims":  [
+                                                 0.55,
+                                                 1.355,
+                                                 0.55
+                                             ],
+                                    "kb":  311,
+                                    "source":  "polyhaven.com/a/hanging_industrial_lamp",
+                                    "license":  "CC0"
+                                },
+    "Camera_01":  {
+                      "tris":  3998,
+                      "trisSrc":  26987,
+                      "tex":  512,
+                      "dims":  [
+                                   0.215,
+                                   0.078,
+                                   0.265
+                               ],
+                      "kb":  514,
+                      "source":  "polyhaven.com/a/Camera_01",
+                      "license":  "CC0"
+                  },
+    "portable_searchlight":  {
+                                 "tris":  4000,
+                                 "trisSrc":  18802,
+                                 "tex":  512,
+                                 "dims":  [
+                                              0.165,
+                                              0.185,
+                                              0.253
+                                          ],
+                                 "kb":  460,
+                                 "source":  "polyhaven.com/a/portable_searchlight",
+                                 "license":  "CC0"
+                             },
+    "tree_stump_01":  {
+                          "tris":  2200,
+                          "trisSrc":  41046,
+                          "tex":  1024,
+                          "dims":  [
+                                       1.425,
+                                       0.571,
+                                       1.59
+                                   ],
+                          "kb":  2971,
+                          "source":  "polyhaven.com/a/tree_stump_01",
+                          "license":  "CC0"
+                      },
+    "dead_tree_trunk":  {
+                            "tris":  2599,
+                            "trisSrc":  101802,
+                            "tex":  1024,
+                            "dims":  [
+                                         3.048,
+                                         0.288,
+                                         0.274
+                                     ],
+                            "kb":  2507,
+                            "source":  "polyhaven.com/a/dead_tree_trunk",
+                            "license":  "CC0"
+                        },
+    "fern_02":  {
+                    "tris":  1498,
+                    "trisSrc":  6232,
+                    "tex":  512,
+                    "dims":  [
+                                 1.973,
+                                 0.434,
+                                 1.724
+                             ],
+                    "kb":  373,
+                    "source":  "polyhaven.com/a/fern_02",
+                    "license":  "CC0"
+                },
+    "rock_moss_set_01":  {
+                             "tris":  4996,
+                             "trisSrc":  63127,
+                             "tex":  1024,
+                             "dims":  [
+                                          8.036,
+                                          1.762,
+                                          6.948
+                                      ],
+                             "kb":  603,
+                             "source":  "polyhaven.com/a/rock_moss_set_01",
+                             "license":  "CC0"
+                         },
+    "dry_branches_medium_01":  {
+                                   "tris":  1397,
+                                   "trisSrc":  16803,
+                                   "tex":  512,
+                                   "dims":  [
+                                                1.057,
+                                                0.337,
+                                                1.297
+                                            ],
+                                   "kb":  211,
+                                   "source":  "polyhaven.com/a/dry_branches_medium_01",
+                                   "license":  "CC0"
+                               },
+    "pine_roots":  {
+                       "tris":  3252,
+                       "trisSrc":  162693,
+                       "tex":  1024,
+                       "dims":  [
+                                    1.773,
+                                    0.157,
+                                    1.894
+                                ],
+                       "kb":  5911,
+                       "source":  "polyhaven.com/a/pine_roots",
+                       "license":  "CC0"
+                   },
+    "fire_hydrant":  {
+                         "tris":  4994,
+                         "trisSrc":  86316,
+                         "tex":  512,
+                         "dims":  [
+                                      0.874,
+                                      0.8,
+                                      0.317
+                                  ],
+                         "kb":  382,
+                         "source":  "polyhaven.com/a/fire_hydrant",
+                         "license":  "CC0"
+                     },
+    "water_manhole_cover":  {
+                                "tris":  1997,
+                                "trisSrc":  6301,
+                                "tex":  512,
+                                "dims":  [
+                                             0.692,
+                                             0.068,
+                                             0.692
+                                         ],
+                                "kb":  203,
+                                "source":  "polyhaven.com/a/water_manhole_cover",
+                                "license":  "CC0"
+                            },
+    "utility_box_01":  {
+                           "tris":  2500,
+                           "trisSrc":  4404,
+                           "tex":  512,
+                           "dims":  [
+                                        0.52,
+                                        1.12,
+                                        0.432
+                                    ],
+                           "kb":  191,
+                           "source":  "polyhaven.com/a/utility_box_01",
+                           "license":  "CC0"
+                       }
+}

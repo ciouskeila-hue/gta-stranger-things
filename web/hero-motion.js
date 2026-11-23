@@ -46,6 +46,8 @@ export const POWER_POSES = [
   { id: 'wave_up', url: 'motions/wave_goodbye_v3/motion-only.glb', loop: [6, 30] },
   // 枪手举枪瞄准（双手持枪，手在下巴高度往前伸）
   { id: 'aim_pistol', url: 'motions/aim_pistol_v1/motion-only.glb', loop: [20, 110] },
+  // 第一幕：霍普举着手电往前照（只取上半身，腿照常走）
+  { id: 'flashlight', url: 'motions/flashlight_search_v1/motion-only.glb', loop: [30, 90] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false, overlay: true }));
 // 全身姿态（序章用）：坐着（可以一直保持）、从椅子上站起来
 // sit_stand_v1：0–1 s 坐下，1–2 s 端坐（头在骨盆正上方，手搭在大腿上），2–3.5 s 站起来，之后走开
@@ -53,6 +55,11 @@ export const POWER_POSES = [
 export const BODY_POSES = [
   { id: 'sit',      url: 'motions/sit_stand_v1/motion-only.glb', loop: [26, 46] },
   { id: 'stand_up', url: 'motions/sit_stand_v1/motion-only.glb', loop: [48, 84] },
+  // 第一幕：骑车（整段循环）、开车（坐着握方向盘）、蹲下查地面、开门
+  { id: 'cycle',    url: 'motions/cycle_v1/motion-only.glb', loop: [0, 144] },
+  { id: 'drive',    url: 'motions/drive_car_v1/motion-only.glb', loop: [0, 30] },
+  { id: 'search',   url: 'motions/search_ground_v1/motion-only.glb', loop: [0, 120] },
+  { id: 'opendoor', url: 'motions/open_door_v1/motion-only.glb', loop: [0, 90] },
   // 钻铁丝网：蹲下 → 从网下钻过去 → 站起来（5.3 秒，前进 1.17 m）
   { id: 'crawl',    url: 'motions/crawl_fence_v1/motion-only.glb', loop: [0, 128] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false }));
@@ -442,40 +449,92 @@ function postureOf(T, B, restHeadQ, rootQ) {
   const feet = P(R.footL).add(P(R.footR)).multiplyScalar(0.5);
   return { lean, gaze, ahead: head.clone().sub(feet).dot(fwd), lat, up };
 }
+// 体态的几何量（世界空间）：每节脊椎 / 脖子的前倾角、肩膀比颈根低多少
+const SEG_TARGET = [0, 2, 6];        // 度：腰 → 胸 → 上背，自然站立时越往上越略前倾（再多就是驼背）
+function postureExtra(T, get) {
+  const R = T.roles, P = n => wp(get(n));
+  const up = new THREE.Vector3(0, 1, 0);
+  const lat = P(R.thighR).sub(P(R.thighL)).add(P(R.armR).sub(P(R.armL)));
+  lat.addScaledVector(up, -lat.dot(up)).normalize();
+  const fwd = new THREE.Vector3().crossVectors(up, lat);
+  const ang = v => Math.atan2(v.dot(fwd), v.dot(up)) / DEG;
+  const chain = [...R.spine, get(R.neck) ? R.neck : R.head];
+  const seg = [];
+  for (let i = 0; i < R.spine.length; i++) seg.push(ang(P(chain[i + 1]).sub(P(chain[i]))));
+  const neck = get(R.neck) ? P(R.neck) : null, head = P(R.head);
+  const arm = P(R.armL).add(P(R.armR)).multiplyScalar(0.5);
+  return { seg, neckTilt: neck ? ang(head.clone().sub(neck)) : 0, drop: (neck || head).y - arm.y };
+}
+// 锁骨：上臂骨的父骨（名字里带 shoulder / clavicle 的才算）
+function clavicleOf(arm) { const p = arm && arm.parent; return p && p.isBone && /shoulder|clav/i.test(p.name) ? p : null; }
+// 绕世界轴转一根骨（连带子骨）
+function rotWorldB(bone, axis, angle) {
+  if (!bone || !angle) return;
+  const pq = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(pq.invert()), angle));
+  bone.updateMatrixWorld(true);
+}
+// 把一组校正量加到骨架上（标定和播放共用同一个函数，量出来的和用上去的一致）
+function applyFixTo(T, get, f, k, lat) {
+  const R = T.roles, up = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3();
+  if (!lat) {
+    lat = wp(get(R.thighR)).sub(wp(get(R.thighL))).add(wp(get(R.armR)).sub(wp(get(R.armL))));
+    lat.addScaledVector(up, -lat.dot(up)).normalize();
+  }
+  R.spine.forEach((n, i) => rotWorldB(get(n), lat, (f.r[i] || 0) * k));
+  if (f.chi && get(R.neck)) rotWorldB(get(R.neck), lat, f.chi * k);
+  if (f.sh) for (const s of ['armL', 'armR']) {
+    const arm = get(R[s]), cl = clavicleOf(arm); if (!cl) continue;
+    const dir = arm.getWorldPosition(a).sub(cl.getWorldPosition(b)).normalize();
+    const ax = new THREE.Vector3().crossVectors(dir, up); if (ax.lengthSq() < 1e-6) continue;
+    rotWorldB(cl, ax.normalize(), f.sh * k);
+  }
+  if (f.psi) rotWorldB(get(R.head), lat, f.psi * k);
+}
 function postureCalib(out, T, targetScene) {
   const R = T.roles;
   if (!R.spine || !T.bones[R.head]) return null;
+  const get = n => n && T.bones[n];
   const saved = T.order.map(n => [T.bones[n], T.bones[n].position.clone(), T.bones[n].quaternion.clone()]);
   const I = new THREE.Quaternion();
-  const res = {};
+  targetScene.updateMatrixWorld(true);
+  // 模型自己的静止姿态：肩膀该在多高、脖子本来多直
+  const rest = postureExtra(T, get);
+  const clav = clavicleOf(get(R.armL));
+  const clavLen = clav ? wp(clav).distanceTo(wp(get(R.armL))) : 0;
+  const restore = () => { for (const [b, p, q] of saved) { b.position.copy(p); b.quaternion.copy(q); } targetScene.updateMatrixWorld(true); };
+  const run = (k, perFrame) => {
+    const mixer = new THREE.AnimationMixer(targetScene), act = mixer.clipAction(out[k].clip); act.play();
+    const steps = Math.max(24, Math.round(out[k].dur * FPS));
+    for (let i = 0; i < steps; i++) { mixer.setTime(i / steps * out[k].dur); targetScene.updateMatrixWorld(true); perFrame(); }
+    act.stop(); mixer.uncacheRoot(targetScene); restore();
+    return steps;
+  };
+  const res = {}, fix = {};
   for (const k of Object.keys(LOCOMOTION)) {
     if (!out[k]) continue;
-    const mixer = new THREE.AnimationMixer(targetScene);
-    const act = mixer.clipAction(out[k].clip);
-    act.play();
-    const steps = Math.max(24, Math.round(out[k].dur * FPS));
-    let lean = 0, gaze = 0, ahead = 0;
-    for (let i = 0; i < steps; i++) {
-      mixer.setTime(i / steps * out[k].dur);
-      targetScene.updateMatrixWorld(true);
-      const p = postureOf(T, T.bones, T.rest[R.head].q, I);
-      lean += p.lean; gaze += p.gaze; ahead += p.ahead;
-    }
-    act.stop();
-    mixer.uncacheRoot(targetScene);
-    res[k] = { lean: lean / steps, gaze: gaze / steps, ahead: ahead / steps };
-  }
-  for (const [b, p, q] of saved) { b.position.copy(p); b.quaternion.copy(q); }
-  targetScene.updateMatrixWorld(true);
-  // 每种步态要扳回来的角度（弧度）：躯干 φ（往后），头 ψ（往上）
-  const fix = {};
-  for (const [k, m] of Object.entries(res)) {
     const t = POSTURE_TARGET[k];
-    const phi = THREE.MathUtils.clamp(m.lean - t.lean, -4, 27) * DEG;
-    const psi = THREE.MathUtils.clamp(t.gaze - (m.gaze + phi / DEG), -8, 28) * DEG;
-    fix[k] = { phi, psi };
+    // 第一遍：原始动捕的各节前倾
+    let lean = 0, gaze = 0, seg = R.spine.map(() => 0);
+    const n1 = run(k, () => { const p = postureOf(T, T.bones, T.rest[R.head].q, I), e = postureExtra(T, get); lean += p.lean; gaze += p.gaze; e.seg.forEach((v, i) => seg[i] += v); });
+    seg = seg.map(v => v / n1);
+    // 每节要往后扳多少：由下往上解（下面一节转了，上面整串都跟着转）；跑步时整体多前倾一点
+    const extra = Math.max(0, t.lean - POSTURE_TARGET.idle.lean), w = [0.5, 0.3, 0.2];
+    const r = []; let acc = 0;
+    seg.forEach((m, i) => { const tg = (SEG_TARGET[i] ?? 4) + extra * (w[i] ?? 0.2); const ri = THREE.MathUtils.clamp(m - acc - tg, -8, 20); r.push(ri * DEG); acc += ri; });
+    // 第二遍：扳完脊椎以后量脖子、肩膀、视线
+    let neckT = 0, drop = 0, g2 = 0;
+    const f0 = { r };
+    const n2 = run(k, () => { applyFixTo(T, get, f0, 1); const e = postureExtra(T, get), p = postureOf(T, T.bones, T.rest[R.head].q, I); neckT += e.neckTilt; drop += e.drop; g2 += p.gaze; });
+    neckT /= n2; drop /= n2; g2 /= n2;
+    const tNeck = THREE.MathUtils.clamp(rest.neckTilt, 3, 10);
+    const chi = get(R.neck) ? THREE.MathUtils.clamp(neckT - tNeck, -6, 30) : 0;
+    const sh = clavLen > 0.02 ? Math.asin(THREE.MathUtils.clamp((drop - rest.drop) / clavLen, 0, 0.26)) : 0;
+    const psi = THREE.MathUtils.clamp(t.gaze - (g2 + chi), -30, 28);
+    fix[k] = { r, chi: chi * DEG, sh, psi: psi * DEG, phi: acc * DEG };
+    res[k] = { lean: lean / n1, gaze: gaze / n1, seg: seg.map(v => +v.toFixed(1)), neck: +neckT.toFixed(1), drop: +drop.toFixed(3), restDrop: +rest.drop.toFixed(3), restNeck: +rest.neckTilt.toFixed(1) };
   }
-  return { measured: res, fix };
+  return { measured: res, fix, tNeck: THREE.MathUtils.clamp(rest.neckTilt, 3, 10), restDrop: rest.drop, clavLen };
 }
 
 function retargetFor(targetScene, profKey, opts) {
@@ -495,7 +554,7 @@ function retargetFor(targetScene, profKey, opts) {
   out.info = { profile: profKey, hipH: T.hipH, ratio: T.hipH / sampleSource('idle').hipH,
     groundLift: Object.fromEntries(Object.keys(LOCOMOTION).map(k => [k, +out[k].groundLift.toFixed(4)])),
     posture: out.posture && Object.fromEntries(Object.entries(out.posture.measured).map(([k, m]) =>
-      [k, { lean: +m.lean.toFixed(1), gaze: +m.gaze.toFixed(1), ahead: +m.ahead.toFixed(3) }])) };
+      [k, { lean: +m.lean.toFixed(1), gaze: +m.gaze.toFixed(1), seg: m.seg, neck: m.neck }])) };
   cache.set(targetScene, out);
   return out;
 }
@@ -571,23 +630,34 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     bone.updateMatrixWorld(true);
   };
   let postureOn = true;
+  const getMB = n => n && MB[n];
+  const _f = { r: [0, 0, 0], chi: 0, sh: 0, psi: 0 };
+  const _rq0 = new THREE.Quaternion();
+  const GAZE_BAND = 5;          // 度：视线在目标 ±5° 以内不管（保留动作本身的抬头低头）
   const applyPosture = (k) => {
     if (!postureOk || !postureOn || k <= 0) return;
-    const F = R.posture.fix;
-    let phi = 0, psi = 0;
-    for (const n of ['idle', 'walk', 'run']) if (F[n]) { phi += F[n].phi * w[n]; psi += F[n].psi * w[n]; }
-    phi *= k; psi *= k;
-    if (Math.abs(phi) < 1e-4 && Math.abs(psi) < 1e-4) return;
+    const PD = R.posture, F = PD.fix;
+    _f.r.fill(0); _f.chi = 0; _f.sh = 0; _f.psi = 0;
+    let tg = 0;
+    for (const n of ['idle', 'walk', 'run']) if (F[n]) {
+      const f = F[n], wn = w[n];
+      for (let i = 0; i < _f.r.length; i++) _f.r[i] += (f.r[i] || 0) * wn;
+      tg += POSTURE_TARGET[n].gaze * wn;
+    }
     model.updateMatrixWorld(true);
-    // 左右轴：两条大腿 + 两只手臂，去掉竖直分量（和量的时候同一个公式）
-    _lat.copy(MB[RR.thighR].getWorldPosition(_a)).sub(MB[RR.thighL].getWorldPosition(_b));
-    _a.copy(MB[RR.armR].getWorldPosition(_a)).sub(MB[RR.armL].getWorldPosition(_b));
-    _lat.add(_a).addScaledVector(_up, -_lat.dot(_up)).normalize();
-    // 躯干：三节脊椎平均分，弯得自然，不是从腰那一个点折过去
-    for (const b of spineChain) rotWorld(b, _lat, phi / spineChain.length);
-    // 头：脖子 40%、头 60%
-    if (neckB) rotWorld(neckB, _lat, psi * 0.4);
-    rotWorld(headB, _lat, neckB ? psi * 0.6 : psi);
+    // 1) 腰 → 胸 → 上背逐节扳直（标定出来的平均偏差）
+    applyFixTo(T, getMB, _f, k);
+    // 2) 按这一帧的实际姿态：脖子前探多了就竖回来，肩膀塌了就抬回静止姿态的高度（闭环，不会过头）
+    const e = postureExtra(T, getMB);
+    _f.r.fill(0);
+    _f.chi = THREE.MathUtils.clamp(e.neckTilt - PD.tNeck, -6, 30) * DEG;
+    _f.sh = PD.clavLen > 0.02 ? Math.asin(THREE.MathUtils.clamp((e.drop - PD.restDrop) / PD.clavLen, 0, 0.26)) : 0;
+    applyFixTo(T, getMB, _f, k);
+    // 3) 视线：超出目标 ±5° 的部分才扳回来
+    const g = postureOf(T, MB, T.rest[RR.head].q, model.getWorldQuaternion(_rq0)).gaze;
+    let fixG = 0;
+    if (g < tg - GAZE_BAND) fixG = tg - GAZE_BAND - g; else if (g > tg + GAZE_BAND) fixG = tg + GAZE_BAND - g;
+    if (fixG) { _f.chi = 0; _f.sh = 0; _f.psi = THREE.MathUtils.clamp(fixG, -30, 28) * DEG; applyFixTo(T, getMB, _f, k); _f.psi = 0; }
   };
   const w = { idle: 1, walk: 0, run: 0 };
   let phase = 0;
@@ -598,6 +668,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     // 测试：关掉 / 打开体态校正，量当前姿态
     set postureOn(v) { postureOn = !!v; },
     get postureOn() { return postureOn; },
+    get postureData() { return R.posture; },
     measure() {
       if (!postureOk) return null;
       model.updateMatrixWorld(true);
@@ -617,10 +688,14 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       if (cur && cur !== one[id]) cur.stop();
       cur = one[id]; curId = id; curT = 0; leaving = false; holdCur = !!opts.hold;
       if (opts.instant) aw = 1;
-      cur.setLoop(holdCur ? THREE.LoopPingPong : THREE.LoopOnce, holdCur ? Infinity : 1);
+      // loop=true：整段循环（骑车蹬踏）；hold 默认来回播（坐着的微动）
+      cur.setLoop(holdCur ? (opts.loop ? THREE.LoopRepeat : THREE.LoopPingPong) : THREE.LoopOnce, holdCur ? Infinity : 1);
       cur.reset(); cur.setEffectiveWeight(aw); cur.play();
+      if (opts.rate != null) cur.timeScale = opts.rate; else cur.timeScale = 1;
       return true;
     },
+    // 骑车时按车速调蹬踏快慢
+    setRate(r) { if (cur) cur.timeScale = r; },
     cancel() { if (cur) leaving = true; },
     // 上半身叠加：setOverlay('tk_hold') 淡入，setOverlay(null) 淡出
     setOverlay(id) {

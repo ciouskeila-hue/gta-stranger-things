@@ -76,7 +76,7 @@ export const MISSIONS = [
   },
   // ---------------- 第一幕：失踪 ----------------
   {
-    id: 'm01', act: '第一幕 · 失踪', title: '地牢之后', hero: 'mike',
+    id: 'm01', act: '第一幕 · 失踪', title: '地牢之后', hero: 'mike', act1: true,
     marker: { x: -234, z: -140, label: '米尔克伍德' },
     objective: '骑车去米尔克伍德，威尔往那边走了',
     requires: ['m00'],
@@ -87,7 +87,7 @@ export const MISSIONS = [
     ],
   },
   {
-    id: 'm02', act: '第一幕 · 失踪', title: '最后一通电话', hero: 'mike',
+    id: 'm02', act: '第一幕 · 失踪', title: '最后一通电话', hero: 'mike', act1: true,
     marker: { x: -67, z: -113, label: '拜尔斯家' },
     objective: '去拜尔斯家，乔伊斯一直在打电话',
     requires: ['m01'],
@@ -98,7 +98,7 @@ export const MISSIONS = [
     ],
   },
   {
-    id: 'm03', act: '第一幕 · 失踪', title: '警长', hero: 'hopper',
+    id: 'm03', act: '第一幕 · 失踪', title: '警长', hero: 'hopper', act1: true,
     marker: { x: -30, z: 60, label: '霍金斯警局' },
     objective: '去警局，霍普要问话',
     requires: ['m02'],
@@ -110,7 +110,7 @@ export const MISSIONS = [
     ],
   },
   {
-    id: 'm04', act: '第一幕 · 失踪', title: '单车', hero: 'hopper',
+    id: 'm04', act: '第一幕 · 失踪', title: '沟里的单车', hero: 'hopper', act1: true,
     marker: { x: -212, z: -158, label: '林道' },
     objective: '去林道找威尔的单车',
     requires: ['m03'],
@@ -121,7 +121,7 @@ export const MISSIONS = [
     ],
   },
   {
-    id: 'm05', act: '第一幕 · 失踪', title: '树林里的东西', hero: 'hopper',
+    id: 'm05', act: '第一幕 · 失踪', title: '两米高的刮痕', hero: 'hopper', act1: true,
     marker: { x: -196, z: -176, label: '林深处' },
     objective: '循着车辙往林子里走',
     requires: ['m04'],

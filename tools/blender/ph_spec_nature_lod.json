@@ -1,0 +1,9 @@
+﻿{
+ "fern_02": {"tris": 1500, "tex": 512},
+ "dead_tree_trunk": {"tris": 2600, "tex": 1024},
+ "tree_stump_01": {"tris": 2200, "tex": 1024},
+ "dry_branches_medium_01": {"tris": 1400, "tex": 512},
+ "pine_roots": {"tris": 2400, "tex": 1024},
+ "boulder_01": {"tris": 3500, "tex": 1024},
+ "rock_moss_set_01": {"tris": 5000, "tex": 1024}
+}

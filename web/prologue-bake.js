@@ -34,8 +34,8 @@ function avgColor(mat) {
 function isDyn(o) { for (let p = o; p; p = p.parent) if (p.userData && p.userData.dyn) return true; return false; }
 function isProp(o) { for (let p = o; p; p = p.parent) if (p.userData && p.userData.prop) return true; return false; }
 function visibleChain(o) { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }
-function inRegion(box) {
-  const c = box.getCenter(_v), R = BAKE_REGION;
+function inRegion(box, R = BAKE_REGION) {
+  const c = box.getCenter(_v);
   return c.x > R.x0 && c.x < R.x1 && c.z > R.z0 && c.z < R.z1 && c.y > R.y0 && c.y < R.y1;
 }
 
@@ -112,18 +112,18 @@ function pack(charts, d) {
   return list;
 }
 
-export function prepareBake(scene) {
+export function prepareBake(scene, region = BAKE_REGION) {
   scene.updateMatrixWorld(true);
   const cands = [], emitters = [], props = [];
   scene.traverse(o => {
     if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return;
     if (!visibleChain(o) || isDyn(o)) return;
-    // 小道具（旋钮、跳线、CRT……）：不烘光照贴图，按材质合批后吃实时灯；导出给 Blender 只当遮挡物
-    if (isProp(o)) { props.push(o); return; }
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     const box = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
-    if (!inRegion(box)) return;
+    if (!inRegion(box, region)) return;
+    // 小道具（旋钮、跳线、CRT、GLB 家具……）：不烘光照贴图，按材质合批后吃实时灯；导出给 Blender 只当遮挡物
+    if (isProp(o)) { props.push(o); return; }
     const basic = mats.every(m => m.isMeshBasicMaterial);
     if (basic) { if (!mats.some(m => m.transparent && m.opacity < 0.05)) emitters.push(o); return; }
     if (!mats.every(m => m.isMeshStandardMaterial && !m.transparent && !(m.alphaTest > 0))) return;
