@@ -767,7 +767,7 @@ function levelM04(api, from) {
   async function arrive() {
     L.phase = 'm04-1';
     au().fade('rain', 0.55, 2); au().fade('wind', 0.12, 2);
-    L.fade(true, 0); await L.wait(0.3); L.fade(false, 1600);
+    L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1600);
     await L.cine(async () => {
       L.card('第一幕 · 失踪', '沟里的单车', '米尔克伍德林道 · 11 月 6 日 22:05');
       // 车内低位，沿雨刮节拍向外拉开
@@ -833,7 +833,7 @@ function levelM04(api, from) {
   async function prints() {
     L.phase = 'm05-1';
     L.canMove = true; L.camMode = 'tp'; L.torchOn = true; hopper.overlay('flashlight');
-    if (from === 'm05') { L.fade(true, 0); await L.wait(0.2); L.fade(false, 1200); }
+    if (from === 'm05') { L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 1200); }
     L.card('第一幕 · 失踪', '两米高的刮痕', '米尔克伍德林深处 · 22:20'); setTimeout(() => L.cardOff(), 3800);
     au().fade('rain', 0.4, 2); au().fade('wind', 0.16, 2);
     L.objective('比对三处鞋印：大小、鞋底花纹');

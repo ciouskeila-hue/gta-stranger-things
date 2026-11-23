@@ -9,6 +9,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { createPost } from './prologue-post.js';
 import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
+import { warmShaders } from './shader-warm.js';
 
 const DEG = Math.PI / 180;
 export const fovOf = mm => 2 * Math.atan(12 / mm) / DEG;
@@ -260,13 +261,17 @@ export function createLevel(api, cfg) {
       BK = prepareBake(scene, S.bakeRegion);
       L.bake = BK;
       L.bakeExport = () => BK.exportForBlender(bakeLights(), S.fixtures.filter(f => f.lens).map(f => f.lens.material));
-      setTimeout(done, 9000);
+      setTimeout(done, 40000);
+      const warmDone = () => warmShaders(renderer, scene, camera, { label: cfg.id }).then(() => done());
       fetch(base + '/lightmap.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(meta => {
-        if (!meta || meta.hash !== BK.hash) { if (meta) console.warn('lightmap stale', cfg.id, meta.hash, BK.hash); done(); return; }
-        new THREE.TextureLoader().load(base + '/lightmap_0.png?v=' + meta.stamp, tex => { L.baked = BK.applyLightmap(tex, meta); try { renderer.compile(scene, camera); } catch (e) { } done(); }, undefined, () => done());
-      }).catch(() => done());
+        if (!meta || meta.hash !== BK.hash) { if (meta) console.warn('lightmap stale', cfg.id, meta.hash, BK.hash); warmDone(); return; }
+        new THREE.TextureLoader().load(base + '/lightmap_0.png?v=' + meta.stamp, tex => { L.baked = BK.applyLightmap(tex, meta); warmDone(); }, undefined, () => warmDone());
+      }).catch(() => warmDone());
     }));
-  } else L.lmReady = L.propsReady;
+  } else L.lmReady = L.propsReady.then(() => warmShaders(renderer, scene, camera, { label: cfg.id }));
+  L.warmed = false;
+  L.lmReady = L.lmReady.then(v => { L.warmed = true; return v; }, e => { L.warmed = true; });
+  setTimeout(() => { L.warmed = true; }, 45000);
   function bakeLights() {
     const out = [];
     for (const f of S.fixtures) {
@@ -693,6 +698,7 @@ export function createLevel(api, cfg) {
       if (p !== dyn.p) { dyn.p = p; renderer.setPixelRatio(p); post.resize(); }
       L.fpsNow = +f.toFixed(1);
     }
+    if (!L.warmed) return;               // 着色器还在后台编译（黑场里）：先不画
     post.render(scene, camera, dt);
   };
   const dyn = { base: renderer.getPixelRatio(), p: renderer.getPixelRatio(), t: 0, n: 0 };
@@ -708,7 +714,7 @@ export function createLevel(api, cfg) {
   // 启动：搭好、编译着色器、跑流程
   L.start = (cp) => {
     if (cfg.setup) cfg.setup(cp);
-    try { scene.updateMatrixWorld(true); renderer.compile(scene, camera); } catch (e) { }
+    scene.updateMatrixWorld(true);       // 着色器由 lmReady 里的 warmShaders 异步预编译
     run(cp);
   };
   return L;

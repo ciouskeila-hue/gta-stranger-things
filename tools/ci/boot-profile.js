@@ -12,4 +12,5 @@ module.exports = async T => {
   note({ status: bp.st, longTasks: bp.lt.filter(x => x.ms > 300) });
   // 序章里自己记的分段耗时（如果有）
   note({ proTiming: await ev('window.__pro && window.__pro.timing || null') });
+  note({ retarget: await ev('globalThis.__rtTiming || null') });
 };

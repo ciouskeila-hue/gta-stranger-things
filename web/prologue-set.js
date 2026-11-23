@@ -508,8 +508,8 @@ export function buildPrologueSet(renderer, onProgress) {
   const testDoor = S.box(0.06, 2.12, 1.0, M.door, 0.04, 1.06, 0.5, { parent: doorPivot });
   S.box(0.04, 0.3, 0.2, M.glass, 0.075, 1.6, 0.5, { parent: doorPivot, cast: false });
   S.box(0.08, 0.04, 0.14, M.steel, 0.1, 1.0, 0.85, { parent: doorPivot });     // 门把手
+  // 门关着时的实体由 prologue.js 的 dynSolids 按门的开合加进来（这里不放：门开着时门洞必须能过人）
   const doorSolid = [2.9, 0.4, 3.1, 1.4];
-  S.solids.push(doorSolid);
 
   // 桌子（白色富美家台面，钢腿）：滑槽沿 x，白线在 x = 0.1，挡块在 x = 0.46
   const table = new THREE.Group(); table.position.set(0, 0, 0.15); scene.add(table);
@@ -629,12 +629,13 @@ export function buildPrologueSet(renderer, onProgress) {
   // ---- 转运走廊 x[3,14.2] z[-0.4,2.0]
   S.wall(3, -0.4, 11.8, -0.4);
   S.wallWithHole(3, 2.0, 11.8, 2.0, 5.6, 6.8, 2.6, H);                      // 布柜凹位 x∈[8.6, 9.8]
-  // 布柜凹位（深 0.6 m）：三面墙 + 层板 + 叠好的床单
-  S.wall(8.6, 2.0, 8.6, 2.6, H, { noWainscot: true }); S.wall(9.8, 2.0, 9.8, 2.6, H, { noWainscot: true }); S.wall(8.6, 2.6, 9.8, 2.6, H, { noWainscot: true });
-  for (const y of [1.0, 1.55, 2.1]) {
-    S.box(1.18, 0.03, 0.5, M.metalLight, 9.2, y, 2.33, { cast: false });
-    for (let k = 0; k < 3; k++) S.box(0.34, 0.12 + rnd() * 0.06, 0.4, M.linen, 8.85 + k * 0.36, y + 0.08, 2.33, { cast: false });
+  // 布柜凹位（深 0.95 m）：三面墙；层板只在最里面 0.3 m（人能整个站进去，背贴着叠好的床单，不会插进层板里）
+  S.wall(8.6, 2.0, 8.6, 2.95, H, { noWainscot: true }); S.wall(9.8, 2.0, 9.8, 2.95, H, { noWainscot: true }); S.wall(8.6, 2.95, 9.8, 2.95, H, { noWainscot: true });
+  for (const y of [0.45, 1.0, 1.55, 2.1]) {
+    S.box(1.1, 0.03, 0.3, M.metalLight, 9.2, y, 2.77, { cast: false });
+    for (let k = 0; k < 3; k++) S.box(0.32, 0.1 + rnd() * 0.06, 0.26, M.linen, 8.86 + k * 0.34, y + 0.07, 2.77, { cast: false });
   }
+  for (const x of [8.68, 9.72]) S.box(0.03, 2.2, 0.3, M.metalLight, x, 1.1, 2.77, { cast: false });   // 层板立柱
   // 走廊东端 —— 丁字口：北支 x[11.8,14.2] z[-7,-0.4]，南支（洗衣侧廊）z[2.0,11]
   S.wall(14.2, -7, 14.2, 11);                                                // 东墙（贯穿）
   S.wall(11.8, -7, 11.8, -0.4);                                              // 北支西墙
@@ -973,7 +974,7 @@ export function buildPrologueSet(renderer, onProgress) {
     uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: a }, uT: WL.uWT },
     vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vZ; void main(){ vY = uv.y; vec4 mv = modelViewMatrix*vec4(position,1.); vW = (modelMatrix*vec4(position,1.)).xyz; vZ = -mv.z; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
     fragmentShader: `uniform vec3 uColor; uniform float uA, uT; varying float vY; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vZ;
-      void main(){ float f = pow(abs(dot(vN,vV)), 1.4);
+      void main(){ float f = pow(abs(dot(vN,vV)), 2.6);
         float n = 0.55 + 0.45 * sin(vW.x * 1.3 + uT * 0.7 + sin(vW.z * 0.8 - uT * 0.4) * 2.) * sin(vW.y * 1.9 - uT * 1.1) * sin(vW.z * 1.1 + uT * 0.5);
         float near = smoothstep(0.4, 2.5, vZ);
         gl_FragColor = vec4(uColor * uA * f * pow(vY, 2.2) * n * near, 1.); }`,
@@ -1101,7 +1102,7 @@ export function buildPrologueSet(renderer, onProgress) {
     scene, solids: S.solids, fixtures: S.fixtures, groundY: walkY, terrainY: groundY,
     glass, redSweep, testDoor: doorPivot, doorSolid, table, slider, whiteLine, stopper, cup, water, papers, chair,
     clock, reels, reelsWall, leds, screens, eeg, crt, camLed,
-    cart, bar, laundry, alcove: [8.6, 2.0, 9.8, 2.6],
+    cart, bar, laundry, alcove: [8.6, 2.0, 9.8, 2.95],
     mDoor: mDoorPivot, strutPivot, strut, strutTip, slotPos, SLOT_ANGLE,
     flapPivot, flap, flapSolid, rag, root, fenceZ: FENCE_Z, gap: GAP,
     van, vanCones, vents, culvert: CUL, shedLamp, poles, wallPacks,

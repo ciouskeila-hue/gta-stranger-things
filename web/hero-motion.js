@@ -611,13 +611,22 @@ function retargetFor(targetScene, profKey, opts) {
   if (!T) { cache.set(targetScene, null); return null; }
   const out = {};
   const keys = Object.keys(ALL_DEFS).filter(k => SRC[k]);
+  const _t0 = performance.now(), per = {};
   for (const k of keys) {
+    const t1 = performance.now();
     try { out[k] = retargetClip(k, T, opts); }
     catch (err) { if (!ALL_DEFS[k].oneShot) throw err; console.warn('hero action retarget failed', k, err); }
+    per[k] = Math.round(performance.now() - t1);
   }
+  const _t1 = performance.now();
   groundFix(out, T, targetScene, keys.filter(k => out[k] && !ALL_DEFS[k].gesture));
+  const _t2 = performance.now();
   contactCurves(out, T, targetScene);
+  const _t3 = performance.now();
   out.posture = postureCalib(out, T, targetScene);
+  const _t4 = performance.now();
+  (globalThis.__rtTiming || (globalThis.__rtTiming = [])).push({ prof: profKey, clips: Math.round(_t1 - _t0), groundFix: Math.round(_t2 - _t1), contact: Math.round(_t3 - _t2), posture: Math.round(_t4 - _t3),
+    top: Object.entries(per).sort((a, b) => b[1] - a[1]).slice(0, 5) });
   out.T = T;
   out.info = { profile: profKey, hipH: T.hipH, ratio: T.hipH / sampleSource('idle').hipH,
     contact: Object.fromEntries(['walk', 'run'].filter(k => out[k] && out[k].contact).map(k => [k, Object.fromEntries(['L', 'R'].map(s => [s, Array.from(out[k].contact[s]).join('')]))])),

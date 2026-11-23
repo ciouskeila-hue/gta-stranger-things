@@ -16,6 +16,7 @@ import { buildPrologueSet } from './prologue-set.js';
 import { createPost } from './prologue-post.js';
 import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
+import { warmShaders } from './shader-warm.js';
 
 const FIX_I = 5;                                           // 一盏格栅灯盘正下方的发光强度（坎德拉；绝对值只和曝光有关）
 const RT_GAIN = 1, LENS_GAIN = 1, HEMI_IN = 0.35;          // 实时灯（只照角色 / 会动的东西）相对烘焙的比例、灯罩亮度、角色的环境补光
@@ -94,11 +95,12 @@ export function createPrologue(api) {
   P.bake = BK;
   P.bakeExport = () => BK.exportForBlender(bakeLights(), lensMats);
   P.baked = false;
-  let lmDone; const lmReady = new Promise(r => { lmDone = r; }); setTimeout(() => lmDone(), 9000);
+  let lmDone, lmDoneFlag = false; const lmReady = new Promise(r => { lmDone = () => { lmDoneFlag = true; r(); }; }); setTimeout(() => lmDone(), 40000);
   fetch('./assets/prologue/lightmap.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(meta => {
-    if (!meta || meta.hash !== BK.hash) { if (meta) console.warn('prologue lightmap stale', meta.hash, BK.hash); lmDone(); return; }
-    new THREE.TextureLoader().load('./assets/prologue/lightmap_0.png?v=' + meta.stamp, tex => { const t0 = performance.now(); P.baked = BK.applyLightmap(tex, meta); P.bakeMeta = meta; TM.applyLightmap = Math.round(performance.now() - t0); const t1 = performance.now(); try { renderer.compile(scene, camera); } catch (e) { } TM.compileAfterLightmap = Math.round(performance.now() - t1); lmDone(); }, undefined, () => lmDone());
-  }).catch(() => {});
+    if (!meta || meta.hash !== BK.hash) { if (meta) console.warn('prologue lightmap stale', meta.hash, BK.hash); warmShaders(renderer, scene, camera, { label: 'prologue' }).then(ms => { TM.warmShaders = ms; lmDone(); }); return; }
+    new THREE.TextureLoader().load('./assets/prologue/lightmap_0.png?v=' + meta.stamp, tex => { const t0 = performance.now(); P.baked = BK.applyLightmap(tex, meta); P.bakeMeta = meta; TM.applyLightmap = Math.round(performance.now() - t0);
+      warmShaders(renderer, scene, camera, { label: 'prologue' }).then(ms => { TM.warmShaders = ms; lmDone(); }); }, undefined, () => warmShaders(renderer, scene, camera, { label: 'prologue' }).then(() => lmDone()));
+  }).catch(() => { warmShaders(renderer, scene, camera, { label: 'prologue' }).then(() => lmDone()); });
   const post = createPost(renderer);
   P.S = S; P.post = post; P.scene = scene;
   let audio = null;
@@ -172,9 +174,63 @@ export function createPrologue(api) {
     s.mm2 = o.mm2 || o.mm || 35; s.pos2 = o.pos2 || o.pos; s.look2 = o.look2 || o.look;
     s.focus2 = o.focus2 ?? o.focus; s.ap2 = o.ap2 ?? o.ap ?? 0;
     P.shots = s; P.camMode = 'cine';
+    // 镜头被墙 / 显示器 / 柜子挡住了：记下来（测试会报出来）
+    try {
+      for (const k of [0, 1]) {
+        const a = val(k ? s.pos2 : s.pos, new THREE.Vector3()), b = val(k ? s.look2 : s.look, new THREE.Vector3());
+        if (sightBlocked(a, b, 0.45)) { (P.blockedShots || (P.blockedShots = [])).push({ phase: P.phase, end: k, pos: a.toArray().map(v => +v.toFixed(2)), look: b.toArray().map(v => +v.toFixed(2)), mm: s.mm }); break; }
+      }
+    } catch (e) { }
     applyShot(P.skipping ? 1 : 0);
     if (P.skipping) return Promise.resolve();
     return wait(o.dur || 3);
+  }
+  // 视线（a → b）上有没有不透明的场景网格挡着（人物不算；玻璃这种透明的不算）；stopShort：离目标多近就不查了
+  let occlOpaque = null;
+  const _sray = new THREE.Raycaster();
+  function opaqueOccluders() {
+    if (occlOpaque) return occlOpaque;
+    occlOpaque = [];
+    const roots = new Set(cast.map(c => c.root));
+    scene.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh) return;
+      for (let p = o; p; p = p.parent) if (roots.has(p)) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.depthWrite === false || m.transparent) return;
+      occlOpaque.push(o);
+    });
+    return occlOpaque;
+  }
+  function sightBlocked(a, b, stopShort = 0.3) {
+    const d = a.distanceTo(b); if (d < stopShort + 0.05) return false;
+    _sray.set(a, b.clone().sub(a).divideScalar(d)); _sray.far = d - stopShort; _sray.near = 0.05;
+    const list = opaqueOccluders().filter(o => o.visible);
+    return _sray.intersectObjects(list, false).length > 0;
+  }
+  // 候选机位里挑第一个能看见目标的
+  function clearPos(cands, look) {
+    const L = typeof look === 'function' ? look() : look;
+    for (const c of cands) if (!sightBlocked(c, L, 0.35)) return c;
+    return cands[0];
+  }
+  P.sightBlocked = sightBlocked;
+  // 室外挡镜头的东西：不透明网格（含树叶这种 alphaTest 的），去掉大片平的地面 / 路面（射线从肩膀往后打，不会打到地上，白算三角形）
+  let occlOut = null;
+  function outdoorOccluders() {
+    if (occlOut) return occlOut;
+    occlOut = [];
+    const roots = new Set(cast.map(c => c.root));
+    const bb = new THREE.Box3(), sz = new THREE.Vector3();
+    scene.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh) return;
+      for (let p = o; p; p = p.parent) if (roots.has(p)) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.depthWrite === false || (m.transparent && !(m.alphaTest > 0))) return;
+      bb.setFromObject(o).getSize(sz);
+      if (sz.y < 1.2 && Math.max(sz.x, sz.z) > 20) return;
+      occlOut.push(o);
+    });
+    return occlOut;
   }
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
   const val = (v, out) => out.copy(typeof v === 'function' ? v() : v);
@@ -343,7 +399,8 @@ export function createPrologue(api) {
     if (!TK.allowed || TK.fatigue > 0 || TK.holding) return;
     const t = TK.cand; if (!t) { hintFlash('前方没有能推的东西 — 把准星对准它'); return; }
     TK.target = t; TK.holding = true; TK.charge = 0;
-    if (eleven.motion) eleven.motion.setOverlay('tk_hold');
+    // 躲在布柜凹位里探头：举手的姿势会把两只手伸到镜头正前方挡住视线 —— 探头时不举手
+    if (eleven.motion && !(inAlcove() && P.stealth)) eleven.motion.setOverlay('tk_hold');
     t.onStart && t.onStart();
   }
   function tkRelease(forced) {
@@ -680,6 +737,17 @@ export function createPrologue(api) {
         if (!hit) break; d *= 0.82;
       }
       ply.camCur = ply.camCur == null ? d : (d < ply.camCur ? d : ply.camCur + (d - ply.camCur) * Math.min(1, dt * 3));
+      // 室外：树干、树冠、货板、垃圾箱这些不是碰撞盒的东西也会挡镜头 —— 隔帧从肩膀往镜头打一条射线，挡住就把镜头拉到挡的东西前面
+      if (!inn) {
+        ply.rayK = (ply.rayK || 0) + 1;
+        if (ply.rayK % 2 === 0) {
+          const far = ply.camCur;
+          _sray.set(pv, _c.set(-vx, -vy, -vz)); _sray.near = 0.2; _sray.far = far + 0.25;
+          const hits = _sray.intersectObjects(outdoorOccluders().filter(o => o.visible), false);
+          ply.rayHit = hits.length ? Math.max(0.6, hits[0].distance - 0.25) : null;
+        }
+        if (ply.rayHit != null && ply.rayHit < ply.camCur) ply.camCur = ply.rayHit;
+      } else ply.rayHit = null;
       let cy = pv.y - vy * ply.camCur;
       if (inn) cy = Math.min(cy, 2.78);
       cy = Math.max(cy, groundY(pv.x - vx * ply.camCur, pv.z - vz * ply.camCur) + 0.25);
@@ -1047,7 +1115,7 @@ export function createPrologue(api) {
       await shot({ pos: wcam, look: wrist, look2: () => V(0.85, 1.12, -3.9), mm: 85, dur: 2.6, focus: 0.5, focus2: 4.6, ap: 1.6, ap2: 1.1 });
       // 镜头沿她的手抬到齐眼（右肩后）
       const tw = tween(3.2, k => { W.sliderX = lerp(0.3, -0.42, k); });
-      brenner.walkTo(-0.95, 0.22, 0.8);
+      brenner.walkTo(-1.15, 0.22, 0.8);
       await shot({ pos: wcam, pos2: offset(eleven, -0.46, 0.2, 0.74), look: wrist, look2: () => V(-0.2, 1.0, -2.0), mm: 60, mm2: 40, dur: 3.2, ap: 0.6, ap2: 0.15 });
       await tw;
       // 门合上，外侧锁舌一响
@@ -1099,7 +1167,8 @@ export function createPrologue(api) {
       await shot({ pos: V(-1.9, 1.35, -1.85), pos2: V(1.4, 1.35, -1.85), look: V(-0.6, 1.2, -2.6), look2: V(0.6, 1.2, -2.6), mm: 40, dur: 4.6, ap: 0.2 });
       await thuds;
       tech.faceYaw(0.6);
-      await shot({ pos: V(0.4, 1.4, -1.6), look: () => tech.head(V()), mm: 65, dur: 0.1, ap: 0.5 });
+      // 隔着观察窗拍技师：控制台上的显示器背面会挡住，挑一个看得见她的机位
+      await shot({ pos: clearPos([V(0.4, 1.4, -1.6), V(-0.3, 1.78, -2.0), V(1.7, 1.62, -2.05), V(0.9, 2.05, -2.15), V(-1.3, 1.5, -2.2)], () => tech.head(V())), look: () => tech.head(V()), mm: 65, dur: 0.1, ap: 0.5 });
       au().ev.radio();
       await say('十一', '我可以走了吗？');
       await say('布伦纳', '可以离开这间屋。');
@@ -1113,7 +1182,7 @@ export function createPrologue(api) {
       await say('布伦纳（对押送员）', '送她回观察房。门从外面锁。');
       // 十一盯着走廊另一头摆动的洗衣标牌；站起来，把椅子推回桌边
       W.signSwing = 1;
-      await shot({ pos: V(3.6, 1.55, 1.3), look: () => S.laundry.position, mm: 85, dur: 1.8, ap: 0.3, focus: 9.6 });
+      await shot({ pos: clearPos([V(3.6, 1.55, -0.25), V(5.0, 1.5, -0.25), V(6.6, 1.5, -0.3), V(3.6, 1.55, 1.3)], () => S.laundry.position), look: () => S.laundry.position, mm: 85, dur: 1.8, ap: 0.3, focus: 9.6 });
       eleven.play('stand_up');
       // 站起来的动作原本会往前挪一点：把人跟着挪过去，脚才不会在地上滑
       const su = eleven.motion ? eleven.motion.travelOf('stand_up') : 0, sd = eleven.motion ? eleven.motion.durOf('stand_up') : 2.6, z0 = eleven.pos.z;
@@ -1290,6 +1359,8 @@ export function createPrologue(api) {
     const ep = P.epoch;
     const fns = { intro: phaseIntro, trial: phaseTrial, aftermath: phaseAftermath, corridor: phaseCorridor, door: phaseDoor, fence: phaseFence, run: phaseRun, end: phaseEnd };
     try {
+      // 从检查点直接进（不是开场）：黑场等着色器编好再亮
+      if (i > 0 && !lmDoneFlag) { fade(true, 0); await lmReady; if (P.epoch !== ep) return; fade(false, 700); }
       for (; i < order.length; i++) {
         if (P.epoch !== ep) return;
         if (order[i] === 'corridor' && P.cp !== 'corridor') { setupFor('corridor'); toast('▸ 检查点 · 试验完成'); }
@@ -1398,6 +1469,8 @@ export function createPrologue(api) {
       el.ret.style.left = innerWidth / 2 + 'px'; el.ret.style.top = innerHeight / 2 + 'px'; el.ret.style.opacity = '0.35'; el.ret.style.setProperty('--p', '0'); el.ret.style.setProperty('--c', '#9aa');
     } else el.ret.style.opacity = '0';
     scene.updateMatrixWorld();
+    // 着色器还在后台编译（黑场里）：先不画，不然第一帧会同步把几百个着色器全编一遍，卡十几秒
+    if (!lmDoneFlag) return;
     post.render(scene, camera, dt);
   };
   P.resize = () => post.resize();
@@ -1413,8 +1486,8 @@ export function createPrologue(api) {
 
   tmark('actorsAndUI');
   setupFor(api.from || 'intro');
-  // 先把所有着色器编好（开场第一秒不卡）
-  try { scene.updateMatrixWorld(true); renderer.compile(scene, camera); } catch (e) { }
+  // 着色器在光照贴图套好之后异步预编译（见上面 lmReady），这里不再同步编译
+  scene.updateMatrixWorld(true);
   tmark('compileFirst');
   S.ready.then(() => {}).catch(() => {});
   runChain(api.from || 'intro');

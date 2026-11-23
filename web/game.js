@@ -28,6 +28,7 @@ import { buildRoads } from './forest-roads.js';
 import * as HMAP from './hawkins-map.js';
 import { buildHawkins, makeHawkinsArt, alignCheck as hawkinsAlignCheck } from './hawkins-world.js';
 import { createLooseObjects } from './tk-objects.js';
+import { warmShaders } from './shader-warm.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import { loadHeroMotions, createHeroMotion, HERO_ACTIONS, setMotionCamera, setMotionAttention } from './hero-motion.js';
 import { createRagdoll } from './ragdoll.js';
@@ -4186,7 +4187,7 @@ function skipScene() {
 // =========================================================================
 //  序章 m00（prologue.js）：独立的室内 / 室外关卡，跑完回到霍金斯，解锁 m01
 // =========================================================================
-let pro = null, bootReady = false, pendingPrologue = null;
+let pro = null, bootReady = false, pendingPrologue = null, willSkipWorld = false;
 function releaseGPU(root) {
   const texs = new Set();
   root.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture) texs.add(t); } });
@@ -4220,8 +4221,8 @@ function startPrologue(from = 'intro') {
       refreshObjective();
       state.showMap = true; mm.style.display = '';
       log(res && res.completed === false ? '序章已退出' : '序章完成 — 前一晚 · 1983 年 11 月 6 日 20:45');
-      // 冷开场结束，直接切回前一晚：第一幕 m01
-      if (!res || res.completed !== false) setTimeout(() => startAct1('m01'), 60);
+      // 冷开场结束，直接切回前一晚：第一幕 m01（马上建，中间不画霍金斯：否则那一帧要把霍金斯的贴图全部重新上传、着色器重编）
+      if (!res || res.completed !== false) startAct1('m01');
     },
   });
 }
@@ -4729,6 +4730,8 @@ function frame() {
   if (state.timeScale != null) dt *= state.timeScale;    // 测试用慢动作
   // 序章：自己的场景、灯光、后期，外面的霍金斯整个停住
   if (pro && pro.active) { pro.frame(dt); return; }
+  // 新游戏还停在开始画面：霍金斯不画（马上要进序章，没必要现在编它的着色器）
+  if (!started && willSkipWorld) return;
   gameTime += dt;
   updateNancyWind();
   updateTK(dt);                     // 念力托举的力 / 肌肉马达，要在物理步进之前施加
@@ -5170,7 +5173,7 @@ addEventListener('blur', () => {
   for (const k in keys) keys[k] = false;
 });
 
-boot().then(() => {
+boot().then(async () => {
   applyPalette(DAY);
   refreshObjective();
   // default waypoint: the next unfinished chapter, so a fresh player has a
@@ -5180,13 +5183,21 @@ boot().then(() => {
     story.marker = { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id };
     refreshObjective();
   }
-  frame();
-  bootReady = true;
   const qs = new URLSearchParams(location.search);
+  // 新游戏 / 直接进序章、第一幕：霍金斯一帧都不画（不然第一帧会同步编译几百个着色器，卡死十几秒）
+  const direct = qs.get('act1') || qs.get('prologue') === '1';
+  willSkipWorld = !!direct || (!story.done.has('m00') && story.done.size === 0 && qs.get('autostart') !== '1');
+  if (!willSkipWorld) {
+    statusEl.textContent = '编译着色器…';
+    await warmShaders(renderer, scene, camera, { label: 'hawkins', timeout: 40000 });
+    statusEl.textContent = '就绪 — 点击开始';
+  }
+  bootReady = true;
   // ?prologue=1 直接进序章（&from=trial / corridor / outside / slope 从检查点开始）
   if (qs.get('act1')) { started = true; startEl.classList.add('hidden'); state.running = true; startAct1(qs.get('act1'), qs.get('from') || undefined); }
   else if (qs.get('prologue') === '1') { started = true; startEl.classList.add('hidden'); state.running = true; startPrologue(qs.get('from') || 'intro'); }
   else if (pendingPrologue) startPrologue(pendingPrologue);
+  frame();
   if (new URLSearchParams(location.search).get('autostart') === '1') {
     started = true;
     startEl.classList.add('hidden');
