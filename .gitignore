@@ -11,6 +11,8 @@ engine/web/build/
 toolchain/
 tools/blender/prologue_bake_in/
 tools/blender/act1_*_in/
+tools/blender/*_in/
+tools/blender/*_bake_in/
 
 web/assets/_cmp/
 

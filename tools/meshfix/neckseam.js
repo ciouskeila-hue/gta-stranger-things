@@ -43,7 +43,9 @@ const posS = acc(skinP.attributes.POSITION), posH = acc(headP.attributes.POSITIO
 const hOf = (P, i) => { const p = [rd(P, i, 0), rd(P, i, 1), rd(P, i, 2)]; const d = V.sub(p, neck); const h = V.dot(d, axis); const r = V.sub(d, V.mul(axis, h)); return { h: h * unit, r: V.len(r) * unit, ang: Math.atan2(V.dot(r, right), V.dot(r, fwd)) }; };
 let hmin = Infinity; for (let i = 0; i < posH.a.count; i++) hmin = Math.min(hmin, hOf(posH, i).h);
 // 每个方位的目标倍率：头部 0.5–2 cm 的平均颜色 / 身体 -1–0 cm 的平均颜色（身体这里已经包含现有顶点色）
-const prof = JSON.parse(fs.readFileSync(PROF, 'utf8'));
+// NOCOLOR=1：头部下沿的贴图已经按身体的颜色画好（neck_paint2.py），身体不再调色
+const NOCOLOR = process.env.NOCOLOR === '1';
+const prof = NOCOLOR ? {} : JSON.parse(fs.readFileSync(PROF, 'utf8'));
 const avg = (m, s, b0, b1) => { const a = [0, 0, 0]; let n = 0; for (let b = b0; b <= b1; b++) { const v = prof[`${m}|${s}|${b}`]; if (v && v[3] >= 2) { for (let c = 0; c < 3; c++) a[c] += v[c] * v[3]; n += v[3]; } } return n ? a.map(x => x / n) : null; };
 const fac = [];
 for (let s = 0; s < 8; s++) {
@@ -58,9 +60,23 @@ const nV = posS.a.count, ncol = NC[colS.a.type];
 const C = new Float32Array(nV * 4);
 for (let i = 0; i < nV; i++) { for (let c = 0; c < ncol; c++) C[i * 4 + c] = rd(colS, i, c); if (ncol === 3) C[i * 4 + 3] = 1; }
 let n = 0, maxF = 0;
+// FACTORS=<neck_factors.json>（neck_paint2.py 写的）：每个方位 头部外观 / 身体外观 的倍率，接缝处（h ≥ −2 cm）全量，
+// 往下到 −12 cm 渐隐，离脖子轴 11–17 cm 以外（肩头、手臂）不动
+if (process.env.FACTORS) {
+  const F = JSON.parse(fs.readFileSync(process.env.FACTORS, 'utf8')), NSF = F.NS;
+  for (let i = 0; i < nV; i++) {
+    const q = hOf(posS, i); const h = q.h - hmin;
+    if (h < -0.125) continue;
+    const w = smooth(-0.12, -0.02, h) * (1 - smooth(0.11, 0.17, q.r));
+    if (w < 1e-3) continue;
+    const f = ((q.ang + Math.PI) / (2 * Math.PI)) * NSF, s0 = Math.floor(f) % NSF, s1 = (s0 + 1) % NSF, t = f - Math.floor(f);
+    for (let c = 0; c < 3; c++) { const k = 1 + ((F.fac[s0][c] * (1 - t) + F.fac[s1][c] * t) - 1) * w; maxF = Math.max(maxF, k); C[i * 4 + c] *= k; }
+    n++;
+  }
+}
 for (let i = 0; i < nV; i++) {
   const q = hOf(posS, i); const h = q.h - hmin;
-  if (h < -0.08 || h > 0.03) continue;
+  if (NOCOLOR || h < -0.08 || h > 0.03) continue;
   const w = smooth(-0.075, -0.004, h) * (1 - smooth(0.10, 0.16, q.r));
   if (w < 1e-3) continue;
   // 方位连续插值（profile 里的方位 s 对应角度 -s·45°）
@@ -171,6 +187,12 @@ if (nrmH && nrmS && nrmH.a.componentType === 5126) {
   }
 }
 console.log('blended normals on', blended, 'head verts');
+// 两种材质的高光强度（KHR_materials_specular）统一成头部的值：接缝两边高光一样亮
+{
+  const sm = J.materials[matIdx('eleven_skin')], hm = J.materials[matIdx('eleven_head')];
+  const hs = hm.extensions && hm.extensions.KHR_materials_specular;
+  if (hs && sm.extensions && sm.extensions.KHR_materials_specular) { sm.extensions.KHR_materials_specular.specularFactor = hs.specularFactor; console.log('skin specularFactor →', hs.specularFactor); }
+}
 // 新的 bufferView + accessor（浮点 VEC4），只挂到身体皮肤图元上
 const pad4 = b => (b.length % 4 ? Buffer.concat([b, Buffer.alloc(4 - (b.length % 4))]) : b);
 const binA = pad4(BIN);

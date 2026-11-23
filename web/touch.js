@@ -7,9 +7,11 @@
 (function () {
   'use strict';
 
-  var isTouch = ('ontouchstart' in window) ||
-    navigator.maxTouchPoints > 0 ||
-    (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  /* 主指针是触屏（手机 / 平板）才默认打开触屏按钮。带触摸屏的笔记本（主指针是鼠标 / 触控板）
+     默认不显示，手指真的碰了屏幕再自动打开 —— 桌面上不该一直挡着画面 */
+  var primaryCoarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches) &&
+    !(window.matchMedia && matchMedia('(any-pointer: fine)').matches);
+  var isTouch = primaryCoarse;
   /* 调试计数：验证触屏回调是否真的触发（排查用，无副作用） */
   window.__touchDebug = { joy: 0, btn: 0, look: 0, key: 0 };
 
@@ -266,4 +268,8 @@
     applyTouch(!document.body.classList.contains('touch'));
   });
   if (isTouch) applyTouch(true);
+  else window.addEventListener('touchstart', function first() {
+    window.removeEventListener('touchstart', first, true);
+    if (!document.body.classList.contains('touch')) applyTouch(true);
+  }, true);
 })();

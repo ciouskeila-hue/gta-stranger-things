@@ -103,7 +103,7 @@ export const inShape = (s, x, z) => {
 const OPEN = [
   { r: [-268, -40, 250, 262] },          // the town: residential + downtown
   { r: [88, -80, 252, 92] },             // downtown incl. the north storefront row
-  { r: [250, -44, 300, 30] },            // east end of Main
+  { r: [250, -92, 376, 30] },            // east end of Main: Bradley's Big Buy, shops, auto repair
   { r: [206, 186, 470, 362] },           // schools, parking, football field
   { r: [-268, 262, 345, 460] },          // farm fields south of Olive Branch
   { r: [-556, 176, -358, 364] },         // lab clearing inside / around the fence
@@ -128,6 +128,7 @@ export const ZONES = [
   { name: '本尼汉堡', c: [-290, 400, 50] },
   { name: '霍金斯警局', r: [88, 90, 124, 152] },
   { name: '霍金斯镇中心', r: [88, -72, 252, 92] },
+  { name: '主街东段', r: [250, -92, 376, 30] },
   { name: '霍金斯中学', r: [212, 186, 470, 362] },
   { name: '梅里尔农场', r: [-268, 262, 345, 460] },
   { name: '枫树街', r: [-260, 118, 40, 214] },
@@ -293,6 +294,80 @@ lotRow('maple', 170, 1, -104, 34, 34, 36, 12);
 lotRow('olive', 250, -1, -250, -116, 40, 34, 13);
 lotRow('olive', 250, -1, -104, 34, 46, 34, 14);
 
+// ---- leafy streets（剧里霍金斯的住宅街：两边都是老枫树 / 橡树，树冠罩在路上）--------
+//   行道树：住宅街两侧草地里，离路边 2.6–3.6 m，每 12–17 m 一棵（避开车道、门前小路、信箱、路口）
+//   后院：每块地后半截再种 2–4 棵；地与地之间的后院边界上一排树篱一样的树
+function nearAnyRoad(x, z, pad, self) {
+  return ROADS.some(r => r !== self && r.kind !== 'trail' && r.kind !== 'drive' && (() => {
+    const hw = roadWidth(r) / 2;
+    for (let i = 0; i < r.pts.length - 1; i++) if (distToSeg(x, z, r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1]) - hw < pad) return true;
+    return r.bulb ? Math.hypot(x - r.bulb[0], z - r.bulb[1]) - r.bulb[2] < pad : false;
+  })());
+}
+function treeSpotFree(x, z, clear = 3.2) {
+  if (BUILDINGS.some(o => Math.abs(x - o.x) < o.w / 2 + clear && Math.abs(z - o.z) < o.d / 2 + clear)) return false;
+  if (DRIVES.some(dv => Math.abs(x - dv.x) < dv.w / 2 + 2.2 && z > Math.min(dv.z0, dv.z1) - 2 && z < Math.max(dv.z0, dv.z1) + 2)) return false;
+  if (WALKS.some(w => Math.abs(x - w.x0) < 2.2 && z > Math.min(w.z0, w.z1) - 1.5 && z < Math.max(w.z0, w.z1) + 1.5)) return false;
+  if (PROPS.some(p => (p.t === 'mailbox' || p.t === 'car' || p.t === 'lamp' || p.t === 'hydrant') && Math.hypot(x - p.x, z - p.z) < 3.2)) return false;
+  if (AREAS.some(a => a.r && ['lot', 'sidewalk', 'square', 'deck', 'track'].includes(a.k) && x > a.r[0] - 1.5 && x < a.r[2] + 1.5 && z > a.r[1] - 1.5 && z < a.r[3] + 1.5)) return false;
+  if (YARD_TREES.some(t => Math.hypot(x - t.x, z - t.z) < 6.5)) return false;
+  if (typeof POLE_LINES !== 'undefined' && POLE_LINES.some(l => l.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2.6))) return false;
+  return true;
+}
+function streetTrees(roadId, sides, from, to, seed) {
+  const r = ROADS.find(q => q.id === roadId);
+  const hw = roadWidth(r) / 2;
+  for (const side of sides) {
+    let s = 0;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len, nx = -uz * side, nz = ux * side;
+      for (let t = 4; t < len - 4; ) {
+        const h = hash(t + s, side * 31 + seed, i);
+        const off = hw + 2.6 + h * 1.0;
+        const x = ax + ux * t + nx * off, z = az + uz * t + nz * off;
+        const along = from == null ? 0 : (Math.abs(ux) > Math.abs(uz) ? x : z);
+        const inRange = from == null || (along >= from && along <= to);
+        if (inRange && Math.abs(x) < HW - 6 && Math.abs(z) < HD - 6 && !nearAnyRoad(x, z, 6, r) && treeSpotFree(x, z)) {
+          YARD_TREES.push({ x, z, pine: hash(x, z, seed + 5) < 0.08, street: true });
+        }
+        t += 12 + hash(t, seed, side + 7) * 5;
+      }
+      s += len;
+    }
+  }
+}
+// 住宅街两侧 + 后院：等全镇的建筑 / 车道 / 信箱 / 路灯都摆好之后再种（见文件后面 plantTownTrees() 的调用）
+function plantTownTrees() {
+streetTrees('cherry', [-1, 1], null, null, 101);
+streetTrees('maple', [-1, 1], null, null, 102);
+streetTrees('olive', [-1], -260, 40, 103);
+streetTrees('main', [1], -250, 34, 104);
+streetTrees('dearborn', [-1, 1], null, null, 105);
+streetTrees('elm', [-1, 1], 0, 250, 106);
+streetTrees('mulberry', [-1], 60, 150, 107);
+streetTrees('washington', [-1, 1], 60, 250, 108);
+streetTrees('loch_nora', [-1, 1], null, null, 109);
+// 后院（每块地后半截）+ 后院边界的树篱带
+for (const lot of LOTS) {
+  const r = rngOf(Math.floor(hash(lot.x, lot.z0, 909) * 4e9));
+  const back0 = lot.side < 0 ? lot.z0 + 2 : lot.z1 - (lot.z1 - lot.z0) * 0.42;
+  const back1 = lot.side < 0 ? lot.z0 + (lot.z1 - lot.z0) * 0.42 : lot.z1 - 2;
+  const n = 2 + Math.floor(r() * 3);
+  for (let k = 0, tries = 0; k < n && tries < 16; tries++) {
+    const x = lot.x + (r() - 0.5) * (lot.w - 4), z = back0 + r() * (back1 - back0);
+    if (!treeSpotFree(x, z, 2.6)) continue;
+    YARD_TREES.push({ x, z, pine: r() < 0.22 });
+    k++;
+  }
+  // 后院边界（每块地背后那条线）上隔一段一棵
+  const zb = lot.side < 0 ? lot.z0 + 0.8 : lot.z1 - 0.8;
+  for (let x = lot.x - lot.w / 2 + 3; x < lot.x + lot.w / 2 - 2; x += 8 + r() * 4) {
+    if (r() < 0.55 && treeSpotFree(x, zb, 2.4)) YARD_TREES.push({ x, z: zb, pine: r() < 0.3 });
+  }
+}
+}
+
 // ---- downtown ----------------------------------------------------------------
 function shopRow(list, face, fixed, from, depth) {
   let p = from;
@@ -370,6 +445,27 @@ PROPS.push({ t: 'hydrant', x: 122.8, z: -24 }, { t: 'hydrant', x: 217.4, z: 45 }
 // church on Main + Elm
 building({ id: 'church', kind: 'church', name: '霍金斯长老会教堂', x: 74, z: 2, w: 13, d: 24, h: 7.2, face: 'N', wall: '#efece2', roof: '#3a3a3c', steeple: true });
 AREAS.push({ k: 'lot', r: [48, -16, 64, 20] });
+
+// ---- Main St east of Washington：小镇的商业街（剧里十一偷 Eggo 的 Bradley's Big Buy 超市就在这种街上）----
+//   北边：超市 + 门前停车场；南边：一排一层的小店（录像带店、汽配、五金、冰淇淋）
+building({ id: 'bradleys', kind: 'shop', name: "Bradley's Big Buy", sign: "BRADLEY'S BIG BUY", x: 300, z: -74, w: 40, d: 24, h: 6.2, face: 'S', wall: '#d8ccae', roof: '#5a5856', signColor: '#c8282a', awning: '#b03028' });
+AREAS.push({ k: 'lot', r: [276, -61, 324, -38] }, { k: 'sidewalk', r: [278, -62.5, 322, -61] });
+[[282, -52], [288, -44], [297, -52], [309, -44], [316, -52]].forEach(([x, z], i) => PROPS.push({ t: 'car', x, z, rot: i % 2 ? 0 : Math.PI, color: (i * 3 + 2) % 8, model: i === 2 ? 'wagon' : i === 4 ? 'truck' : 'sedan' }));
+PROPS.push({ t: 'trash', x: 279, z: -63.5 }, { t: 'phone', x: 322, z: -63.5 });
+shopRow([
+  ['Hawkins Video', 11, { h: 4.4, wall: '#c8b496', awning: '#2a4a7a' }],
+  ["Rich's Auto Parts", 13, { h: 4.6, wall: '#9aa0a2' }],
+  ['Western Auto', 14, { h: 5.2, wall: '#b84a36', signColor: '#c8282a' }],
+  ['Dari-Delite', 10, { h: 4.0, wall: '#efe8d8', awning: '#c8282a', signColor: '#c8282a' }],
+  ['Hawkins Barber', 8, { h: 4.0, wall: '#d0c2a4' }],
+], 'N', -18.5, 256, 15);
+AREAS.push({ k: 'sidewalk', r: [256, -23.5, 312, -18.5] });
+for (let x = 262; x <= 310; x += 16) PROPS.push({ t: 'lamp', x, z: -21.6 });
+[[268, -26, 0], [287, -26, 0], [303, -26, 0]].forEach(([x, z, rot], i) => PROPS.push({ t: 'car', x, z, rot, color: (i * 5 + 4) % 8, model: 'sedan' }));
+// 加油站 / 修车铺（Main 和 Quarry Rd 路口）
+building({ id: 'hawkins_garage', kind: 'shop', name: 'Hawkins Auto Repair', sign: 'AUTO REPAIR', x: 352, z: -6, w: 18, d: 12, h: 4.6, face: 'N', wall: '#c9c4b6', roof: '#5a5856' });
+AREAS.push({ k: 'lot', r: [338, -22, 368, -12.5] });
+PROPS.push({ t: 'car', x: 344, z: -17, rot: Math.PI / 2, color: 5, model: 'truck' }, { t: 'car', x: 360, z: -17, rot: Math.PI / 2, color: 1, model: 'sedan' });
 
 // police station: one floor brick, flagpole, lot with the Blazer
 building({ id: 'police_station', landmark: 'police_station', kind: 'civic', name: '霍金斯警局', sign: 'HAWKINS POLICE',
@@ -521,6 +617,8 @@ poleLine('elm_n', 1, 42);
 poleLine('cherry', -1, 38, 1.6);
 poleLine('maple', 1, 38, 1.6);
 poleLine('school', -1, 40, 1.6);
+// 行道树 / 后院树（所有建筑、车道、信箱、路灯都已经定下来）
+plantTownTrees();
 
 // ===========================================================================
 //  RASTERS: road tiles, forest tiles

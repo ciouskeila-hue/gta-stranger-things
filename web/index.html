@@ -35,6 +35,9 @@
   #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #log .warn{color:#ffb44d}
   #log .err{color:#ff5a4d}
+  /* 帧率 / 绘制次数面板是调试用的：默认隐藏，F3 或 ?debug=1 打开 */
+  body:not(.dbg) #hud-tr{display:none}
+  body:not(.dbg) #log{text-shadow:0 1px 3px rgba(0,0,0,.8);color:#c9d3dc}
 
   /* ---------- start overlay ---------- */
   #start{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;

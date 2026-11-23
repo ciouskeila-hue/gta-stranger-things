@@ -73,7 +73,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.16;
+renderer.toneMappingExposure = 1.06;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -81,9 +81,10 @@ app.appendChild(renderer.domElement);
 const atmosphere = createForestAtmosphere(renderer);
 
 const scene = new THREE.Scene();
-const DAY = { sky: 0x9eafa0, fog: 0x839c98, amb: 1.4, sun: 0xfff1c4 };
+// 白天：1983 年 11 月初的下午三点多 —— 太阳低（32°），暖黄，影子长；天空偏冷的蓝灰，远处有一层薄薄的秋雾
+const DAY = { sky: 0xa8b5b8, fog: 0x9aa8ab, amb: 1.12, sun: 0xffdfb0 };
 const UD  = { sky: 0x1a0509, fog: 0x24070c, amb: 0.42, sun: 0xff3b32 };
-const DAY_SUN = new THREE.Vector3(-34, 49, -39).normalize();
+const DAY_SUN = new THREE.Vector3(-46, 34, -44).normalize();
 const NIGHT_SUN = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
 const daySky = createDaySky(DAY_SUN);
 scene.add(daySky);
@@ -92,9 +93,9 @@ const camera = new THREE.PerspectiveCamera(TP_FOV, innerWidth / innerHeight, TP_
 scene.fog = new THREE.FogExp2(DAY.fog, 0.0022);
 scene.background = new THREE.Color(DAY.sky);
 
-const hemi = new THREE.HemisphereLight(0xc4d8e7, 0x363421, DAY.amb);
+const hemi = new THREE.HemisphereLight(0xb9cbe0, 0x3a3222, DAY.amb);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(DAY.sun, 4.1);
+const sun = new THREE.DirectionalLight(DAY.sun, 3.9);
 sun.castShadow = true;
 const shadowSize = Math.min(coarsePointer ? 1536 : 2048, renderer.capabilities.maxTextureSize);
 sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -111,7 +112,7 @@ function trackSun() {
   if (sun.target.position.x === cx && sun.target.position.z === cz
       && now - lastShadowUpdate < (coarsePointer ? 125 : 80)) return;
   sun.target.position.set(cx, 0, cz);
-  sun.position.copy(sun.target.position).addScaledVector(direction, day ? 70 : 320);
+  sun.position.copy(sun.target.position).addScaledVector(direction, day ? 90 : 320);
   renderer.shadowMap.needsUpdate = true;
   lastShadowUpdate = now;
 }
@@ -227,13 +228,21 @@ addEventListener('resize', () => {
 });
 
 const logEl = document.getElementById('log');
+const DEBUG_HUD = /[?&]debug=1/.test(location.search);
 function log(msg, cls) {
   const d = document.createElement('div');
   if (cls) d.className = cls;
   d.textContent = msg;
   logEl.appendChild(d);
   while (logEl.childElementCount > 9) logEl.removeChild(logEl.firstChild);
+  // 正式画面不留一堆调试字：每条 7 秒后淡出（?debug=1 时保留）
+  if (!DEBUG_HUD) {
+    setTimeout(() => { d.style.transition = 'opacity .8s'; d.style.opacity = '0'; }, 7000);
+    setTimeout(() => d.remove(), 7900);
+  }
 }
+document.body.classList.toggle('dbg', DEBUG_HUD);
+addEventListener('keydown', e => { if (e.code === 'F3') { e.preventDefault(); document.body.classList.toggle('dbg'); } });
 
 // =========================================================================
 //  WORLD DATA
@@ -326,7 +335,7 @@ async function boot() {
   scene.add(groundCover.group);
 
   // a skirt so the horizon does not show the void past the map edge
-  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x839c98, roughness: 1 });
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x8e9c94, roughness: 1 });
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.worldW + 4000, WORLD.worldD + 4000), skirtMat);
   skirt.rotation.x = -Math.PI / 2;
   skirt.position.y = -0.6;
@@ -3888,10 +3897,10 @@ function applyPalette(p) {
   if (day) fill.position.copy(NIGHT_SUN);
   else fill.position.set(-160, 120, -140);
 
-  const half = day ? 44 : 110;
+  const half = day ? 56 : 110;
   Object.assign(sun.shadow.camera, {
     left: -half, right: half, top: half, bottom: -half,
-    near: day ? 1 : 20, far: day ? 135 : 620,
+    near: day ? 1 : 20, far: day ? 170 : 620,
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = day ? -0.00012 : -0.0006;

@@ -160,6 +160,22 @@ export async function createGroundMaterial(renderer, map, data, coverage, coarse
       vec3 farGround = mix(vec3(0.007, 0.016, 0.006), vec3(0.021, 0.043, 0.016), mossCover);
       float distanceFade = smoothstep(16.0, 72.0, length(vViewPosition));
       vec3 forestGround = mix(nearGround, farGround, distanceFade * 0.91);
+      // 镇上的草坪（不是林地、不是路 / 房子）：11 月的印第安纳 —— 草半黄半绿，一块块干枯的斑，
+      // 树下落满了褐色、橙色的叶子。底色还是地图贴图（和小地图一致），这里只加细节和斑驳
+      float lawn = (1.0 - forest) * (1.0 - paved);
+      float lumMap = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+      float isGrass = smoothstep(0.035, 0.06, diffuseColor.g - diffuseColor.b) * smoothstep(0.30, 0.18, lumMap);
+      lawn *= isGrass;
+      float dryPatch = smoothstep(0.42, 0.78, floorNoise(floorMetres * 0.085 + vec2(3.1, -7.7)) * 0.7 + carpet * 0.3);
+      float blades = floorNoise(floorMetres * 2.9) * 0.5 + floorNoise(floorMetres * 7.3 + 1.7) * 0.5;
+      vec3 lawnCol = diffuseColor.rgb * mix(0.80, 1.16, blades) * mix(0.86, 1.10, grain);
+      lawnCol = mix(lawnCol, lawnCol * vec3(1.20, 1.02, 0.66), dryPatch * 0.62);
+      // 落叶：用林地落叶贴图的亮的部分（叶片），一簇一簇的，越近越清楚
+      float leafPatch = smoothstep(0.50, 0.86, floorNoise(floorMetres * 0.23 + vec2(-4.0, 9.0)) * 0.6 + fringe * 0.4);
+      float leafMask = smoothstep(0.12, 0.30, dot(litter, vec3(0.2126, 0.7152, 0.0722))) * leafPatch;
+      vec3 leafTone = litter * vec3(1.9, 1.15, 0.62) + vec3(0.03, 0.012, 0.0);
+      lawnCol = mix(lawnCol, leafTone, leafMask * 0.55 * (1.0 - distanceFade * 0.7));
+      diffuseColor.rgb = mix(diffuseColor.rgb, lawnCol, lawn);
       diffuseColor.rgb = mix(diffuseColor.rgb, forestGround, forest);
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
@@ -167,7 +183,7 @@ export async function createGroundMaterial(renderer, map, data, coverage, coarse
       vec3 alternateNormal = texture2D(normalMap, alternateUv).xyz * 2.0 - 1.0;
       alternateNormal.xy = litterUnturn * alternateNormal.xy;
       vec3 floorNormal = mix(nearNormal, alternateNormal, textureBlend);
-      floorNormal.xy *= normalScale * forest * (1.0 - distanceFade) * mix(1.0, 0.58, mossCover);
+      floorNormal.xy *= normalScale * (forest + lawn * 0.45) * (1.0 - distanceFade) * mix(1.0, 0.58, mossCover);
       normal = normalize(tbn * floorNormal);
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
@@ -185,8 +201,8 @@ export function createDaySky(sunDirection) {
     depthWrite: false,
     depthTest: false,
     uniforms: {
-      zenith: { value: new THREE.Color(0x759ca7) },
-      horizon: { value: new THREE.Color(0xc4ccad) },
+      zenith: { value: new THREE.Color(0x6a91b4) },
+      horizon: { value: new THREE.Color(0xd6d2be) },
       sunDirection: { value: sunDirection },
     },
     vertexShader: `
