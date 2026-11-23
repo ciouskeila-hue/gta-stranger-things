@@ -2832,11 +2832,13 @@ function updateTK(dt) {
     else setTkMark(null);
   } else if (!TK.held && !TK.obj) { setTkGlow(null); setTkMark(null); }
   {
-    const n = TK.held || TK.cand;
+    // 只给“正在被举着”的人一点绿光；候选目标只用屏幕上的四角框标出来
+    // （扫描模型的材质带 emissiveMap，候选时也发光会让路人整个变绿）
+    if (TK.cand && !TK.held) paintEmissive(TK.cand, 0, 0, 0);
+    const n = TK.held;
     if (n) {
-      // 淡淡的绿色光晕，别把皮肤和衣服的贴图冲成一片青色
-      const k = TK.held ? 0.11 + 0.04 * Math.sin(TK.t * 9) : 0.05 + 0.03 * Math.sin(TK.t * 6);
-      paintEmissive(n, 0.02 * k, k, 0.3 * k);
+      const k = 0.05 + 0.02 * Math.sin(TK.t * 9);
+      paintEmissive(n, 0.01 * k, k, 0.3 * k);
     }
   }
 }
@@ -3646,8 +3648,21 @@ function updatePlayer(dt) {
   }
 
   const accel = state.onGround ? 14 : 3;
-  state.vel.x += (want.x - state.vel.x) * Math.min(1, accel * dt);
-  state.vel.z += (want.z - state.vel.z) * Math.min(1, accel * dt);
+  // 原地掉头（站着 / 慢走时要转 100° 以上）：先原地转过去（脚一只一只挪过去），转到差不多朝向
+  // 了再起步。原来一边以 400°/s 甩身子一边加速，着地的脚被拖着在地上转圈滑。跑起来时不管（保留惯性急转）。
+  let turnGate = 1;
+  if (actor && !state.fp && want.lengthSq() > 0 && !player.rag) {
+    const hs0 = Math.hypot(state.vel.x, state.vel.z);
+    let e = Math.atan2(want.x, want.z) - actor.root.rotation.y;
+    while (e > Math.PI) e -= Math.PI * 2;
+    while (e < -Math.PI) e += Math.PI * 2;
+    e = Math.abs(e);
+    if (hs0 < 1.0 && (e > 1.75 || state.turning)) state.turning = e > 0.6;
+    else state.turning = false;
+    if (state.turning) turnGate = 0.08;
+  } else state.turning = false;
+  state.vel.x += (want.x * turnGate - state.vel.x) * Math.min(1, accel * dt);
+  state.vel.z += (want.z * turnGate - state.vel.z) * Math.min(1, accel * dt);
 
   if (keys.Space && state.onGround && !down) { state.vel.y = 7.4; state.onGround = false; }
 
@@ -3765,7 +3780,11 @@ function updatePlayer(dt) {
     let d = ty - actor.root.rotation.y;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    actor.root.rotation.y += d * Math.min(1, 10 * dt);
+    // 原地掉头：限速 ~260°/s（先慢后快再慢），脚来得及踏步；平时照旧快速跟上
+    if (state.turning) {
+      const maxW = 4.5 * Math.min(1, 0.35 + Math.abs(d) / 1.2);
+      actor.root.rotation.y += Math.sign(d) * Math.min(Math.abs(d), maxW * dt, Math.abs(d) * Math.min(1, 10 * dt) + 0.4 * dt);
+    } else actor.root.rotation.y += d * Math.min(1, 10 * dt);
   }
 }
 
@@ -4768,6 +4787,7 @@ window.__game = {
   // 念力测试钩子
   get tk() { return { on: TK.on, held: TK.held ? npcs.indexOf(TK.held) : -1, obj: TK.obj ? loose.list().indexOf(TK.obj) : -1, cand: TK.cand ? npcs.indexOf(TK.cand) : -1, holdT: TK.holdT }; },
   loose: () => loose,
+  surfaceY: (x, z) => surfaceY(x, z),
   attackPress,
   toggleTK, tkClick,
   // 虚空测试钩子

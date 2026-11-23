@@ -441,6 +441,19 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
         const gd = gfn ? clamp(gl - gr, -0.3 * hipH, 0.3 * hipH) : 0;
         l.base.copy(l.anim); l.base.y += gd;
         const floor = plane + gd + ankleH * 0.9;
+        // 摆动脚的离地间隙：落地前脚还在比身体快得多地往前送（素材步幅被拉长、步频加快时最明显），
+        // 动画里它已经贴着地面了 —— 看起来是脚在地上蹭着滑进下一步。按“比身体快多少”和“还没着地”
+        // 给它留 2 cm 左右的间隙，越接近着地越小，着地时为 0（不影响锁脚）
+        if (l.animPrev && !jumped && dt > 1e-4) {
+          const hv = Math.hypot(l.anim.x - l.animPrev.x, l.anim.z - l.animPrev.z) / dt;
+          const rel = clamp((hv - Math.max(speed, 0.5) * 1.15) / 1.2, 0, 1);
+          const swing = 1 - clamp(l.contact * 1.4, 0, 1);
+          l.liftT = rel * swing * 0.045 * hk;
+        } else l.liftT = 0;
+        l.lift = (l.lift || 0) + (l.liftT - (l.lift || 0)) * dk(l.liftT > (l.lift || 0) ? 40 : 22, dt);
+        (l.animPrev || (l.animPrev = new THREE.Vector3())).copy(l.anim);
+        const clear = plane + gd + ankleH + l.lift;
+        if (l.lift > 1e-4 && l.base.y < clear) l.base.y = clear;
         l.dbg = [+(l.anim.y - plane).toFixed(3), +(floor - plane).toFixed(3)];
         if (l.base.y < floor) l.base.y = floor;
         l.aHeel.copy(l.heelOff).applyQuaternion(l.q).multiplyScalar(kS).add(l.base);
