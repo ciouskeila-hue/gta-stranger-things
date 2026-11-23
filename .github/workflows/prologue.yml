@@ -1,0 +1,76 @@
+name: prologue-test
+
+# 序章自动通关测试：真实键鼠输入，无头 Chrome（软件渲染），每段计时，收集所有报错 / 警告 / 请求失败 / 卡顿
+# 并行 6 台机器：完整通关 + 从每个检查点开始 + 跳过所有过场
+on:
+  workflow_dispatch:
+    inputs:
+      slow:
+        description: 'wait multiplier (software rendering is slow)'
+        default: '2.5'
+  push:
+    paths:
+      - 'tools/ci/**'
+      - '.github/workflows/prologue.yml'
+
+concurrency:
+  group: prologue-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    name: play ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: full,     from: intro,    skip: '0' }
+          - { label: skipcine, from: intro,    skip: '1' }
+          - { label: trial,    from: trial,    skip: '0' }
+          - { label: corridor, from: corridor, skip: '0' }
+          - { label: outside,  from: outside,  skip: '0' }
+          - { label: slope,    from: slope,    skip: '0' }
+    steps:
+      - name: start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"; nproc; free -h; google-chrome --version
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            web
+            tools/ci
+            serve.js
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: CJK fonts (Chinese subtitles in screenshots)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - name: serve
+        run: |
+          nohup node serve.js 8080 web > serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/ > /dev/null && break; sleep 1; done
+          echo "setup secs: $(( $(date +%s) - T0 ))"
+          echo "T1=$(date +%s)" >> "$GITHUB_ENV"
+      - name: playthrough (${{ matrix.label }})
+        env:
+          FROM: ${{ matrix.from }}
+          SKIPCINE: ${{ matrix.skip }}
+          SLOW: ${{ github.event.inputs.slow || '2.5' }}
+          OUT: ci-out
+          GL: swiftshader
+        run: node tools/ci/driver.js ${{ matrix.label }} tools/ci/prologue-play.js
+      - name: timing
+        if: always()
+        run: |
+          T2=$(date +%s)
+          echo "job ${{ matrix.label }}: setup $(( T1 - T0 ))s, play $(( T2 - T1 ))s, total $(( T2 - T0 ))s" | tee ci-out/timing.txt
+          echo "### ${{ matrix.label }}: setup $(( T1 - T0 ))s · play $(( T2 - T1 ))s · total $(( T2 - T0 ))s" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prologue-${{ matrix.label }}
+          path: ci-out/
+          retention-days: 7
