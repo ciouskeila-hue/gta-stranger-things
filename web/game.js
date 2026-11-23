@@ -29,6 +29,7 @@ import * as HMAP from './hawkins-map.js';
 import { buildHawkins, makeHawkinsArt, alignCheck as hawkinsAlignCheck } from './hawkins-world.js';
 import { createLooseObjects } from './tk-objects.js';
 import { warmShaders } from './shader-warm.js';
+import { LEVELS, CHAIN, hasLevel } from './level-registry.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import { loadHeroMotions, createHeroMotion, HERO_ACTIONS, setMotionCamera, setMotionAttention } from './hero-motion.js';
 import { createRagdoll } from './ragdoll.js';
@@ -4230,17 +4231,25 @@ function startPrologue(from = 'intro') {
 // =========================================================================
 //  第一幕（act1.js）：m01–m05 每关一个独立关卡，连着打；打完回到霍金斯，接 m06
 // =========================================================================
-const ACT1 = ['m01', 'm02', 'm03', 'm04', 'm05'];
-function startAct1(id = 'm01', from) {
+const ACT1 = CHAIN;
+let levelStarting = false;
+async function startAct1(id = 'm01', from) {
   if (pro && pro.active) return;
+  if (levelStarting) return;
   if (!bootReady || !scanReady) { setTimeout(() => startAct1(id, from), 300); return; }
+  if (!hasLevel(id)) { log('关卡未实现：' + id, 'warn'); return; }
+  levelStarting = true;
+  let factory;
+  try { factory = await LEVELS[id](); }
+  catch (err) { levelStarting = false; console.error('level load failed', id, err); log('关卡载入失败：' + id + ' ' + err.message, 'err'); story.busy = false; return; }
+  levelStarting = false;
   exitTK();
   if (state.void) leaveVoid(true);
   closeActionMenu(); closeHeroMenu(); closeChapters();
   story.busy = true;
   const m = missionById(id); log((m ? m.act + ' · ' + m.title : id));
   releaseGPU(scene);
-  pro = createAct1({
+  pro = factory({
     renderer, camera, keys, state, bindScanned, scanCache, createHeroMotion, mission: id, from,
     onMission(mid) { story.done.add(mid); saveStory(); },
     onExit(res) {
@@ -4258,14 +4267,14 @@ function startAct1(id = 'm01', from) {
       story.marker = nc ? { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id } : null;
       refreshObjective();
       state.showMap = true; mm.style.display = '';
-      log(res && res.completed === false ? '已退出关卡' : '第一幕完成');
+      log(res && res.completed === false ? '已退出关卡' : (missionById(id) ? missionById(id).title + ' 完成' : '关卡完成'));
     },
   });
 }
 
 async function playChapter(ch) {
   if (ch && ch.prologue) { startPrologue(); return; }
-  if (ch && ch.act1) { startAct1(ch.id); return; }
+  if (ch && (ch.act1 || hasLevel(ch.id))) { startAct1(ch.id); return; }
   if (story.busy) return;
   if (state.void) leaveVoid(true);
   // Each mission is written for one hero. If the player walked to it as someone
