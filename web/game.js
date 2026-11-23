@@ -82,7 +82,7 @@ const atmosphere = createForestAtmosphere(renderer);
 
 const scene = new THREE.Scene();
 // 白天：1983 年 11 月初的下午三点多 —— 太阳低（32°），暖黄，影子长；天空偏冷的蓝灰，远处有一层薄薄的秋雾
-const DAY = { sky: 0xa8b5b8, fog: 0x9aa8ab, amb: 1.12, sun: 0xffdfb0 };
+const DAY = { sky: 0xa8b5b8, fog: 0x9aa8ab, amb: 1.32, sun: 0xffdfb0 };
 const UD  = { sky: 0x1a0509, fog: 0x24070c, amb: 0.42, sun: 0xff3b32 };
 const DAY_SUN = new THREE.Vector3(-46, 34, -44).normalize();
 const NIGHT_SUN = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
@@ -3893,7 +3893,7 @@ function applyPalette(p) {
   scene.fog.color.setHex(p.fog);
   hemi.intensity = p.amb;
   sun.color.setHex(p.sun);
-  fill.intensity = day ? 0.36 : 0.38;
+  fill.intensity = day ? 0.52 : 0.38;   // 白天：天光从背阴面补一点，树荫里的人不会变成黑影
   if (day) fill.position.copy(NIGHT_SUN);
   else fill.position.set(-160, 120, -140);
 
@@ -4208,6 +4208,7 @@ function releaseGPU(root) {
 function startPrologue(from = 'intro') {
   if (pro && pro.active) return;
   if (!bootReady || !scanReady) { pendingPrologue = from; return; }
+  resetDynRes();
   exitTK();
   if (state.void) leaveVoid(true);
   closeActionMenu(); closeHeroMenu(); closeChapters();
@@ -4246,6 +4247,7 @@ async function startAct1(id = 'm01', from) {
   if (pro && pro.active) return;
   if (levelStarting) return;
   if (!bootReady || !scanReady) { setTimeout(() => startAct1(id, from), 300); return; }
+  resetDynRes();
   if (!hasLevel(id)) { log('关卡未实现：' + id, 'warn'); return; }
   levelStarting = true;
   let factory;
@@ -4774,7 +4776,28 @@ function frame() {
   if (state.fixedCam) { camera.position.set(...state.fixedCam.pos); camera.lookAt(...state.fixedCam.look); camera.updateMatrixWorld(); }
   if (state.void && voidFx) { updateVoid(dt); voidFx.render(camera); }
   else atmosphere.render(scene, camera, sun, daySky.visible ? 0.70 * woodlandMist : 0);
+  updateDynRes(dt);
 }
+
+// 开放世界的动态分辨率：MX250 / 核显在镇上、林子里掉到 27 帧以下时，渲染分辨率一步步降（最低 0.72 倍），
+// 帧率回到 37 以上再升回去。关卡 / 序章开始前恢复原分辨率（它们有自己的动态分辨率）
+var owDyn = { base: renderer.getPixelRatio(), p: renderer.getPixelRatio(), t: 0, n: 0, off: /[?&]dynres=0/.test(location.search) };
+window.__owDyn = owDyn;
+function setDynPR(p) {
+  owDyn.p = p; renderer.setPixelRatio(p); atmosphere.resize();
+  if (voidFx) voidFx.resize();
+}
+function updateDynRes(dt) {
+  if (owDyn.off || !state.running || gameTime < 6 || state.fixedCam) return;
+  owDyn.t += dt; owDyn.n++;
+  if (owDyn.t < 1.5) return;
+  const f = owDyn.n / owDyn.t; owDyn.t = 0; owDyn.n = 0; owDyn.fps = +f.toFixed(1);
+  let p = owDyn.p;
+  if (f < 27 && p > owDyn.base * 0.72 + 1e-3) p = Math.max(owDyn.base * 0.72, p - 0.07);
+  else if (f > 37 && p < owDyn.base - 1e-3) p = Math.min(owDyn.base, p + 0.07);
+  if (p !== owDyn.p) setDynPR(p);
+}
+function resetDynRes() { if (!owDyn) return; owDyn.t = 0; owDyn.n = 0; if (owDyn.p !== owDyn.base) setDynPR(owDyn.base); }
 
 const startEl = document.getElementById('start');
 startEl.addEventListener('click', () => {

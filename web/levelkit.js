@@ -275,7 +275,7 @@ export function createLevel(api, cfg) {
   function bakeLights() {
     const out = [];
     for (const f of S.fixtures) {
-      const col = new THREE.Color(f.color).toArray().map(v => +v.toFixed(4)), I = (f.I || 5) * (f.power ?? 1);
+      const col = new THREE.Color(f.color).toArray().map(v => +v.toFixed(4)), I = (f.I ?? 5) * (f.power ?? 1);
       if (f.lens && f.lens.geometry.parameters && f.lens.geometry.parameters.width) {
         const p = f.lens.getWorldPosition(V()), pr = f.lens.geometry.parameters;
         out.push({ type: 'area', pos: [p.x, p.y - 0.006, p.z].map(v => +v.toFixed(3)), w: pr.width, h: pr.height, rotY: f.lens.parent ? f.lens.parent.rotation.y : 0, color: col, I });
@@ -299,18 +299,18 @@ export function createLevel(api, cfg) {
       const f = sorted[i + 1], p = LG.points[i];
       if (!f) { p.intensity = 0; continue; }
       p.position.copy(f.pos); p.color.setHex(f.color); p.distance = f.dist || 0; p.decay = 2;
-      p.intensity = (f.I || 5) * (f.power ?? 1) * flick(f) * dim * (out ? (cfg.rtOut ?? 1) : (cfg.rtIn ?? 1));
+      p.intensity = (f.I ?? 5) * (f.power ?? 1) * flick(f) * dim * (out ? (cfg.rtOut ?? 1) : (cfg.rtIn ?? 1));
     }
     for (const f of S.fixtures) if (f.lens && f.lens.material.emissive) {
       const A = f.area || 0.3;
-      f.lens.material.emissiveIntensity = (f.lensE != null ? f.lensE : (f.I || 5) * (f.power ?? 1) / A) * flick(f) * dim * (f.lensGain ?? 1);
+      f.lens.material.emissiveIntensity = (f.lensE != null ? f.lensE : (f.I ?? 5) * (f.power ?? 1) / A) * flick(f) * dim * (f.lensGain ?? 1);
     }
     const ks = LG.keySpot;
     if (kf) {
       ks.position.copy(kf.pos).setY(kf.pos.y + (kf.spotUp ?? 0.25));
       if (kf.dir) ks.target.position.copy(kf.pos).add(kf.dir); else ks.target.position.set(kf.pos.x, kf.pos.y - 3, kf.pos.z + 0.001);
       ks.angle = kf.angle || 1.25; ks.penumbra = kf.penumbra ?? 1; ks.distance = kf.dist || 0; ks.decay = 2; ks.color.setHex(kf.color);
-      ks.intensity = (kf.I || 5) * (kf.power ?? 1) * flick(kf) * dim * (kf.keyGain ?? 1);
+      ks.intensity = (kf.I ?? 5) * (kf.power ?? 1) * flick(kf) * dim * (kf.keyGain ?? 1);
     } else ks.intensity = 0;
     // 阴影图只在这盏灯真的照得到镜头附近时才重画（关掉 castShadow 会重编着色器，所以只停更新）
     ks.shadow.autoUpdate = ks.intensity > 0.05 && (!kf || kf.pos.distanceToSquared(camera.position) < 24 * 24);

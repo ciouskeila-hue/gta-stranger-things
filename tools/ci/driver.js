@@ -24,6 +24,19 @@ const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}
   '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 let chromeErr = '';
 chrome.stderr.on('data', d => { if (chromeErr.length < 20000) chromeErr += d; });
+// 退出时删掉临时浏览器配置目录（以前每跑一次留 ~200 MB 在 %TEMP%，C 盘被写满过）
+let cleaned = false;
+function cleanProfile() {
+  if (cleaned) return; cleaned = true;
+  try { chrome.kill(); } catch {}
+  for (let i = 0; i < 6; i++) {
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); return; }
+    catch { const t = Date.now() + 300; while (Date.now() < t) {} }
+  }
+}
+process.on('exit', cleanProfile);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => { cleanProfile(); process.exit(130); });
+process.on('uncaughtException', e => { console.error(e); cleanProfile(); process.exit(3); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errs = [], warns = [], logs = [], netFail = [];
 const KC = {};

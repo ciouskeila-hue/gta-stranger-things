@@ -940,17 +940,41 @@ function buildFarWoods(surfaceY, coarse, atlas) {
     const u0 = cell / 4, u1 = u0 + 0.25;
     const bk = `${Math.floor(jx / FCH)},${Math.floor(jz / FCH)}`;
     let B = buckets.get(bk);
-    if (!B) { B = { pos: [], uv: [], nrm: [] }; buckets.set(bk, B); }
+    if (!B) { B = { pos: [], uv: [], nrm: [], col: [] }; buckets.set(bk, B); }
     for (const a of [HM.hash(x, z, 5) * Math.PI, HM.hash(x, z, 5) * Math.PI + Math.PI / 2]) {
       const dx = Math.cos(a) * w / 2, dz = Math.sin(a) * w / 2;
       const q = [[jx - dx, y, jz - dz], [jx + dx, y, jz + dz], [jx + dx, y + h, jz + dz], [jx - dx, y + h, jz - dz]];
       const qu = [[u0, 0], [u1, 0], [u1, 1], [u0, 1]];
-      for (const i of [0, 1, 2, 0, 2, 3]) { B.pos.push(...q[i]); B.uv.push(...qu[i]); B.nrm.push(0, 1, 0); }
+      for (const i of [0, 1, 2, 0, 2, 3]) { B.pos.push(...q[i]); B.uv.push(...qu[i]); B.nrm.push(0, 1, 0); B.col.push(1, 1, 1); }
+    }
+    count++;
+  }
+  // 镇上的行道树 / 后院树也要有远景替身：不然顺着一条长街看过去，82 m 外的树一下子全没了。
+  // 阔叶树一半是秋天的黄 / 橙 / 褐色（和近处实例树的配色一致）
+  for (const t of HM.YARD_TREES) {
+    const hue = HM.hash(t.x * 3.1, t.z * 1.7, 9);
+    const cell = t.pine ? (hue < 0.5 ? 0 : 1) : (hue < 0.5 ? 2 : 3);
+    const h = t.pine ? 15 + hue * 6 : 13 + hue * 7;
+    const w = h * (t.pine ? 0.42 : 0.66);
+    const y = surfaceY(t.x, t.z);
+    const u0 = cell / 4, u1 = u0 + 0.25;
+    const bk = `${Math.floor(t.x / FCH)},${Math.floor(t.z / FCH)}`;
+    let B = buckets.get(bk);
+    if (!B) { B = { pos: [], uv: [], nrm: [], col: [] }; buckets.set(bk, B); }
+    const autumn = !t.pine && hue > 0.42;
+    const k = autumn ? (hue - 0.42) / 0.58 : 0;
+    const c = autumn ? [1.12 + k * 0.1, 0.80 - k * 0.12, 0.48 - k * 0.1] : [0.96, 1, 0.92];
+    const a0 = hue * Math.PI;
+    for (const a of [a0, a0 + Math.PI / 2]) {
+      const dx = Math.cos(a) * w / 2, dz = Math.sin(a) * w / 2;
+      const q = [[t.x - dx, y, t.z - dz], [t.x + dx, y, t.z + dz], [t.x + dx, y + h, t.z + dz], [t.x - dx, y + h, t.z - dz]];
+      const qu = [[u0, 0], [u1, 0], [u1, 1], [u0, 1]];
+      for (const i of [0, 1, 2, 0, 2, 3]) { B.pos.push(...q[i]); B.uv.push(...qu[i]); B.nrm.push(0, 1, 0); B.col.push(...c); }
     }
     count++;
   }
   const near = { value: coarse ? 56 : 70 };
-  const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xc8ccb8 });
+  const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, color: 0xc8ccb8, vertexColors: true });
   m.onBeforeCompile = sh => {
     sh.uniforms.uFarNear = near;
     sh.fragmentShader = 'uniform float uFarNear;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -965,6 +989,7 @@ function buildFarWoods(surfaceY, coarse, atlas) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(B.nrm, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3));
     g.computeBoundingSphere();
     const c = new THREE.Mesh(g, m); c.name = 'far woods';
     mesh.add(c);
