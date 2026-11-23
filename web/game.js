@@ -4445,6 +4445,8 @@ function frame() {
   updateMist(dt);
   updateHUD(dt);
   daySky.position.copy(camera.position);
+  // 调试 / 截图：固定机位（state.fixedCam = { pos, look }）
+  if (state.fixedCam) { camera.position.set(...state.fixedCam.pos); camera.lookAt(...state.fixedCam.look); camera.updateMatrixWorld(); }
   if (state.void && voidFx) { updateVoid(dt); voidFx.render(camera); }
   else atmosphere.render(scene, camera, sun, daySky.visible ? 0.70 * woodlandMist : 0);
 }
