@@ -37,7 +37,7 @@ export const HEROES = {
     id: 'eleven', name: '十一', full: '十一', scan: 'eleven',
     look: { skin: 0xd6b795, hair: 0x584033, shirt: 0x6a4a6b, pants: 0x30343c, shoe: 0x1e1b19 },
     color: '#ff7a6b', voice: 'small',
-    blurb: '话不多。V 念力，连按两下 V 进入虚空（心灵感应）。',
+    blurb: '话不多。左键念力（举起人或物件，再按抛出），连按两下 V 进入虚空（心灵感应）。',
     home: { x: -180, z: -110 },
   },
   nancy: {

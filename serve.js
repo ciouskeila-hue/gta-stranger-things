@@ -22,6 +22,17 @@ const MIME = {
 
 http.createServer((req, res) => {
   let rel = decodeURIComponent(req.url.split('?')[0]);
+  if (rel === '/__clientlog') {
+    let body = '';
+    req.on('data', c => { if (body.length < 20000) body += c; });
+    req.on('end', () => {
+      const line = `${new Date().toISOString()} ${req.socket.remoteAddress} ${body}\n`;
+      console.log('[client] ' + line.trim());
+      fs.appendFile(path.join(__dirname, 'client.log'), line, () => {});
+      res.writeHead(204); res.end();
+    });
+    return;
+  }
   if (rel === '/') rel = '/index.html';
   const full = path.join(ROOT, rel);
   if (!full.startsWith(ROOT)) { res.writeHead(403); res.end('forbidden'); return; }

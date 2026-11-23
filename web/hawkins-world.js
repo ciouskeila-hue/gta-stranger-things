@@ -595,6 +595,7 @@ export function buildHawkins(scene, opts) {
   const carModels = new Map();
   const carGeoOf = m => { if (!carModels.has(m)) carModels.set(m, carGeo(m)); return carModels.get(m); };
   const instCars = new Map();   // model -> [{x,z,rot,color}]
+  const loose = [];             // 念力物件：{kind,x,z,rot}
   const mb = C('#3a3d40'), wood = C('#6b5238'), pole = C('#5a4a3a'), green = C('#2e3a32');
   for (const p of HM.PROPS) {
     const y = p.x != null ? surfaceY(p.x, p.z) : 0;
@@ -608,10 +609,8 @@ export function buildHawkins(scene, opts) {
         collideRot(p.x, p.z, g.L, g.W, p.rot || 0, model === 'bus' ? 3 : 1.5);
         break;
       }
-      case 'mailbox':
-        A('paint').add(UNIT_BOX, mat(p.x, y + 0.5, p.z, p.rot, 0.1, 1.0, 0.1), wood);
-        A('paint').add(UNIT_BOX, mat(p.x, y + 1.08, p.z, p.rot, 0.24, 0.24, 0.5), mb);
-        A('paint').add(UNIT_BOX, mat(p.x + 0.13, y + 1.16, p.z, p.rot, 0.03, 0.14, 0.05), C('#b02a20'));
+      case 'mailbox':   // 念力能举起的散落物件：交给 tk-objects.js（game.js 建）
+        loose.push({ kind: 'mailbox', x: p.x, z: p.z, rot: p.rot || 0 });
         break;
       case 'lamp':
         A('paint').add(UNIT_CYL6, mat(p.x, y + 2.2, p.z, 0, 0.14, 4.4, 0.14), green);
@@ -620,9 +619,7 @@ export function buildHawkins(scene, opts) {
         collide(p.x - 0.12, p.z - 0.12, p.x + 0.12, p.z + 0.12, 4.4);
         break;
       case 'bench':
-        A('paint').add(UNIT_BOX, mat(p.x, y + 0.45, p.z, p.rot, 1.8, 0.08, 0.45), wood);
-        A('paint').add(UNIT_BOX, mat(p.x, y + 0.75, p.z - 0.2 * Math.cos(p.rot), p.rot, 1.8, 0.4, 0.06), wood);
-        A('paint').add(UNIT_BOX, mat(p.x, y + 0.22, p.z, p.rot, 1.6, 0.44, 0.35), C('#2a2a2a'));
+        loose.push({ kind: 'bench', x: p.x, z: p.z, rot: p.rot || 0 });
         break;
       case 'flag':
         A('paint').add(UNIT_CYL6, mat(p.x, y + 4.5, p.z, 0, 0.1, 9, 0.1), C('#c8c8c4'));
@@ -634,8 +631,7 @@ export function buildHawkins(scene, opts) {
         A('paint').add(UNIT_CYL, mat(p.x, y + 0.35, p.z, 0, 0.28, 0.7, 0.28), C('#b8a02a'));
         break;
       case 'trash':
-        A('paint').add(UNIT_CYL, mat(p.x, y + 0.45, p.z, 0, 0.6, 0.9, 0.6), C('#3e4a3a'));
-        collide(p.x - 0.3, p.z - 0.3, p.x + 0.3, p.z + 0.3, 0.9);
+        loose.push({ kind: 'trash', x: p.x, z: p.z, rot: p.rot || 0 });
         break;
       case 'phone':
         A('paint').add(UNIT_BOX, mat(p.x, y + 1.15, p.z, 0, 0.9, 2.3, 0.9), C('#8a8f94'));
@@ -903,7 +899,7 @@ export function buildHawkins(scene, opts) {
   });
 
   return {
-    root, colliders, meshes, landmarkGroups, glbState, ready, mapArt, mapScale: MAP_S, groundArt,
+    root, colliders, meshes, landmarkGroups, glbState, ready, mapArt, mapScale: MAP_S, groundArt, loose,
     update(camera) { far.update(camera); },
     stats() { return { meshes: meshes.length, landmarks: landmarkGroups.size, colliders: colliders.length, farTrees: far.count, glb: glbState.placed.slice(), glbErrors: glbState.errors.slice() }; },
   };

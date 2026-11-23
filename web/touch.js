@@ -250,7 +250,7 @@
   tapBtn('btnHero', 'KeyR');     /* 选人菜单 */
   tapBtn('btnAct', 'KeyQ');      /* 动作菜单 */
   tapBtn('btnView', 'KeyG');     /* 第一 / 第三人称 */
-  tapBtn('btnTK', 'KeyV');       /* 念力（攻击键 = 举起 / 抛出） */
+  tapBtn('btnTK', 'KeyE');       /* 念力 = 攻击键：十一对着人或物件举起 / 抛出 */
   tapBtn('btnSkip', 'Backspace');/* 跳过过场 */
 
   /* ---------------- 开关 ---------------- */

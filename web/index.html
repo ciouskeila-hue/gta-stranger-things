@@ -268,7 +268,8 @@
       <span>N</span><span>昼夜切换</span>
       <span>M</span><span>小地图开关</span>
       <span>Q</span><span>动作（数字键选择）</span>
-      <span>V</span><span>十一：念力 · 左键举起 / 抛出</span>
+      <span>左键</span><span>十一：念力 · 对着人或物件举起 / 再按抛出</span>
+<span>V V</span><span>十一：连按两下进入虚空</span>
       <span>V V</span><span>十一：连按两下 心灵感应（虚空）</span>
       <span>G / Ctrl</span><span>第一 / 第三人称</span>
       <span>T</span><span>测试：生成 / 移除开枪的枪手</span>
@@ -284,6 +285,35 @@
 
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
+<script>
+// Boot diagnostics: show any load error on screen and report it to the dev server.
+(function () {
+  var t0 = Date.now(), first = '正在载入霍金斯…';
+  function report(kind, msg) {
+    try {
+      var el = document.getElementById('status');
+      if (el) { el.style.color = '#e06c6c'; el.textContent = kind + ': ' + msg; }
+      navigator.sendBeacon && navigator.sendBeacon('./__clientlog', JSON.stringify({ kind: kind, msg: msg, t: Date.now() - t0, ua: navigator.userAgent }));
+    } catch (e) {}
+  }
+  window.__bootReport = report;
+  window.addEventListener('error', function (e) {
+    var src = e.target && (e.target.src || e.target.href);
+    if (src && e.target !== window) report('资源载入失败', src);
+    else report('脚本错误', (e.message || e) + ' @ ' + (e.filename || '') + ':' + (e.lineno || ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason; report('载入失败', (r && (r.stack || r.message)) || String(r));
+  });
+  setTimeout(function () {
+    var el = document.getElementById('status');
+    if (el && el.textContent === first) {
+      var res = (performance.getEntriesByType('resource') || []).map(function (r) { return r.name.replace(location.origin, '') + ' ' + Math.round(r.duration) + 'ms'; });
+      report('载入超时(20秒)', '已载入 ' + res.length + ' 个文件, 最后: ' + res.slice(-4).join(' | ') + ' — 请按 Ctrl+F5 强制刷新');
+    }
+  }, 20000);
+})();
 </script>
 <script type="module" src="./game.js"></script>
 <script src="./touch.js"></script>
