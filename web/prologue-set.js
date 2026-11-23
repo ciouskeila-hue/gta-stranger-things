@@ -976,7 +976,7 @@ export function buildPrologueSet(renderer, onProgress) {
     fragmentShader: `uniform vec3 uColor; uniform float uA, uT; varying float vY; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vZ;
       void main(){ float f = pow(abs(dot(vN,vV)), 2.6);
         float n = 0.55 + 0.45 * sin(vW.x * 1.3 + uT * 0.7 + sin(vW.z * 0.8 - uT * 0.4) * 2.) * sin(vW.y * 1.9 - uT * 1.1) * sin(vW.z * 1.1 + uT * 0.5);
-        float near = smoothstep(0.4, 2.5, vZ);
+        float near = smoothstep(1.2, 6.0, vZ);
         gl_FragColor = vec4(uColor * uA * f * pow(vY, 2.2) * n * near, 1.); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
@@ -987,8 +987,8 @@ export function buildPrologueSet(renderer, onProgress) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
     m.renderOrder = 5; scene.add(m); cones.push(m); return m;
   };
-  for (const p of poles) cone(p.pos, p.aim ? p.aim.clone().sub(p.pos) : new THREE.Vector3(0, -1, -0.35), 8.5, 3.4, 0xffc890, 0.075);
-  cone(shedLamp, new THREE.Vector3(0.05, -1, 0.1), 5, 2.0, 0xffcf90, 0.08);
+  for (const p of poles) cone(p.pos, p.aim ? p.aim.clone().sub(p.pos) : new THREE.Vector3(0, -1, -0.35), 8.5, 3.4, 0xffc890, 0.05);
+  cone(shedLamp, new THREE.Vector3(0.05, -1, 0.1), 5, 2.0, 0xffcf90, 0.05);
   for (const w of wallPacks) cone(w.pos.clone().setY(2.9), new THREE.Vector3(0, -1, 0.55), 3.4, 2.1, 0xffb070, 0.06);
   const vanCones = [cone(new THREE.Vector3(), new THREE.Vector3(0, 0, 1), 20, 3.4, 0xfff0d8, 0.07), cone(new THREE.Vector3(), new THREE.Vector3(0, 0, 1), 20, 3.4, 0xfff0d8, 0.07)];
   vanCones.forEach(c => { c.visible = false; c.geometry.rotateX(0); });

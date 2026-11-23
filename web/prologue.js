@@ -744,7 +744,7 @@ export function createPrologue(api) {
           const far = ply.camCur;
           _sray.set(pv, _c.set(-vx, -vy, -vz)); _sray.near = 0.2; _sray.far = far + 0.25;
           const hits = _sray.intersectObjects(outdoorOccluders().filter(o => o.visible), false);
-          ply.rayHit = hits.length ? Math.max(0.6, hits[0].distance - 0.25) : null;
+          ply.rayHit = hits.length ? Math.max(1.05, hits[0].distance - 0.25) : null;
         }
         if (ply.rayHit != null && ply.rayHit < ply.camCur) ply.camCur = ply.rayHit;
       } else ply.rayHit = null;
@@ -904,6 +904,8 @@ export function createPrologue(api) {
     if (W.mDoorClosing && !W.strutSeated && !W.mDoorV) {
       const prev = W.mDoor;
       W.mDoor = Math.max(0, W.mDoor - dt * 0.085);
+      // 门页扫过的地方站着人：门被人顶住，不再往回关（原来会把人夹在门页和外墙之间卡死）
+      { const p = eleven.pos; for (let k = 0.15; k <= 1.2; k += 0.1) { const x = 12.4 + Math.cos(W.mDoor) * k, z = 11.25 + Math.sin(W.mDoor) * k; if (Math.hypot(p.x - x, p.z - z) < R + 0.1) { W.mDoor = prev; break; } } }
       if (prev > 0.02 && W.mDoor <= 0.02) { W.mDoor = 0; au().ev.doorShut(); P.shake = Math.max(P.shake, 0.04); }
       if (Math.random() < dt * 0.6 && W.mDoor > 0.05) au().ev.creak(1.4);
     }
@@ -1112,7 +1114,7 @@ export function createPrologue(api) {
       const wrist = () => band ? band.getWorldPosition(V()) : eleven.head(V()).add(V(-0.17, -0.48, -0.12));
       const wcam = () => wrist().add(V(-0.3, 0.3, 0.34));
       await shot({ pos: wcam, look: wrist, mm: 85, dur: 2.2, focus: 0.5, focus2: 0.5, ap: 1.6 });
-      await shot({ pos: wcam, look: wrist, look2: () => V(0.85, 1.12, -3.9), mm: 85, dur: 2.6, focus: 0.5, focus2: 4.6, ap: 1.6, ap2: 1.1 });
+      await shot({ pos: wcam, look: wrist, look2: () => V(0.85, 1.32, -3.9), mm: 85, dur: 2.6, focus: 0.5, focus2: 4.6, ap: 1.6, ap2: 1.1 });
       // 镜头沿她的手抬到齐眼（右肩后）
       const tw = tween(3.2, k => { W.sliderX = lerp(0.3, -0.42, k); });
       brenner.walkTo(-1.15, 0.22, 0.8);
@@ -1121,7 +1123,7 @@ export function createPrologue(api) {
       // 门合上，外侧锁舌一响
       await tween(0.9, k => { W.door = lerp(1.3, 0, k); });
       au().ev.doorShut(); setTimeout(() => au().ev.lockClick(), 250);
-      brenner.walkTo(-0.55, -1.35, 0.9);
+      brenner.walkTo(-1.15, -0.6, 0.9).then(() => brenner.walkTo(-0.55, -1.35, 0.9));
       await shot({ pos: V(1.8, 1.35, 1.9), look: V(-0.3, 1.0, -0.6), mm: 32, dur: 2.2 });
       brenner.faceYaw(0);
       // 布伦纳走到她能直视的位置，摊开掌心
@@ -1184,16 +1186,16 @@ export function createPrologue(api) {
       W.signSwing = 1;
       await shot({ pos: clearPos([V(3.6, 1.55, -0.25), V(5.0, 1.5, -0.25), V(6.6, 1.5, -0.3), V(3.6, 1.55, 1.3)], () => S.laundry.position), look: () => S.laundry.position, mm: 85, dur: 1.8, ap: 0.3, focus: 9.6 });
       eleven.play('stand_up');
-      // 站起来的动作原本会往前挪一点：把人跟着挪过去，脚才不会在地上滑
-      const su = eleven.motion ? eleven.motion.travelOf('stand_up') : 0, sd = eleven.motion ? eleven.motion.durOf('stand_up') : 2.6, z0 = eleven.pos.z;
-      tween(sd, k => { eleven.pos.z = z0 - su * k; });
+      // 站起来的动作原本会往前挪一点（往桌子里）：桌子就在面前，人留在椅子的位置，不往前挪
+      const sd = eleven.motion ? eleven.motion.durOf('stand_up') : 2.6;
+      void sd;
       await shot({ pos: V(-1.6, 1.2, 2.0), look: offset(eleven, 0, -0.3, 0), mm: 35, dur: 2.0 });
       await tween(0.7, k => { S.chair.position.z = lerp(0.98, 1.18, k); });
       // 布伦纳先走（下楼梯去看警报），十一跟押送员出门
       brenner.walkTo(5.2, 0.5, 1.6).then(() => brenner.walkTo(7.0, 0.0, 1.6)).then(() => brenner.show(false));
       orderly.walkTo(5.4, 0.9, 1.2);
       await wait(0.6);
-      eleven.walkTo(1.5, 0.9, 1.0).then(() => eleven.walkTo(3.6, 0.9, 1.0));
+      eleven.walkTo(1.0, 1.08, 1.0).then(() => eleven.walkTo(1.5, 0.9, 1.0)).then(() => eleven.walkTo(3.6, 0.9, 1.0));
       await shot({ pos: V(5.6, 1.6, 1.7), look: () => eleven.head(V()), mm: 35, dur: 4.2 });
       // 00.4a 转运走廊：拐角露出两个方向；押送员转身回电台
       orderly.walkTo(12.95, 0.7, 1.25);
@@ -1245,7 +1247,7 @@ export function createPrologue(api) {
     W.mDoorClosing = true; W.mDoorHeld = false;
     await wait(1.0);
     cleaner.walkTo(13.0, 2.6, 1.35).then(() => cleaner.walkTo(13.4, -4.6, 1.35)).then(() => cleaner.face(13.2, -5.5));
-    orderly.walkTo(13.0, -6.35, 1.2).then(() => orderly.faceYaw(Math.PI));
+    orderly.walkTo(13.0, -5.75, 1.2).then(() => orderly.faceYaw(Math.PI));
     objective('沿亮着灯的洗衣标牌进侧廊，去维修门');
     await until(() => eleven.pos.z > 4.5 && eleven.pos.x > 11.8);
     P.stealth = false;
@@ -1297,7 +1299,7 @@ export function createPrologue(api) {
     letterbox(true);
     await shot({ pos: V(16.1, 0.42, 29.4), pos2: V(16.5, 0.42, 30.9), look: () => eleven.pos.clone().add(V(0, 0.45, 0)), mm: 35, dur: cd * 0.55 });
     au().ev.tear(); S.rag.visible = true;
-    await shot({ pos: V(16.5, 0.42, 30.9), pos2: V(16.9, 0.6, 31.8), look: () => eleven.pos.clone().add(V(0, 0.6, 0)), mm: 35, dur: cd * 0.45 });
+    await shot({ pos: V(16.5, 0.42, 30.9), pos2: V(16.6, 0.85, 31.8), look: () => eleven.pos.clone().add(V(0, 0.6, 0)), mm: 35, dur: cd * 0.45 });
     await moving;
     letterbox(false);
     P.camMode = 'tp'; P.canMove = true; ply.camCur = null; state.yaw = Math.PI; state.pitch = -0.2;
@@ -1336,7 +1338,8 @@ export function createPrologue(api) {
       await shot({ pos: V(C.x + 0.55, -3.42, C.zMouth + 4.4), pos2: V(C.x + 0.5, -3.45, C.zMouth + 3.9), look: V(C.x + 0.1, -3.3, C.zMouth - 0.5), mm: 32, dur: 3.6, focus: 2.6, ap: 0.22 });
       P.keyOverride = null;
       // 00.7c 24 mm 沟底仰拍：车灯从涵洞顶上扫过去，管口里只剩一片黑 —— 她藏住了
-      await shot({ pos: V(C.x + 0.25, -3.58, C.zMouth - 4.9), pos2: V(C.x + 0.3, -3.52, C.zMouth - 4.4), look: V(C.x + 0.15, -1.6, C.zMouth + 0.8), mm: 24, dur: 3.8 });
+      // （机位放在沟正中、再往后退一点：两边的八字墙对称地框住管口，不会有一面墙斜着挡掉半个画面）
+      await shot({ pos: V(C.x, -3.5, C.zMouth - 6.4), pos2: V(C.x + 0.05, -3.42, C.zMouth - 5.8), look: V(C.x, -2.1, C.zMouth + 0.8), mm: 24, dur: 3.8 });
       await wait(0.3);
     });
     objective('');
@@ -1397,7 +1400,7 @@ export function createPrologue(api) {
     for (const c of cast) if (c.motion) c.motion.mixer.uncacheRoot(c.model);
     scene.clear();
     renderer.renderLists && renderer.renderLists.dispose();
-    if (window.__pro === P) delete window.__pro;
+    if (window.__pro === P) { window.__lastBlocked = P.blockedShots || []; delete window.__pro; }
     P.S = P.scene = P.post = P.bake = P.cast = null;
     camera.near = prevNear; camera.far = prevFar; camera.fov = prevFov; camera.updateProjectionMatrix();
     api.onExit && api.onExit({ completed: !skippedAll });
