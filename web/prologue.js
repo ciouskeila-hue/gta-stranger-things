@@ -67,12 +67,17 @@ export function createPrologue(api) {
     timers: [], conds: [], tweens: [], shots: null, shake: 0, log: [],
   };
   window.__pro = P;
+  // 启动分段计时（ms）：建场景 / 合并烘焙网格 / 套光照贴图 / 编着色器
+  const TM = P.timing = {}; let _tm = performance.now();
+  const tmark = k => { const n = performance.now(); TM[k] = Math.round(n - _tm); _tm = n; };
 
   // ---------------------------------------------------------------- set / post / audio
   const S = buildPrologueSet(renderer);
+  tmark('buildSet');
   const scene = S.scene;
   // 室内静态网格：合并 + 第二套 UV；有烘好的光照贴图就套上
   const BK = prepareBake(scene);
+  tmark('prepareBake');
   const lensMats = S.fixtures.filter(f => f.lens).map(f => f.lens.material);
   function bakeLights() {
     const out = [];
@@ -92,7 +97,7 @@ export function createPrologue(api) {
   let lmDone; const lmReady = new Promise(r => { lmDone = r; }); setTimeout(() => lmDone(), 9000);
   fetch('./assets/prologue/lightmap.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(meta => {
     if (!meta || meta.hash !== BK.hash) { if (meta) console.warn('prologue lightmap stale', meta.hash, BK.hash); lmDone(); return; }
-    new THREE.TextureLoader().load('./assets/prologue/lightmap_0.png?v=' + meta.stamp, tex => { P.baked = BK.applyLightmap(tex, meta); P.bakeMeta = meta; try { renderer.compile(scene, camera); } catch (e) { } lmDone(); }, undefined, () => lmDone());
+    new THREE.TextureLoader().load('./assets/prologue/lightmap_0.png?v=' + meta.stamp, tex => { const t0 = performance.now(); P.baked = BK.applyLightmap(tex, meta); P.bakeMeta = meta; TM.applyLightmap = Math.round(performance.now() - t0); const t1 = performance.now(); try { renderer.compile(scene, camera); } catch (e) { } TM.compileAfterLightmap = Math.round(performance.now() - t1); lmDone(); }, undefined, () => lmDone());
   }).catch(() => {});
   const post = createPost(renderer);
   P.S = S; P.post = post; P.scene = scene;
@@ -215,6 +220,8 @@ export function createPrologue(api) {
     head(out = new THREE.Vector3()) { return this.bones && this.bones.head ? this.bones.head.getWorldPosition(out) : out.copy(this.pos).setY(this.pos.y + 1.5); }
     update(dt) {
       if (!this.ok) return;
+      // 被念力举着 / 扔飞 / 摔在地上：位置和朝向由念力那边算，这里只推进动画
+      if (this.tk) { this.speed = 0; if (this.motion && this.vis) this.motion.update(dt, 0); return; }
       const w = this.want;
       let target = 0;
       if (w) {
@@ -382,6 +389,168 @@ export function createPrologue(api) {
     onHold(dt, c) { if (c > 0.25 && !W.flapLatched) { W.flap = Math.min(0.95, W.flap + dt * (0.5 + c)); if (W.flap > 0.62 && Math.random() < dt * 8) au().ev.fence(0.4); } },
     onRelease() { if (!W.flapLatched) au().ev.fence(0.6); },
   });
+  // ---- 任何人都能举（开放玩法）：布伦纳、值班技师、押送员、清运员。
+  //   对准人按住左键 = 把他举到半空（越蓄越高，人吓得手乱抓），松开 = 顺着视线扔出去，撞墙 / 摔地；
+  //   撑太久透支就会掉下来。在他们面前用出这种力量 = 暴露了：警报、封锁，任务失败，回到最近的检查点。
+  const PEOPLE = [brenner, tech, orderly, cleaner];
+  const PEOPLE_NAME = new Map([[brenner, '布伦纳'], [tech, '值班技师'], [orderly, '押送员'], [cleaner, '清运员']]);
+  const lifted = new Map();      // actor -> { mode: 'held' | 'fly' | 'down', c: 胯部中心, v, ax, ang, spin, yaw, t, charge }
+  const HIP = 0.95;
+  const _l1 = new THREE.Vector3(), _l2 = new THREE.Vector3(), _lq = new THREE.Quaternion(), _lq2 = new THREE.Quaternion();
+  let failing = false;
+  for (const a of PEOPLE) target('npc_' + a.key, {
+    person: a, range: 10, cone: 0.15,
+    point: o => { const L = lifted.get(a); return L ? o.copy(L.c).add(_l1.set(0, 0.35, 0)) : a.head(o).add(_l1.set(0, -0.3, 0)); },
+    onStart() { liftPerson(a); },
+    onHold(dt, c) { const L = lifted.get(a); if (L) L.charge = c; },
+    onPush() {},
+    onRelease(c, forced) { throwPerson(a, forced ? 0 : c); },
+  });
+  function liftPerson(a) {
+    const prev = lifted.get(a);
+    const c = prev ? prev.c.clone() : a.pos.clone().add(_l1.set(0, HIP, 0));
+    if (prev && prev.mode === 'down') c.y = a.pos.y + 0.45;
+    a.tk = true; a.speed = 0;
+    if (a.motion) { a.motion.cancel(); a.motion.setOverlay && a.motion.setOverlay(null); }
+    a.play('fear', { hold: true });
+    lifted.set(a, { mode: 'held', c, v: new THREE.Vector3(), ax: new THREE.Vector3(1, 0, 0), ang: 0, spin: 0, yaw: a.root.rotation.y, t: 0, charge: 0 });
+    au().ev.sting && au().ev.sting(); P.shake = Math.max(P.shake, 0.06);
+    exposed(a);
+  }
+  function throwPerson(a, c) {
+    const L = lifted.get(a); if (!L) return;
+    const dir = camera.getWorldDirection(_l1).clone();
+    const sp = c > 0.05 ? 3.5 + c * 9.5 : 0;
+    L.v.copy(dir).multiplyScalar(sp); L.v.y += sp > 0 ? 1.6 + c * 2.2 : 0;
+    L.ax.crossVectors(_l2.set(0, 1, 0), dir.setY(0).normalize()); if (L.ax.lengthSq() < 1e-6) L.ax.set(1, 0, 0); L.ax.normalize();
+    L.spin = sp > 0 ? (2.5 + c * 5) * (Math.random() < 0.5 ? 1 : 0.7) : 0.6;
+    L.mode = 'fly'; L.t = 0;
+  }
+  function placeLifted(a, L) {
+    _lq.setFromAxisAngle(_l1.set(0, 1, 0), L.yaw);
+    _lq2.setFromAxisAngle(L.ax, L.ang);
+    a.root.quaternion.copy(_lq2).multiply(_lq);
+    a.root.position.copy(L.c).sub(_l2.set(0, HIP, 0).applyQuaternion(_lq2));
+  }
+  function updateLifted(dt) {
+    for (const [a, L] of lifted) {
+      L.t += dt;
+      if (L.mode === 'held') {
+        // 托举点：她面前 2.6 m、视线方向；越蓄越高，有点晃
+        const f = camera.getWorldDirection(_l1); f.y = 0; f.normalize();
+        const tx = eleven.pos.x + f.x * 2.6, tz = eleven.pos.z + f.z * 2.6;
+        const ty = groundY(tx, tz) + HIP + 0.35 + L.charge * 0.95 + Math.sin(L.t * 2.1) * 0.05;
+        const k = 1 - Math.exp(-dt * 2.6);
+        L.c.x += (tx - L.c.x) * k; L.c.z += (tz - L.c.z) * k; L.c.y += (ty - L.c.y) * k;
+        collide(L.c);
+        L.ang = Math.sin(L.t * 1.7) * 0.12; L.ax.set(Math.cos(L.yaw), 0, -Math.sin(L.yaw));
+        L.yaw += Math.sin(L.t * 0.8) * dt * 0.6;
+        placeLifted(a, L);
+      } else if (L.mode === 'fly') {
+        // 分小步走（每步不超过 6 cm），扔得快也不会一帧穿过 20 cm 厚的墙
+        const n = Math.min(12, Math.max(1, Math.ceil(L.v.length() * dt / 0.06)));
+        const h = dt / n;
+        let hitWall = false;
+        for (let s = 0; s < n; s++) {
+          L.v.y -= 9.8 * h;
+          L.c.addScaledVector(L.v, h);
+          _l2.copy(L.c); collide(L.c);
+          if (Math.hypot(L.c.x - _l2.x, L.c.z - _l2.z) > 1e-4) {     // 撞墙：反弹一点，闷响，镜头一震
+            const hv = Math.hypot(L.v.x, L.v.z);
+            if (hv > 2 && !hitWall) { au().ev.thud(); P.shake = Math.max(P.shake, Math.min(0.12, hv * 0.012)); }
+            L.v.x *= -0.25; L.v.z *= -0.25; L.spin *= 0.6; hitWall = true;
+          }
+        }
+        L.ang += L.spin * dt;
+        const gy = groundY(L.c.x, L.c.z);
+        if (L.c.y - HIP * Math.max(0.3, Math.cos(L.ang)) <= gy && L.v.y <= 0) {
+          const imp = L.v.length();
+          if (imp > 2.5) { au().ev.thud(); P.shake = Math.max(P.shake, Math.min(0.14, imp * 0.012)); }
+          L.mode = 'down'; L.t = 0; L.ang = 0;
+          a.root.quaternion.setFromAxisAngle(_l1.set(0, 1, 0), L.yaw + (Math.random() - 0.5) * 0.8);
+          a.root.position.set(L.c.x, gy, L.c.z);
+          L.c.set(L.c.x, gy + 0.3, L.c.z);
+          a.play(imp > 3 ? 'knocked' : 'slump', { hold: true, instant: true });
+          L.landed = imp;
+        } else placeLifted(a, L);
+      }
+    }
+  }
+  // 暴露：被举起来的那一刻就有人看见了（技师在观察窗后、监控、电台）。落地或举着超过 5 秒 → 任务失败
+  function exposed(a) {
+    if (failing || P.exposed) return;
+    P.exposed = { who: a, t: 0, ep: P.epoch };
+  }
+  function updateExposed(dt) {
+    const E = P.exposed;
+    if (!E || failing || E.ep !== P.epoch) return;
+    E.t += dt;
+    const L = lifted.get(E.who);
+    if ((L && L.mode === 'down' && L.t > 1.6) || E.t > 6) missionFail(E.who);
+  }
+  async function missionFail(a) {
+    if (failing) return;
+    failing = true; P.caught = true;
+    const ep = P.epoch;
+    const name = PEOPLE_NAME.get(a) || '他';
+    if (TK.holding) tkRelease(true);
+    P.canMove = false; TK.allowed = false;
+    W.red = 0.55; au().ev.radio();
+    const lines = {
+      '布伦纳': ['值班技师（内线）', '她把布伦纳博士举起来了！镇静剂！快！'],
+      '值班技师': ['电台', '观察室出事了！封锁 A 区！'],
+      '押送员': ['电台', '服务走廊有情况！十一失控了，封锁所有门！'],
+      '清运员': ['电台', '洗衣间那边——是她！别让她出去！'],
+    }[name] || ['电台', '封锁所有出口！'];
+    showSub(lines[0], lines[1]);
+    await new Promise(r => setTimeout(r, 1900));
+    if (P.epoch !== ep) { failing = false; return; }
+    fade(true, 700);
+    await new Promise(r => setTimeout(r, 800));
+    hideSub();
+    el.date.innerHTML = '任务失败<br><span style="font-size:15px;letter-spacing:2px;color:#b9c2c8">你在他们面前用了能力 — 实验室封锁了</span>';
+    el.date.style.opacity = '1';
+    await new Promise(r => setTimeout(r, 2600));
+    el.date.style.opacity = '0';
+    if (P.epoch !== ep) { failing = false; return; }
+    const cp = P.phase === '00B' ? 'trial' : P.cp;
+    restartFrom(cp);
+  }
+  P.lifted = () => [...lifted].map(([a, L]) => ({ who: PEOPLE_NAME.get(a), mode: L.mode, c: L.c.toArray().map(v => +v.toFixed(2)), landed: L.landed && +L.landed.toFixed(1) }));
+  function resetPeople() {
+    for (const a of PEOPLE) { a.tk = false; a.root.rotation.x = 0; a.root.rotation.z = 0; a._losT = 0; if (a.motion && lifted.has(a)) a.motion.cancel(); }
+    lifted.clear(); P.exposed = null; failing = false; W.red = 0;
+  }
+  // 视线检查：从镜头射到人胸口，中间先碰到不透明的场景网格（墙、门、柜子、观察窗）就算挡住。
+  // 每人每 0.15 秒查一次。桌子比胸口低，挡不住。
+  let occl = null;
+  const _ray = new THREE.Raycaster();
+  function occluders() {
+    if (occl) return occl;
+    occl = [];
+    const roots = new Set(cast.map(c => c.root));
+    scene.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || !o.visible) return;
+      for (let p = o; p; p = p.parent) if (roots.has(p)) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.depthWrite === false) return;            // 雨、体积光锥、贴花
+      if (m.transparent && m.opacity < 0.12) return;
+      occl.push(o);
+    });
+    return occl;
+  }
+  function personVisible(a, dt) {
+    a._losT = (a._losT || 0) - dt;
+    if (a._losT > 0) return a._los;
+    a._losT = 0.15;
+    const to = lifted.has(a) ? _l1.copy(lifted.get(a).c) : a.head(_l1).add(_l2.set(0, -0.3, 0));
+    const from = camera.position;
+    const dir = _l2.subVectors(to, from); const d = dir.length(); dir.divideScalar(d || 1);
+    _ray.set(from, dir); _ray.far = Math.max(0, d - 0.35);
+    const hit = _ray.intersectObjects(occluders(), false);
+    a._los = hit.length === 0;
+    return a._los;
+  }
 
   // ---------------------------------------------------------------- 碰撞 / 地面
   const R = 0.22;
@@ -490,10 +659,15 @@ export function createPrologue(api) {
       ply.camDist += (want - ply.camDist) * Math.min(1, dt * 2);
       const H = eleven.headH * 0.93;
       const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
-      const pv = _b.set(p.x + rx * 0.36, p.y + H, p.z + rz * 0.36);
+      const blockers = S.solids.concat(dynSolids());
+      const inBlock = (x, z, m) => { for (const s of blockers) if (x > s[0] - m && x < s[2] + m && z > s[1] - m && z < s[3] + m) return true; return false; };
+      // 过肩支点本身也不能在墙里（贴着墙站时右肩外侧 0.36 m 可能已经是墙了）：往头那边收
+      let side = 0.36;
+      for (let k = 0; k < 4 && inBlock(p.x + rx * side, p.z + rz * side, 0.12); k++) side *= 0.45;
+      if (inBlock(p.x + rx * side, p.z + rz * side, 0.12)) side = 0;
+      const pv = _b.set(p.x + rx * side, p.y + H, p.z + rz * side);
       const cp = Math.cos(state.pitch), vx = -Math.sin(state.yaw) * cp, vy = Math.sin(state.pitch), vz = -Math.cos(state.yaw) * cp;
       let d = ply.camCur == null ? ply.camDist : ply.camDist;
-      const blockers = S.solids.concat(dynSolids());
       for (let k = 0; k < 14; k++) {
         // 沿着镜头杆子采样几个点（不只是末端）：门页、货板这些薄东西也挡得住
         let hit = false;
@@ -760,6 +934,8 @@ export function createPrologue(api) {
     if (inAlcove()) return 0;
     const p = eleven.pos, dx = p.x - a.pos.x, dz = p.z - a.pos.z, d = Math.hypot(dx, dz);
     if (d > range) return 0;
+    // 贴到身边（1.4 m 内）：背对着也会听见 / 察觉到（拖鞋踩地、呼吸），越近越快
+    if (d < 1.4 && !segBlocked(a.pos.x, a.pos.z, p.x, p.z)) return 2.2 - d;
     const yaw = a.root.rotation.y, f = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d;
     if (f < Math.cos(half)) return 0;
     if (segBlocked(a.pos.x, a.pos.z, p.x, p.z)) return 0;
@@ -790,6 +966,7 @@ export function createPrologue(api) {
   // ---------------------------------------------------------------- 每个检查点的世界状态
   function setupFor(cp) {
     P.cp = cp; P.sus = 0; P.caught = false; P.vanWatch = false; P.stealth = false; watchers.length = 0;
+    resetPeople();
     TK.holding = false; TK.target = null; TK.charge = 0; TK.strain = 0; TK.fatigue = 0;
     if (eleven.motion) { eleven.motion.setOverlay(null); eleven.motion.cancel(); }
     for (const t of Object.values(targets)) t.on = false;
@@ -1191,10 +1368,17 @@ export function createPrologue(api) {
       if (TK.strain > 0.82 && !TK.nose) { TK.nose = 1; }
     } else TK.strain = Math.max(0, TK.strain - dt * 0.55);
     if (nose) nose.material.opacity += ((TK.nose ? 0.92 : 0) - nose.material.opacity) * Math.min(1, dt * 2);
+    // 人也是念力目标：能看见（视线没被墙 / 门 / 观察窗挡住；桌椅这类矮东西不挡）、没在演出里
+    for (const a of PEOPLE) {
+      const t = targets['npc_' + a.key];
+      t.on = TK.allowed && !P.inCine && !failing && a.ok && a.vis && personVisible(a, dt);
+    }
     TK.cand = TK.allowed && !TK.holding ? tkPick() : TK.target;
     post.uniforms.uStrain.value = Math.pow(TK.strain, 1.1) * 0.9;
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(''); }
     for (const a of cast) if (a !== eleven) a.update(dt);
+    updateLifted(dt);
+    updateExposed(dt);
     updatePlayer(dt);
     // 念力时手抖（透支越多抖得越厉害）
     if (TK.holding && eleven.bones) for (const b of [eleven.bones.forearmL, eleven.bones.forearmR]) if (b) { const k = 0.01 + TK.strain * 0.05; b.rotateX((Math.random() - 0.5) * k); b.rotateZ((Math.random() - 0.5) * k); }
@@ -1227,9 +1411,11 @@ export function createPrologue(api) {
     cast: Object.fromEntries(Object.entries(P.cast).map(([k, a]) => [k, { ok: a.ok, vis: a.vis, pos: a.pos.toArray().map(v => +v.toFixed(2)), motion: !!a.motion }])),
   });
 
+  tmark('actorsAndUI');
   setupFor(api.from || 'intro');
   // 先把所有着色器编好（开场第一秒不卡）
   try { scene.updateMatrixWorld(true); renderer.compile(scene, camera); } catch (e) { }
+  tmark('compileFirst');
   S.ready.then(() => {}).catch(() => {});
   runChain(api.from || 'intro');
   return P;

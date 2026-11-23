@@ -64,6 +64,10 @@ export const BODY_POSES = [
   { id: 'opendoor', url: 'motions/open_door_v1/motion-only.glb', loop: [0, 90] },
   // 钻铁丝网：蹲下 → 从网下钻过去 → 站起来（5.3 秒，前进 1.17 m）
   { id: 'crawl',    url: 'motions/crawl_fence_v1/motion-only.glb', loop: [0, 128] },
+  // 被念力扔出去摔在地上：stumble_fall_bike_v1 第 100 帧之后整个人躺在地上（骨盆离地 ~20 cm）
+  { id: 'knocked',  url: 'motions/stumble_fall_bike_v1/motion-only.glb', loop: [100, 144] },
+  // 被念力举着时撑不住掉下来：瘫坐在地上（telekinesis_collapse_v1 第 60 帧之后）
+  { id: 'slump',    url: 'motions/telekinesis_collapse_v1/motion-only.glb', loop: [60, 144] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false }));
 // 说话手势（只取上半身，不含头颈——头交给“看向”）：hand = 用哪只手（r / l / b 双手），
 // kind = 语气（calm 平静 / beat 打拍子 / explain 解释 / open 摊手递出 / shrug 耸肩 / point 指）

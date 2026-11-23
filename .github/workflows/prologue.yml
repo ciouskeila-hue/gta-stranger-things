@@ -26,12 +26,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: full,     from: intro,    skip: '0' }
-          - { label: skipcine, from: intro,    skip: '1' }
-          - { label: trial,    from: trial,    skip: '0' }
-          - { label: corridor, from: corridor, skip: '0' }
-          - { label: outside,  from: outside,  skip: '0' }
-          - { label: slope,    from: slope,    skip: '0' }
+          - { label: full,     from: intro,    skip: '0', steps: prologue-play.js }
+          - { label: skipcine, from: intro,    skip: '1', steps: prologue-play.js }
+          - { label: trial,    from: trial,    skip: '0', steps: prologue-play.js }
+          - { label: corridor, from: corridor, skip: '0', steps: prologue-play.js }
+          - { label: outside,  from: outside,  skip: '0', steps: prologue-play.js }
+          - { label: slope,    from: slope,    skip: '0', steps: prologue-play.js }
+          - { label: probe,    from: trial,    skip: '0', steps: prologue-probe.js }
     steps:
       - name: start clock
         run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"; nproc; free -h; google-chrome --version
@@ -61,7 +62,7 @@ jobs:
           SLOW: ${{ github.event.inputs.slow || '2.5' }}
           OUT: ci-out
           GL: swiftshader
-        run: node tools/ci/driver.js ${{ matrix.label }} tools/ci/prologue-play.js
+        run: node tools/ci/driver.js ${{ matrix.label }} tools/ci/${{ matrix.steps }}
       - name: timing
         if: always()
         run: |
