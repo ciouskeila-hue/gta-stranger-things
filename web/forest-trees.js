@@ -39,7 +39,8 @@ function plantTrees(data, sampleCover, surfaceY, blocked, nearBuilding) {
     if (!sampleCover(x, z) || blocked(x, z, 0.65)) continue;
 
     const grove = Math.sin(x * 0.061 + 1.5 * Math.sin(z * 0.033)) * Math.cos(z * 0.057);
-    const mature = sample(3) < 0.35 + 0.15 * grove && !nearBuilding(x, z, 8.5);
+    // data.treeDensity thins the woods for the much larger Hawkins layout
+    const mature = sample(3) < (0.35 + 0.15 * grove) * (data.treeDensity || 1) && !nearBuilding(x, z, 8.5);
     const young = !mature && sample(4) < 0.16;
     if (!mature && !young && sample(5) > 0.025) continue;
     const conifer = sample(6) < 0.25 + grove * 0.19;
@@ -65,6 +66,21 @@ function plantTrees(data, sampleCover, surfaceY, blocked, nearBuilding) {
       lean: (sample(12) - 0.5) * (conifer ? 0.07 : 0.17),
     });
     if (mature) trunks.push({ x, y, z, radius: THREE.MathUtils.clamp(width * 0.046, 0.24, 0.5) });
+  }
+  // Hawkins yard / street / hedgerow trees (hawkins-map.js YARD_TREES): always
+  // a mature tree, at an exact spot, mostly broadleaf - big old maples and oaks
+  // over the lawns, the way the show's streets look.
+  for (const t of data.yardTrees || []) {
+    const sx = Math.round(t.x * 10), sz = Math.round(t.z * 10);
+    const sample = salt => random(sx, sz, salt + 40);
+    const { x, z } = t;
+    if (blocked(x, z, 1.0)) continue;
+    const type = t.pine ? TREES[sample(7) < 0.5 ? 3 : 4] : TREES[Math.floor(sample(7) * 3)];
+    const y = surfaceY(x, z);
+    const height = type.min + sample(10) * (type.max - type.min);
+    const width = height * type.width * (0.92 + sample(11) * 0.3);
+    add(type, { x, y: y - 0.045, z, yaw: sample(8) * Math.PI * 2, hue: sample(9), width, height, lean: (sample(12) - 0.5) * 0.08 });
+    trunks.push({ x, y, z, radius: THREE.MathUtils.clamp(width * 0.046, 0.24, 0.5) });
   }
   for (const unit of data.objects || []) {
     if (unit.type !== 'Unit' || unit.props?.Proto !== 'Bush') continue;
@@ -208,6 +224,11 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
           instancesOf.get(tree).push({ mesh, i });
           const shade = 0.77 + tree.hue * 0.28;
           tint.setRGB(shade * (0.86 + tree.hue * 0.16), shade, shade * (0.81 + (1 - tree.hue) * 0.20));
+          // November in Indiana: about half the broadleaf crowns have turned
+          if (part.leaves && !/fir|pine|sapling/.test(model.file) && tree.hue > 0.42) {
+            const k = (tree.hue - 0.42) / 0.58;
+            tint.setRGB(shade * (1.08 + k * 0.12), shade * (0.80 - k * 0.12), shade * (0.46 - k * 0.1));
+          }
           mesh.setColorAt(i, tint);
         }
         mesh.computeBoundingSphere();
@@ -263,12 +284,15 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
         for (const { mesh, i } of instancesOf.get(tr) || []) { mesh.setMatrixAt(i, matrix.matrix); mesh.instanceMatrix.needsUpdate = true; }
         if (done) shakes.splice(s, 1);
       }
+      // data.treeFar: the Hawkins layout hands the far woods to crossed-card
+      // impostors (hawkins-world.js), so the instanced trees can stop sooner
+      const far = data.treeFar ? (coarse ? data.treeFar * 0.8 : data.treeFar) : (coarse ? 112 : 152);
       for (const { mesh, levels, leaves } of batches) {
         const sphere = mesh.boundingSphere;
         const edge = Math.hypot(camera.position.x - sphere.center.x, camera.position.z - sphere.center.z) - sphere.radius;
-        mesh.visible = edge < (coarse ? 112 : 152);
+        mesh.visible = edge < far;
         if (!mesh.visible) continue;
-        mesh.geometry = levels[edge < (coarse ? 9 : 14) ? 0 : edge < 49 ? 1 : 2];
+        mesh.geometry = levels[edge < (coarse ? 9 : 14) ? 0 : edge < (data.treeLod1 || 49) ? 1 : 2];
         mesh.castShadow = day && edge < (leaves ? (coarse ? 19 : 30) : 40);
       }
     },

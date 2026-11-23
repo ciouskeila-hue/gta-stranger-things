@@ -1,0 +1,40 @@
+web/assets/town — Hawkins landmark building exteriors (Stranger Things S1 fan recreation, Nov 1983)
+=====================================================================================
+
+Models
+------
+All geometry in *.glb here was modelled from scratch in Blender 4.5 by the build script
+tools/blender/town/build_town.py (+ townkit.py). No third-party meshes are included.
+Shapes, proportions and details were matched by eye to publicly visible reference photos /
+screen stills of the real filming locations (references are kept OUTSIDE the repo in
+C:\Users\pc\hawkins-ref\buildings and are not redistributed):
+
+  wheeler_house          2530 Piney Wood Ln, East Point GA (1963 colonial, exterior of the Wheeler home)
+  byers_house            149 Coastline Rd, Fayetteville GA (exterior of the Byers home, S1–3)
+  police_station         45/48 Pray St, Douglasville GA (old city building used as Hawkins PD)
+  hawkins_lab            Briarcliff Building, Emory Briarcliff campus (former Georgia Mental Health Institute, 1965)
+  hawkins_lab_gate       generic DOE gate / guard booth / chain-link fence, sign after the show's HNL plate
+  hawkins_middle_school  former Patrick Henry High School, 109 S Lee St, Stockbridge GA
+  main_street_row        downtown Jackson GA (Melvald's = Jackson Drug storefront; Radio Shack, hardware, Western Union)
+  bennys_burgers         Tiffany's Kitchen, 7413 Lee Rd, Lithia Springs GA
+
+Textures
+--------
+Every texture embedded in the GLBs is generated procedurally (numpy) by townkit.py:
+brick, lap siding, 3-tab asphalt shingles, concrete grille, board-formed concrete, stucco,
+chain-link. Fine grain / grime detail is modulated with the luminance of two CC0 scans that
+already live in toolchain/tex_src:
+  concrete_block_wall  — Poly Haven, CC0 1.0  https://polyhaven.com/a/concrete_block_wall
+  garage_floor         — Poly Haven, CC0 1.0  https://polyhaven.com/a/garage_floor
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
+Sign lettering
+--------------
+Sign text ("POLICE", "HAWKINS MIDDLE SCHOOL", "MELVALD'S GENERAL STORE", "Benny's BURGERS",
+"HAWKINS NATIONAL LABORATORY" …) is converted to mesh geometry from the Windows system fonts
+Arial / Arial Black / Georgia Bold / Segoe Script (outlines only; no font files are shipped).
+
+Trademarks
+----------
+Stranger Things, Hawkins, Melvald's, Benny's Burgers etc. are the property of Netflix / 21 Laps.
+Radio Shack and Western Union names appear as period set dressing only. Fan project, non-commercial.

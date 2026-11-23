@@ -1,0 +1,933 @@
+{
+ "version": 1,
+ "note": "Hawkins landmark exteriors. Units metres; origin = front-door ground centre; front faces +Z. colliders in model space (y up).",
+ "buildings": [
+  {
+   "id": "bennys_burgers",
+   "name": "bennys_burgers",
+   "desc": "Benny's Burgers — Lithia Springs GA",
+   "file": "bennys_burgers.glb",
+   "lod1": "bennys_burgers_lod1.glb",
+   "footprint": [
+    15.2,
+    13.8
+   ],
+   "height": 6.2,
+   "bbox": {
+    "min": [
+     -6.6,
+     0.0,
+     -11.0
+    ],
+    "max": [
+     8.6,
+     6.2,
+     2.8
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      -6.0,
+      0,
+      -10.0
+     ],
+     "max": [
+      8.0,
+      3.75,
+      0
+     ]
+    },
+    {
+     "min": [
+      -6.6,
+      0,
+      0.5
+     ],
+     "max": [
+      -1.4,
+      0.75,
+      2.3
+     ]
+    }
+   ],
+   "tris": 6797,
+   "tris_lod1": 5772,
+   "bytes": 1637364,
+   "bytes_lod1": 1219980,
+   "ref": "bennys_sign.jpg",
+   "preview_cams": [
+    [
+     [
+      -1.5,
+      1.7,
+      9.5
+     ],
+     [
+      2.0,
+      2.6,
+      -2.0
+     ],
+     26
+    ],
+    [
+     [
+      -14.0,
+      4.0,
+      15.0
+     ],
+     [
+      1.0,
+      2.0,
+      -3.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "byers_house",
+   "name": "byers_house",
+   "desc": "Byers house — Fayetteville GA",
+   "file": "byers_house.glb",
+   "lod1": "byers_house_lod1.glb",
+   "footprint": [
+    13.9,
+    11.82
+   ],
+   "height": 6.2,
+   "bbox": {
+    "min": [
+     -5.95,
+     0.0,
+     -9.0
+    ],
+    "max": [
+     7.95,
+     6.2,
+     2.82
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      -5.6,
+      0,
+      -8.0
+     ],
+     "max": [
+      7.6,
+      2.85,
+      0
+     ]
+    },
+    {
+     "min": [
+      3.6,
+      0,
+      0
+     ],
+     "max": [
+      7.6,
+      2.85,
+      2.4
+     ]
+    },
+    {
+     "min": [
+      -5.6,
+      0,
+      0
+     ],
+     "max": [
+      3.6,
+      0.4,
+      2.4
+     ]
+    }
+   ],
+   "tris": 1439,
+   "tris_lod1": 755,
+   "bytes": 1157136,
+   "bytes_lod1": 743488,
+   "ref": "byers_front.jpg",
+   "preview_cams": [
+    [
+     [
+      3.0,
+      1.5,
+      24.0
+     ],
+     [
+      1.5,
+      2.0,
+      -2.0
+     ],
+     30
+    ],
+    [
+     [
+      -16.0,
+      4.0,
+      15.0
+     ],
+     [
+      1.0,
+      1.8,
+      -2.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "byers_shed",
+   "name": "byers_shed",
+   "desc": "Will's tool shed next to the Byers house",
+   "file": "byers_shed.glb",
+   "lod1": "byers_shed_lod1.glb",
+   "footprint": [
+    4.1,
+    4.1
+   ],
+   "height": 3.37,
+   "bbox": {
+    "min": [
+     -2.05,
+     0.0,
+     -3.85
+    ],
+    "max": [
+     2.05,
+     3.37,
+     0.25
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      -1.8,
+      0,
+      -3.6
+     ],
+     "max": [
+      1.8,
+      2.25,
+      -0.0
+     ]
+    }
+   ],
+   "tris": 116,
+   "tris_lod1": 106,
+   "bytes": 1061476,
+   "bytes_lod1": 695956,
+   "ref": "byers_front.jpg",
+   "preview_cams": [
+    [
+     [
+      3.5,
+      1.6,
+      7.0
+     ],
+     [
+      0.0,
+      1.2,
+      -1.8
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "hawkins_lab",
+   "name": "hawkins_lab",
+   "desc": "Hawkins National Laboratory main building — Emory Briarcliff (GMHI)",
+   "file": "hawkins_lab.glb",
+   "lod1": "hawkins_lab_lod1.glb",
+   "footprint": [
+    93.92,
+    76.8
+   ],
+   "height": 50.2,
+   "bbox": {
+    "min": [
+     -60.12,
+     0.0,
+     -64.8
+    ],
+    "max": [
+     33.8,
+     50.2,
+     12.0
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      -13.2,
+      0,
+      -64
+     ],
+     "max": [
+      13.2,
+      19.45,
+      2
+     ]
+    },
+    {
+     "min": [
+      -33,
+      0,
+      -44.2
+     ],
+     "max": [
+      33,
+      19.45,
+      -17.8
+     ]
+    },
+    {
+     "min": [
+      -60.0,
+      0,
+      -42.0
+     ],
+     "max": [
+      -33.0,
+      8.2,
+      -22.0
+     ]
+    }
+   ],
+   "tris": 7734,
+   "tris_lod1": 3158,
+   "bytes": 1376884,
+   "bytes_lod1": 766740,
+   "ref": "lab_main.png",
+   "preview_cams": [
+    [
+     [
+      0.0,
+      1.4,
+      34.0
+     ],
+     [
+      0.0,
+      11.0,
+      -5.0
+     ],
+     24
+    ],
+    [
+     [
+      -80.0,
+      45.0,
+      60.0
+     ],
+     [
+      0.0,
+      6.0,
+      -25.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "hawkins_lab_gate",
+   "name": "hawkins_lab_gate",
+   "desc": "Hawkins Lab gate, guard booth, sign, chain-link fence",
+   "file": "hawkins_lab_gate.glb",
+   "lod1": "hawkins_lab_gate_lod1.glb",
+   "footprint": [
+    80.09,
+    5.18
+   ],
+   "height": 3.3,
+   "bbox": {
+    "min": [
+     -40.04,
+     0.0,
+     -1.85
+    ],
+    "max": [
+     40.04,
+     3.3,
+     3.33
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      4.6,
+      0,
+      -1.5
+     ],
+     "max": [
+      7.6,
+      2.85,
+      1.5
+     ]
+    },
+    {
+     "min": [
+      -40.0,
+      0,
+      -0.1
+     ],
+     "max": [
+      -4.2,
+      2.5,
+      0.1
+     ]
+    },
+    {
+     "min": [
+      8.2,
+      0,
+      -0.1
+     ],
+     "max": [
+      40.0,
+      2.5,
+      0.1
+     ]
+    }
+   ],
+   "tris": 4055,
+   "tris_lod1": 3683,
+   "bytes": 873240,
+   "bytes_lod1": 505868,
+   "ref": "lab_sign.png",
+   "preview_cams": [
+    [
+     [
+      -5.0,
+      1.6,
+      16.0
+     ],
+     [
+      -1.0,
+      1.4,
+      -0.0
+     ],
+     28
+    ],
+    [
+     [
+      14.0,
+      4.5,
+      14.0
+     ],
+     [
+      0.0,
+      1.0,
+      -0.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "hawkins_middle_school",
+   "name": "hawkins_middle_school",
+   "desc": "Hawkins Middle School — Stockbridge GA (Patrick Henry HS)",
+   "file": "hawkins_middle_school.glb",
+   "lod1": "hawkins_middle_school_lod1.glb",
+   "footprint": [
+    98.55,
+    31.93
+   ],
+   "height": 11.66,
+   "bbox": {
+    "min": [
+     -50.12,
+     0.0,
+     -28.45
+    ],
+    "max": [
+     48.43,
+     11.66,
+     3.48
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      -18.0,
+      0,
+      -28.0
+     ],
+     "max": [
+      18.0,
+      11.661,
+      0
+     ]
+    },
+    {
+     "min": [
+      -50.0,
+      0,
+      -21.0
+     ],
+     "max": [
+      -18.0,
+      4.2,
+      -3.0
+     ]
+    }
+   ],
+   "tris": 4176,
+   "tris_lod1": 3476,
+   "bytes": 1531000,
+   "bytes_lod1": 1114680,
+   "ref": "school.png",
+   "preview_cams": [
+    [
+     [
+      -6.0,
+      1.6,
+      22.0
+     ],
+     [
+      2.0,
+      5.0,
+      -3.0
+     ],
+     26
+    ],
+    [
+     [
+      -40.0,
+      9.0,
+      34.0
+     ],
+     [
+      -8.0,
+      4.0,
+      -8.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "main_street_row",
+   "name": "main_street_row",
+   "desc": "Main St storefront row: RadioShack, Melvald's, Hardware, Western Union — Jackson GA",
+   "file": "main_street_row.glb",
+   "lod1": "main_street_row_lod1.glb",
+   "footprint": [
+    44.0,
+    19.69
+   ],
+   "height": 9.4,
+   "bbox": {
+    "min": [
+     -15.5,
+     0.0,
+     -18.05
+    ],
+    "max": [
+     28.5,
+     9.4,
+     1.64
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    -1.2
+   ],
+   "colliders": [
+    {
+     "min": [
+      -15.5,
+      0,
+      -18.0
+     ],
+     "max": [
+      -6.5,
+      5.2,
+      0
+     ]
+    },
+    {
+     "min": [
+      -6.5,
+      0,
+      -18.0
+     ],
+     "max": [
+      6.5,
+      8.8,
+      0
+     ]
+    },
+    {
+     "min": [
+      6.5,
+      0,
+      -18.0
+     ],
+     "max": [
+      20.5,
+      9.4,
+      0
+     ]
+    },
+    {
+     "min": [
+      20.5,
+      0,
+      -18.0
+     ],
+     "max": [
+      28.5,
+      9.0,
+      0
+     ]
+    }
+   ],
+   "tris": 11579,
+   "tris_lod1": 9975,
+   "bytes": 2282460,
+   "bytes_lod1": 1687568,
+   "ref": "melvalds.png",
+   "preview_cams": [
+    [
+     [
+      -9.0,
+      1.6,
+      6.5
+     ],
+     [
+      2.0,
+      3.0,
+      -0.0
+     ],
+     24
+    ],
+    [
+     [
+      40.0,
+      10.0,
+      26.0
+     ],
+     [
+      6.0,
+      3.0,
+      -4.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "melvalds",
+   "name": "melvalds",
+   "desc": "Melvald's General Store (single building cut from the row) — Jackson Drug, Jackson GA",
+   "file": "melvalds.glb",
+   "lod1": "melvalds_lod1.glb",
+   "footprint": [
+    13.0,
+    19.55
+   ],
+   "height": 9.4,
+   "bbox": {
+    "min": [
+     -6.5,
+     0.0,
+     -18.05
+    ],
+    "max": [
+     6.5,
+     9.4,
+     1.5
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    -1.2
+   ],
+   "colliders": [
+    {
+     "min": [
+      -6.5,
+      0,
+      -18.0
+     ],
+     "max": [
+      6.5,
+      8.8,
+      0
+     ]
+    }
+   ],
+   "tris": 6896,
+   "tris_lod1": 6196,
+   "bytes": 1601032,
+   "bytes_lod1": 1202100,
+   "ref": "melvalds.png",
+   "preview_cams": [
+    [
+     [
+      -9.0,
+      1.6,
+      6.5
+     ],
+     [
+      2.0,
+      3.0,
+      -0.0
+     ],
+     24
+    ],
+    [
+     [
+      -14.0,
+      6.0,
+      16.0
+     ],
+     [
+      0.0,
+      3.5,
+      -4.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "police_station",
+   "name": "police_station",
+   "desc": "Hawkins Police Station — Douglasville GA",
+   "file": "police_station.glb",
+   "lod1": "police_station_lod1.glb",
+   "footprint": [
+    29.26,
+    17.45
+   ],
+   "height": 9.75,
+   "bbox": {
+    "min": [
+     -20.41,
+     0.0,
+     -14.35
+    ],
+    "max": [
+     8.85,
+     9.75,
+     3.1
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      -4.5,
+      0,
+      -14.0
+     ],
+     "max": [
+      8.5,
+      5.35,
+      0
+     ]
+    },
+    {
+     "min": [
+      -19.0,
+      0,
+      -14.0
+     ],
+     "max": [
+      -4.5,
+      4.4,
+      -0.6
+     ]
+    },
+    {
+     "min": [
+      6.2,
+      0,
+      -7.2
+     ],
+     "max": [
+      8.5,
+      6.85,
+      -2.8
+     ]
+    }
+   ],
+   "tris": 6994,
+   "tris_lod1": 6830,
+   "bytes": 1929592,
+   "bytes_lod1": 1451708,
+   "ref": "police.png",
+   "preview_cams": [
+    [
+     [
+      2.0,
+      1.2,
+      21.0
+     ],
+     [
+      -3.0,
+      3.0,
+      -3.0
+     ],
+     26
+    ],
+    [
+     [
+      -28.0,
+      5.0,
+      24.0
+     ],
+     [
+      -5.0,
+      2.5,
+      -4.0
+     ],
+     30
+    ]
+   ]
+  },
+  {
+   "id": "wheeler_house",
+   "name": "wheeler_house",
+   "desc": "Wheeler house (Maple St) — East Point GA",
+   "file": "wheeler_house.glb",
+   "lod1": "wheeler_house_lod1.glb",
+   "footprint": [
+    25.63,
+    12.25
+   ],
+   "height": 8.4,
+   "bbox": {
+    "min": [
+     -11.33,
+     0.0,
+     -8.75
+    ],
+    "max": [
+     14.3,
+     8.4,
+     3.5
+    ]
+   },
+   "origin": "front-door ground center, front faces +Z",
+   "door": [
+    0.0,
+    0.0
+   ],
+   "colliders": [
+    {
+     "min": [
+      -1.8,
+      0,
+      -8.2
+     ],
+     "max": [
+      7.8,
+      5.6,
+      0
+     ]
+    },
+    {
+     "min": [
+      -9.3,
+      0,
+      -7.6
+     ],
+     "max": [
+      -1.8,
+      2.85,
+      -0.3
+     ]
+    },
+    {
+     "min": [
+      7.8,
+      0,
+      -7.4
+     ],
+     "max": [
+      13.3,
+      2.85,
+      -0.6
+     ]
+    }
+   ],
+   "tris": 2927,
+   "tris_lod1": 1561,
+   "bytes": 1181808,
+   "bytes_lod1": 739980,
+   "ref": "wheeler_household.png",
+   "preview_cams": [
+    [
+     [
+      3.2,
+      1.7,
+      21.0
+     ],
+     [
+      3.2,
+      3.4,
+      -4.0
+     ],
+     32
+    ],
+    [
+     [
+      -17.0,
+      5.5,
+      19.0
+     ],
+     [
+      2.5,
+      3.0,
+      -4.0
+     ],
+     30
+    ]
+   ]
+  }
+ ]
+}

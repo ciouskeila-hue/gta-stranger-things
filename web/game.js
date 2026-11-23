@@ -25,8 +25,10 @@ import { createForestGroundCover } from './forest-ground-cover.js';
 import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
 import { buildRoads } from './forest-roads.js';
+import * as HMAP from './hawkins-map.js';
+import { buildHawkins, makeHawkinsArt, alignCheck as hawkinsAlignCheck } from './hawkins-world.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
-import { loadHeroMotions, createHeroMotion, HERO_ACTIONS } from './hero-motion.js';
+import { loadHeroMotions, createHeroMotion, HERO_ACTIONS, setMotionCamera, setMotionAttention } from './hero-motion.js';
 import { createRagdoll } from './ragdoll.js';
 import { spawnDebris, updateDebris, debrisCount, spawnProp } from './debris.js';
 import { sfx } from './sfx.js';
@@ -42,6 +44,13 @@ import {
   attachFace, updateFace, applyGesture, voiceOf,
   computePoseAxes, setBoneDelta, addBoneDelta,
 } from './face.js';
+
+// ?legacy=1 keeps the old APK-tile overworld (assets/world/world3d.json) for
+// comparison; otherwise the town is generated from hawkins-map.js, and every
+// mission waypoint / hero home is moved onto that layout's real places.
+const LEGACY_WORLD = new URLSearchParams(location.search).get('legacy') === '1';
+let hk = null;                   // hawkins-world.js result (roads, props, landmarks, map art)
+if (!LEGACY_WORLD) HMAP.remapMissions(MISSIONS, HEROES);
 
 const EYE = 1.62;
 // 默认是慢走（真人步行约 1.4–1.8 m/s），按住 Shift 才跑。原来默认 5.2 m/s 实际是在小跑
@@ -272,7 +281,9 @@ function nearFootprint(footprints, x, z, margin) {
 
 async function boot() {
   statusEl.textContent = '读取霍金斯世界数据…';
-  const data = await fetch('./assets/world/world3d.json').then(r => r.json());
+  const data = LEGACY_WORLD
+    ? await fetch('./assets/world/world3d.json').then(r => r.json())
+    : HMAP.generateWorldData();
   Object.assign(WORLD, {
     tileM: data.tileM, cols: data.cols, rows: data.rows,
     worldW: data.worldW, worldD: data.worldD,
@@ -283,7 +294,12 @@ async function boot() {
   // The ground uses a de-redded copy (hawkins_ground.png): the 2D map paints
   // building footprints red, which reads on the ground as flat red slabs.
   // The minimap keeps the original artwork, so buildings still show there.
-  worldArt = await new Promise((res, rej) => texLoader.load(data.groundArt || data.art, res, undefined, rej));
+  // (New layout: ground colour, minimap and Z map are all drawn from
+  // hawkins-map.js, so they are the same picture of the same town.)
+  const hkArt = LEGACY_WORLD ? null : makeHawkinsArt();
+  worldArt = hkArt
+    ? new THREE.CanvasTexture(hkArt.groundArt)
+    : await new Promise((res, rej) => texLoader.load(data.groundArt || data.art, res, undefined, rej));
   worldArt.colorSpace = THREE.SRGBColorSpace;
   worldArt.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   worldArt.wrapS = worldArt.wrapT = THREE.ClampToEdgeWrapping;
@@ -316,8 +332,21 @@ async function boot() {
   statusEl.textContent = `生成 ${data.buildings.length} 栋建筑…`;
   // City roads as geometry (asphalt + centre dashes + curbs). This only
   // adds meshes on top of the road tiles; the forest ground is untouched.
-  buildRoads(scene, data);
   buildCity(data);
+  if (LEGACY_WORLD) buildRoads(scene, data);
+  else {
+    // roads, sidewalks, lots, props, landmark stand-ins / GLBs, far woods
+    hk = buildHawkins(scene, { renderer, surfaceY, coarse: coarsePointer, wallSurface, roofSurface, buildingRoot, art: hkArt });
+    statusEl.textContent = '载入霍金斯地标模型…';
+    await hk.ready;              // landmark GLBs (assets/town/manifest.json) decide their own colliders
+    for (const c of hk.colliders) {
+      const rec = { minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, h: c.h, y: c.y || surfaceY((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2) };
+      if (c.h >= 2.5 && (c.maxX - c.minX) * (c.maxZ - c.minZ) > 6) buildings.push(rec); else propBoxes.push(rec);
+      addToGrid(rec);
+    }
+    if (mapc.width / mapc.height !== WORLD.worldW / WORLD.worldD) { mapc.width = 1100; mapc.height = Math.round(1100 * WORLD.worldD / WORLD.worldW); }
+    log(`霍金斯布局：${HMAP.info().houses} 栋住宅 · ${HMAP.info().landmarks} 处地标 · ${hk.colliders.length} 个碰撞体`);
+  }
   // No water surface: every non-road tile is grass, so the lake quads that
   // used to sit on the ground are gone (buildWater removed).
   buildProps(data);
@@ -1418,7 +1447,7 @@ function buildActor(heroKey = 'mike') {
       const hints = src.userData || {};
       // 麦克的夹克袖子和衣身是一块布（pockets）：手臂动作收到一半以内
       actor.motion = createHeroMotion(mesh, src, scanned.mixamo ? 'mixamo' : 'scan',
-        { armDamp: hints.pockets ? 0.45 : 0 });
+        { armDamp: hints.pockets ? 0.45 : 0, groundY: surfaceY });
     } catch (err) {
       console.warn('hero motion retarget failed', heroKey, err);
       actor.motion = null;
@@ -1426,6 +1455,7 @@ function buildActor(heroKey = 'mike') {
   }
 }
 
+const ACTOR_HEAD = out => (actor && actor.bones && actor.bones.head ? actor.bones.head.getWorldPosition(out) : null);
 function animateActor(dt) {
   if (!actor) return;
   actor.t += dt;
@@ -1489,6 +1519,12 @@ function animateActor(dt) {
     }
   };
   if (actor.motion) {
+    // 程序化层（锁脚 / 看向 / 待机四处看）：远处的人物跳过；第一人称时不动自己的头
+    setMotionCamera(camera);
+    actor.motion.headLife = !(state.fp && !cine && !state.freecam);
+    // 第三人称自由走动：主角的头顺着镜头方向瞟；路人走近主角时会看过来（过场里都不做）
+    actor.motion.camLook = !state.fp && !cine && !state.freecam;
+    setMotionAttention(cine ? null : ACTOR_HEAD);
     actor.motion.update(dt, actor.speed);
     overlay(actor.bones);
   } else {
@@ -1716,7 +1752,7 @@ class NPC {
     // 路人也用动捕的待机 / 走 / 跑（和主角同一套素材，重定向到各自的扫描骨架）
     this.motion = null;
     if (scanned) {
-      try { this.motion = createHeroMotion(mesh, scanCache.get(scanKey).scene, 'scan', { randomPhase: true }); }
+      try { this.motion = createHeroMotion(mesh, scanCache.get(scanKey).scene, 'scan', { randomPhase: true, groundY: surfaceY }); }
       catch (err) { console.warn('npc motion retarget failed', scanKey, err); }
     }
   }
@@ -3647,12 +3683,14 @@ function drawMinimap() {
   mctx.fillStyle = 'rgba(6,10,16,.92)';
   mctx.fillRect(0, 0, W, H);
 
-  if (!drawMinimap.art) {
+  if (!hk && !drawMinimap.art) {
     const img = new Image();
     img.onload = () => { drawMinimap.art = img; };
     img.src = './assets/world/hawkins_world.png';
   }
-  const img = drawMinimap.art;
+  // new layout: the minimap is the hawkins-map.js drawing (2 px per metre),
+  // the same tables that built the 3D world, so it cannot disagree with it
+  const img = hk ? hk.mapArt : drawMinimap.art;
   const spanM = 220;                                  // metres visible across the minimap
   const pxPerM = W / spanM;
   const pxPerArt = img ? img.width / WORLD.worldW : 0;
@@ -3661,7 +3699,7 @@ function drawMinimap() {
     const srcW = spanM * pxPerArt;
     const sx = (state.pos.x + WORLD.worldW / 2) * pxPerArt - srcW / 2;
     const sy = (state.pos.z + WORLD.worldD / 2) * pxPerArt - srcW / 2;
-    mctx.imageSmoothingEnabled = false;
+    mctx.imageSmoothingEnabled = !!hk;
     mctx.drawImage(img, sx, sy, srcW, srcW, 0, 0, W, H);
   }
 
@@ -3847,7 +3885,7 @@ function makeListener(x, z, lookX, lookZ, speaker) {
   root.userData.bones = bones;
   // 过场里的对话对象也用动捕待机（说话时手势叠在上面）
   if (scanned) {
-    try { root.userData.motion = createHeroMotion(mesh, scanCache.get(key).scene, scanned.mixamo ? 'mixamo' : 'scan', { randomPhase: true }); }
+    try { root.userData.motion = createHeroMotion(mesh, scanCache.get(key).scene, scanned.mixamo ? 'mixamo' : 'scan', { randomPhase: true, groundY: surfaceY }); }
     catch (err) { console.warn('listener motion retarget failed', key, err); }
   }
   root.userData.face = attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh });
@@ -4171,6 +4209,7 @@ let mapZoom = 1, mapPanX = 0, mapPanY = 0;
 
 function loadMapArt() {
   if (mapArt) return;
+  if (hk) { mapArt = hk.mapArt; return; }
   const img = new Image();
   img.onload = () => { mapArt = img; drawMap(); };
   img.src = './assets/world/hawkins_world.png';
@@ -4200,8 +4239,18 @@ function drawMap() {
   mapctx.scale(mapZoom, mapZoom);
   mapctx.translate(-W / 2, -H / 2);
   if (mapArt) {
-    mapctx.imageSmoothingEnabled = false;
+    mapctx.imageSmoothingEnabled = !!hk;
     mapctx.drawImage(mapArt, 0, 0, W, H);
+    if (hk) {
+      // place names, drawn from the same table as the world
+      mapctx.textAlign = 'center'; mapctx.textBaseline = 'middle';
+      for (const [text, x, z, major] of HMAP.MAP_LABELS) {
+        const p = worldToMap(x, z);
+        mapctx.font = `${major ? 'bold 15px' : '12px'} "Microsoft YaHei",sans-serif`;
+        mapctx.lineWidth = 3; mapctx.strokeStyle = 'rgba(0,0,0,.75)'; mapctx.strokeText(text, p.mx, p.mz);
+        mapctx.fillStyle = major ? '#f3ead2' : 'rgba(225,230,215,.85)'; mapctx.fillText(text, p.mx, p.mz);
+      }
+    }
   } else {
     mapctx.fillStyle = '#132030';
     mapctx.fillRect(0, 0, W, H);
@@ -4368,6 +4417,7 @@ const COL_X = [0, 36, 72, 120];
 const COL_W = [36, 36, 48, 48];
 
 function areaName() {
+  if (hk) return HMAP.areaAt(state.pos.x, state.pos.z);
   const tx = state.pos.x + WORLD.worldW / 2;
   const ty = state.pos.z + WORLD.worldD / 2;
   let col = 0;
@@ -4473,6 +4523,13 @@ startEl.addEventListener('click', () => {
 // verification screenshots without touching the game loop.
 window.__game = {
   state, camera, scene, renderer,
+  // 霍金斯布局（hawkins-map.js）测试钩子：布局统计、地图/世界对齐校验、地点坐标
+  hawkinsMap: {
+    info: () => ({ ...HMAP.info(), world: hk ? hk.stats() : null }),
+    alignCheck: () => (hk ? hawkinsAlignCheck(hk, [buildingRoot]) : null),
+    places: HMAP.PLACES, map: HMAP,
+    get hk() { return hk; },
+  },
   // 念力测试钩子
   get tk() { return { on: TK.on, held: TK.held ? npcs.indexOf(TK.held) : -1, cand: TK.cand ? npcs.indexOf(TK.cand) : -1, holdT: TK.holdT }; },
   toggleTK, tkClick,

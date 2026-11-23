@@ -10,8 +10,14 @@ import * as THREE from './vendor/three.module.min.js';
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
 export function createPost(renderer) {
-  const size = new THREE.Vector2();
-  renderer.getDrawingBufferSize(size);
+  // 动态分辨率：场景画在 scale × 画布 的缓冲里（0.6–1），后期最后一遍放大到整屏（颗粒 / 扫描线按整屏算）。
+  //   帧时间平滑后超过 ~31 fps 的预算就降一档，富余就慢慢升回去。?dres=0 关掉，?rs=0.7 固定比例。
+  const qs = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+  const DYN = qs.get('dres') !== '0' && !qs.has('rs');
+  let scale = qs.has('rs') ? Math.min(1, Math.max(0.4, +qs.get('rs') || 1)) : 1;
+  const size = new THREE.Vector2(), full = new THREE.Vector2();
+  const fit = () => { renderer.getDrawingBufferSize(full); size.set(Math.max(2, Math.round(full.x * scale)), Math.max(2, Math.round(full.y * scale))); };
+  fit();
   const mk = (w, h, depth) => {
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
     if (depth) { rt.depthTexture = new THREE.DepthTexture(w, h); rt.depthTexture.type = THREE.UnsignedIntType; }
@@ -49,11 +55,12 @@ export function createPost(renderer) {
       uFocus: { value: 3 }, uAperture: { value: 0 }, uTime: { value: 0 },
       uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.06 },
       uBloom: { value: 0.55 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
+      uFull: { value: new THREE.Vector2() },
     },
     vertexShader: VERT,
     fragmentShader: /* glsl */`
       uniform sampler2D tSrc, tDepth, tBloom; uniform vec2 uRes; uniform float uNear, uFar, uFocus, uAperture, uTime;
-      uniform float uStrain, uRed, uExposure, uGrain, uBloom, uFade; uniform vec3 uTint; varying vec2 vUv;
+      uniform float uStrain, uRed, uExposure, uGrain, uBloom, uFade; uniform vec3 uTint; uniform vec2 uFull; varying vec2 vUv;
       float lin(float d){ float z = d * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       float coc(vec2 uv){ float z = lin(texture2D(tDepth, uv).r); return clamp(abs(z - uFocus) / max(z, 0.05) * uAperture, 0., 1.); }
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0., 1.); }
@@ -67,7 +74,8 @@ export function createPost(renderer) {
         // 色散：越靠边越明显
         float ca = (0.0012 + 0.004 * uStrain) * r2 * 4.;
         vec3 col;
-        if (c0 < 0.02) {
+        // 弥散圈不到一个像素就不做景深（夜景远处一大片都是这种：省掉 32 次采样）
+        if (c0 * 14. < 0.85) {
           col = vec3(texture2D(tSrc, uv + cc * ca).r, texture2D(tSrc, uv).g, texture2D(tSrc, uv - cc * ca).b);
         } else {
           // 景深：16 个点的黄金角螺旋采样，半径 = 弥散圈
@@ -98,24 +106,37 @@ export function createPost(renderer) {
         col = mix(col, col * vec3(1.35, 0.55, 0.5) + vec3(0.12, 0., 0.), uRed * (0.35 + 0.65 * smoothstep(0.05, 0.35, r2)));
         // 暗角 + 颗粒 + 扫描线
         col *= 1. - smoothstep(0.18, 0.75, r2) * (0.55 + uStrain * 0.4);
-        float n = hash(uv * uRes + fract(uTime * 7.3) * 91.7) - 0.5;
+        float n = hash(uv * uFull + fract(uTime * 7.3) * 91.7) - 0.5;
         col += n * uGrain * (1.1 - g);
-        col *= 0.985 + 0.015 * sin(uv.y * uRes.y * 1.5);
+        col *= 0.985 + 0.015 * sin(uv.y * uFull.y * 1.5);
         col = mix(col, vec3(0.), uFade);
         gl_FragColor = vec4(col, 1.);
       }`,
     depthTest: false, depthWrite: false, toneMapped: false,
   });
   const U = final.uniforms;
+  let ema = 1 / 60, tAdj = 0;
+  const realloc = () => {
+    fit();
+    main.dispose(); bloomA.dispose(); bloomB.dispose();
+    main = mk(size.x, size.y, true); bloomA = mk(size.x >> 2, size.y >> 2); bloomB = mk(size.x >> 2, size.y >> 2);
+  };
   return {
     uniforms: U,
-    resize() {
-      renderer.getDrawingBufferSize(size);
-      main.dispose(); bloomA.dispose(); bloomB.dispose();
-      main = mk(size.x, size.y, true); bloomA = mk(size.x >> 2, size.y >> 2); bloomB = mk(size.x >> 2, size.y >> 2);
-    },
+    get scale() { return scale; },
+    setScale(s) { scale = Math.min(1, Math.max(0.4, s)); realloc(); },
+    resize() { realloc(); },
     render(scene, camera, dt) {
       U.uTime.value += dt;
+      if (DYN && dt > 0) {
+        ema += (dt - ema) * 0.06; tAdj += dt;
+        if (tAdj > 1.0) {
+          let ns = scale;
+          if (ema > 1 / 31) ns = Math.max(0.6, scale - (ema > 1 / 24 ? 0.15 : 0.08));
+          else if (ema < 1 / 45 && scale < 1) ns = Math.min(1, scale + 0.05);
+          if (Math.abs(ns - scale) > 1e-3) { scale = +ns.toFixed(2); realloc(); tAdj = 0; ema = 1 / 35; }
+        }
+      }
       const prevTM = renderer.toneMapping;
       renderer.toneMapping = THREE.NoToneMapping;
       renderer.setRenderTarget(main);
@@ -128,6 +149,7 @@ export function createPost(renderer) {
       }
       U.tSrc.value = main.texture; U.tDepth.value = main.depthTexture; U.tBloom.value = bloomA.texture;
       U.uRes.value.set(size.x, size.y); U.uNear.value = camera.near; U.uFar.value = camera.far;
+      U.uFull.value.copy(full);
       pass(final, null);
       renderer.toneMapping = prevTM;
     },

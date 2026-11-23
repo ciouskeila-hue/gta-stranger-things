@@ -14,10 +14,14 @@ function woodlandRelief(x, z) {
 
 export function createForestTerrain(data, coverage) {
   const { worldW, worldD } = data;
+  // hawkins-map.js asks for a coarser grid (the world is 4x the old area) and
+  // carves the quarry pit / pond through heightOffset(x, z)
+  const step = data.terrainStep || TERRAIN_STEP;
+  const offset = typeof data.heightOffset === 'function' ? data.heightOffset : null;
   const minX = -worldW / 2;
   const minZ = -worldD / 2;
-  const columns = Math.ceil(worldW / TERRAIN_STEP);
-  const rows = Math.ceil(worldD / TERRAIN_STEP);
+  const columns = Math.ceil(worldW / step);
+  const rows = Math.ceil(worldD / step);
   const stride = columns + 1;
   const stepX = worldW / columns;
   const stepZ = worldD / rows;
@@ -63,7 +67,8 @@ export function createForestTerrain(data, coverage) {
       const vertex = row * stride + column;
       const edge = column === 0 || column === columns || row === 0 || row === rows;
       const forest = edge || flatVertices[vertex] ? 0 : coverage.sampleTerrain(x, z);
-      const height = forest > 0 ? woodlandRelief(x, z) * forest * foundationBlend(x, z) : 0;
+      let height = forest > 0 ? woodlandRelief(x, z) * forest * foundationBlend(x, z) : 0;
+      if (offset && !edge && !flatVertices[vertex]) height += offset(x, z);
       positions.setY(vertex, height);
     }
   }

@@ -14,6 +14,8 @@
 //   胯部位移按腿长比例缩放，水平前进量去掉（原地循环，前进由游戏物理负责）。
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { createLife } from './motion-life.js';
+export { setMotionCamera, setMotionLife, motionLifeOn, setMotionAttention } from './motion-life.js';
 
 const FPS = 24;
 // loop = [起始帧, 结束帧]：在 6 秒素材里搜出的姿态误差最小的一整个步态周期
@@ -63,7 +65,24 @@ export const BODY_POSES = [
   // 钻铁丝网：蹲下 → 从网下钻过去 → 站起来（5.3 秒，前进 1.17 m）
   { id: 'crawl',    url: 'motions/crawl_fence_v1/motion-only.glb', loop: [0, 128] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false }));
-const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES, ...BODY_POSES].map(a => [a.id, a])) };
+// 说话手势（只取上半身，不含头颈——头交给“看向”）：hand = 用哪只手（r / l / b 双手），
+// kind = 语气（calm 平静 / beat 打拍子 / explain 解释 / open 摊手递出 / shrug 耸肩 / point 指）
+// talk_* 是用 Uthana text-to-motion-3.0-lite 生成的 5 秒素材（站着说话的手势，素材库里原来没有）
+export const GESTURES = [
+  { id: 'g_calm',    url: 'motions/talk_calm_v1/motion-only.glb',    loop: [0, 64],  hand: 'b', kind: 'calm' },
+  { id: 'g_explain', url: 'motions/talk_explain_v1/motion-only.glb', loop: [20, 92], hand: 'r', kind: 'explain' },
+  { id: 'g_shrug',   url: 'motions/talk_shrug_v1/motion-only.glb',   loop: [10, 84], hand: 'b', kind: 'shrug', amp: 0.9 },
+  { id: 'g_beat_l',  url: 'motions/talk_beat_l_v1/motion-only.glb',  loop: [0, 76],  hand: 'l', kind: 'beat' },
+  // 素材库里的：手伸向对方（搭肩动作的前半段，按半幅播 = 递出 / 摊开的手）、往前指（争执）
+  { id: 'g_reach',   url: 'motions/hand_on_shoulder_v1/motion-only.glb', loop: [4, 40], hand: 'r', kind: 'open', amp: 0.7 },
+  { id: 'g_point',   url: 'motions/argue_point_v2/motion-only.glb',      loop: [8, 66], hand: 'r', kind: 'point', amp: 0.75 },
+].map(a => ({ ...a, oneShot: true, locomotion: false, gesture: true }));
+// 听人说话时的站姿（来回慢放，叠在待机上）：抱臂、双手在身前交叠
+export const STANCES = [
+  { id: 'st_cross', url: 'motions/idle_v2/motion-only.glb', loop: [10, 130] },
+  { id: 'st_clasp', url: 'motions/idle_v3/motion-only.glb', loop: [10, 130] },
+].map(a => ({ ...a, oneShot: true, locomotion: false, gesture: true }));
+const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES, ...BODY_POSES, ...GESTURES, ...STANCES].map(a => [a.id, a])) };
 // 上半身叠加时不碰的骨：胯、腿、脚
 const LOWER_BODY = /hip|pelvis|leg|thigh|calf|knee|foot|ball|toe/i;
 
@@ -415,6 +434,50 @@ function groundFix(out, T, targetScene, keys) {
   targetScene.updateMatrixWorld(true);
 }
 
+// 着地相位：在目标骨架上把走 / 跑循环按相位采 48 个点，脚踝离最低点不到几厘米、
+// 而且正在往后走（原地循环里着地的脚相对身体往后移）就算着地。锁脚 IK 按这条曲线决定
+// 什么时候把脚钉在地上、什么时候放开让它迈出去。
+const CONTACT_N = 48;
+function contactCurves(out, T, targetScene) {
+  const R = T.roles, up = T.basis.up, fwd = T.basis.fwd;
+  const saved = T.order.map(n => [T.bones[n], T.bones[n].position.clone(), T.bones[n].quaternion.clone()]);
+  for (const k of ['walk', 'run']) {
+    if (!out[k]) continue;
+    const mixer = new THREE.AnimationMixer(targetScene), act = mixer.clipAction(out[k].clip); act.play();
+    const H = { L: [], R: [] }, F = { L: [], R: [] };
+    for (let i = 0; i < CONTACT_N; i++) {
+      mixer.setTime(i / CONTACT_N * out[k].dur); targetScene.updateMatrixWorld(true);
+      for (const s of ['L', 'R']) { const p = wp(T.bones[R['foot' + s]]); H[s].push(p.dot(up)); F[s].push(p.dot(fwd)); }
+    }
+    act.stop(); mixer.uncacheRoot(targetScene);
+    const thr = (k === 'run' ? 0.06 : 0.04) * T.hipH / 0.95;
+    const c = {};
+    for (const s of ['L', 'R']) {
+      const lo = Math.min(...H[s]), arr = new Float32Array(CONTACT_N);
+      for (let i = 0; i < CONTACT_N; i++) {
+        const v = F[s][(i + 1) % CONTACT_N] - F[s][(i + CONTACT_N - 1) % CONTACT_N];
+        arr[i] = H[s][i] < lo + thr && v < 0.004 * T.hipH ? 1 : 0;
+      }
+      // 去掉孤立的单点抖动
+      const sm = arr.slice();
+      for (let i = 0; i < CONTACT_N; i++) { const a = arr[(i + CONTACT_N - 1) % CONTACT_N], b = arr[(i + 1) % CONTACT_N]; if (a === b && arr[i] !== a) sm[i] = a; }
+      c[s] = sm;
+    }
+    out[k].contact = c;
+    // 着地脚相对身体往后移的实际速度（中位数）：重定向后腿的比例和源骨架不同，按胯部位移算的
+    // 步幅和脚真正扫过的距离对不上（脚会滑）。播放时按这个速度匹配步频，脚底才真正不打滑。
+    const dts = out[k].dur / CONTACT_N, vs = [];
+    for (const s of ['L', 'R']) for (let i = 0; i < CONTACT_N; i++) {
+      if (!c[s][i] || !c[s][(i + 1) % CONTACT_N] || !c[s][(i + CONTACT_N - 1) % CONTACT_N]) continue;
+      vs.push(-(F[s][(i + 1) % CONTACT_N] - F[s][(i + CONTACT_N - 1) % CONTACT_N]) / (2 * dts));
+    }
+    vs.sort((a, b) => a - b);
+    if (vs.length >= 6) { const v = vs[vs.length >> 1]; if (v > 0) { out[k].footSpeed = v; out[k].footStride = v * out[k].dur; } }
+  }
+  for (const [b, p, q] of saved) { b.position.copy(p); b.quaternion.copy(q); }
+  targetScene.updateMatrixWorld(true);
+}
+
 const cache = new WeakMap();
 
 // ---------------------------------------------------------------- posture
@@ -548,10 +611,12 @@ function retargetFor(targetScene, profKey, opts) {
     try { out[k] = retargetClip(k, T, opts); }
     catch (err) { if (!ALL_DEFS[k].oneShot) throw err; console.warn('hero action retarget failed', k, err); }
   }
-  groundFix(out, T, targetScene, keys.filter(k => out[k]));
+  groundFix(out, T, targetScene, keys.filter(k => out[k] && !ALL_DEFS[k].gesture));
+  contactCurves(out, T, targetScene);
   out.posture = postureCalib(out, T, targetScene);
   out.T = T;
   out.info = { profile: profKey, hipH: T.hipH, ratio: T.hipH / sampleSource('idle').hipH,
+    contact: Object.fromEntries(['walk', 'run'].filter(k => out[k] && out[k].contact).map(k => [k, Object.fromEntries(['L', 'R'].map(s => [s, Array.from(out[k].contact[s]).join('')]))])),
     groundLift: Object.fromEntries(Object.keys(LOCOMOTION).map(k => [k, +out[k].groundLift.toFixed(4)])),
     posture: out.posture && Object.fromEntries(Object.entries(out.posture.measured).map(([k, m]) =>
       [k, { lean: +m.lean.toFixed(1), gaze: +m.gaze.toFixed(1), seg: m.seg, neck: m.neck }])) };
@@ -663,8 +728,35 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   let phase = 0;
   // 路人不能所有人同一拍晃：待机和步态从随机相位开始
   if (opts.randomPhase) { acts.idle.time = Math.random() * R.idle.dur; phase = Math.random(); }
+  // 程序化层：锁脚 IK / 倾斜 / 呼吸换重心 / 看向 / 说话手势（motion-life.js）
+  let life = null;
+  try {
+    life = createLife(model, targetScene, T, R, { gestures: GESTURES.filter(g => R[g.id]), stances: STANCES.filter(s => R[s.id]).map(s => s.id) },
+      { groundY: opts.groundY });
+    if (!life.ok) life = null;
+  } catch (err) { console.warn('motion life failed', err); life = null; }
+  const lifeSt = { speed: 0, w, phase: 0, aw: 0, ovW: 0 };
+  let startFoot = Math.random() < 0.5, strideK = 1;
   return {
-    mixer, info: { ...R.info, walk: { speed: R.walk.speed * scale, dur: R.walk.dur }, run: { speed: R.run.speed * scale, dur: R.run.dur } },
+    mixer, info: { ...R.info, walk: { speed: R.walk.speed * scale, dur: R.walk.dur, footSpeed: (R.walk.footSpeed || 0) * scale }, run: { speed: R.run.speed * scale, dur: R.run.dur, footSpeed: (R.run.footSpeed || 0) * scale } },
+    // ---- 程序化层的接口（没有时都是空操作）
+    // lookAt(Vector3 | Object3D | (out)=>Vector3 | null, { hold, delay, weight })：头 / 脖子 / 胸看过去（有转动限制和平滑）
+    lookAt(target, o) { if (life) life.lookAt(target, o); return this; },
+    // talk(秒, 台词)：按台词标点节奏触发手势、头随音节点；o.busy = 'r' | 'l' | 'b' 手里拿着东西的那只手不比划
+    talk(sec, text, o) { if (life) life.talk(sec, text, o); return this; },
+    // listen(说话人的头位置, 秒)：看着说话的人，偶尔点头、换重心、抱臂
+    listen(target, sec, o) { if (life) life.listen(target, sec, o); return this; },
+    convLookAt(target, sec) { if (life) life.convLookAt(target, sec); return this; },
+    nod(n, at, amp) { if (life) life.nod(n, at, amp); return this; },
+    gesture(id, amp, rate) { return life ? life.gesture(id, amp, rate) : false; },
+    setStance(id, amp) { return life ? life.setStance(id, amp) : false; },
+    get gestures() { return GESTURES.filter(g => R[g.id]).map(g => g.id); },
+    get life() { return life; },
+    get lifeDebug() { return life ? { ...life.debug, phase: +phase.toFixed(3), strideK: +strideK.toFixed(2) } : null; },
+    set headLife(v) { if (life) life.headLife = !!v; },
+    // 主角：头顺着镜头方向看（第三人称自由走动时由游戏每帧设置）
+    set camLook(v) { if (life) life.camLook = !!v; },
+    set ikOn(v) { if (life) life.ikOn = !!v; },
     // 测试：关掉 / 打开体态校正，量当前姿态
     set postureOn(v) { postureOn = !!v; },
     get postureOn() { return postureOn; },
@@ -721,6 +813,16 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
         if (leaving && aw < 0.02) stopAction();
       }
       // 走 → 跑的混合区间：慢走（默认 1.7 m/s）几乎纯走路动画，按住 Shift 才是跑步
+      // 起步：从站着开始走时步态相位从“双脚着地、一只脚在前”起，第一步由后脚迈出
+      // （站着时双脚被锁在地上，后脚抬起前不会被拖着滑）
+      if (w.idle > 0.92 && s > 0.12 && lifeSt.speed <= 0.12) {
+        // 哪只脚在后面就让它先离地：相位放到后脚“离地”那一帧之前一点（着地曲线里 1→0 的位置）
+        const back = life && life.backFoot ? life.backFoot() : (startFoot ? 'L' : 'R');
+        const c = R.walk.contact && R.walk.contact[back];
+        if (c) { const N = c.length; let i0 = -1; for (let i = 0; i < N; i++) if (c[i] && !c[(i + 1) % N]) { i0 = i; break; } phase = i0 >= 0 ? ((i0 - 1 + N) % N) / N : (back === 'L' ? 0.5 : 0); }
+        else phase = startFoot ? 0.5 : 0.0;
+        startFoot = !startFoot;
+      }
       const loco = smooth(0.15, 0.9, s);
       const r = smooth(2.2, 4.4, s);
       const tgt = { idle: 1 - loco, walk: loco * (1 - r), run: loco * r };
@@ -731,15 +833,22 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       // 混合步幅 → 每秒步态周期数 = 速度 / 步幅（脚底不打滑的播放速度）
       const lw = w.walk + w.run;
       const br = lw > 1e-4 ? w.run / lw : r;
-      const stride = (R.walk.stride * (1 - br) + R.run.stride * br) * scale;
+      const stride = ((R.walk.footStride || R.walk.stride) * (1 - br) + (R.run.footStride || R.run.stride) * br) * scale;
       const natural = 1 / (R.walk.dur * (1 - br) + R.run.dur * br);
-      const rate = Math.min(Math.max(s / Math.max(stride, 1e-3), natural * 0.55), natural * MAX_RATE);
+      // 比素材快的时候：一半靠加大步幅（程序化层把脚在前后方向拉远），一半靠加快步频
+      const kT = life && life.warpOK ? THREE.MathUtils.clamp(Math.sqrt(s / Math.max(stride * natural, 1e-3)), 1, 1.3) : 1;
+      strideK += (kT - strideK) * Math.min(1, dt * 6);
+      lifeSt.strideK = strideK;
+      const rate = Math.min(Math.max(s / Math.max(stride * strideK, 1e-3) * (life ? life.rateAdj : 1), natural * 0.55), natural * MAX_RATE);
       phase = (phase + rate * dt) % 1;
       acts.walk.time = phase * R.walk.dur;
       acts.run.time = phase * R.run.dur;
       for (const n in w) acts[n].setEffectiveWeight(w[n] * (1 - aw));
       if (cur) cur.setEffectiveWeight(aw);
+      if (life) life.pre();
       mixer.update(dt);
+      lifeSt.speed = s; lifeSt.phase = phase; lifeSt.aw = aw; lifeSt.ovW = ovW;
+      if (life) life.layers(dt, lifeSt);
       ovW += (ovTarget - ovW) * Math.min(1, dt * (ovTarget > ovW ? 7 : 5));
       if (ovId && ovW > 0.002) {
         const bs = ovBones[ovId];
@@ -749,6 +858,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       } else if (ovId && ovTarget === 0) { ovActs[ovId].stop(); ovId = null; ovW = 0; }
       // 单次动作（捡东西、拍照……）本身就要弯腰，校正减半；叠加姿态（念力 / 举枪）照常校正
       applyPosture(1 - aw * 0.5);
+      if (life) { lifeSt.ovW = ovW; life.post(dt, lifeSt); }
     },
   };
 }

@@ -11,6 +11,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from './vendor/addons/utils/BufferGeometryUtils.js';
 import { Stage, roundedBox, canvas, tex, normalFrom, speckle, grime, signTexture, asphaltTexture, groundTexture, concreteTextures, clockTexture } from './prologue-set.js';
 import { propMaterials, crtMonitor, rackPanel, cable, knob, toggle } from './prologue-props.js';
 import { makeLightRig } from './levelkit.js';
@@ -197,7 +198,8 @@ export function makeBike(color = 0xb02a20, opts = {}) {
 // 霍金斯警局的雪佛兰 K5 Blazer：下半截棕色、白顶、顶上警灯
 export function makePoliceCar() {
   const g = new THREE.Group();
-  const brown = new THREE.MeshStandardMaterial({ color: 0x5b3d25, roughness: 0.35, metalness: 0.35, envMapIntensity: 1.2 });
+  const brown = new THREE.MeshStandardMaterial({ color: 0xcfc3a0, roughness: 0.35, metalness: 0.3, envMapIntensity: 1.2 });   // 第一季霍普的 K5 Blazer：米黄车身 + 棕色腰线、白顶
+  const stripeM = new THREE.MeshStandardMaterial({ color: 0x4a2e1a, roughness: 0.4, metalness: 0.25, envMapIntensity: 1.0 });
   const cream = new THREE.MeshStandardMaterial({ color: 0xe8e3d4, roughness: 0.3, metalness: 0.25, envMapIntensity: 1.2 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x0a0e10, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.8 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xcfd4d4, roughness: 0.15, metalness: 1 });
@@ -205,6 +207,7 @@ export function makePoliceCar() {
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
   add(roundedBox(1.98, 0.78, 4.6, 0.08), brown, 0, 0.82, 0);
   add(roundedBox(1.9, 0.62, 2.6, 0.08), cream, 0, 1.5, -0.55);
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.02, 0.12, 4.5), stripeM, sx * 0.995, 0.6, 0);
   add(new THREE.BoxGeometry(1.86, 0.5, 0.04), glass, 0, 1.52, 0.76).rotation.x = -0.32;
   for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.03, 0.42, 2.3), glass, s * 0.955, 1.52, -0.55); }
   add(new THREE.BoxGeometry(1.7, 0.38, 0.04), glass, 0, 1.55, -1.86);
@@ -217,7 +220,7 @@ export function makePoliceCar() {
   const redM = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff1010, emissiveIntensity: 0.15 }), bluM = new THREE.MeshStandardMaterial({ color: 0x000a40, emissive: 0x1030ff, emissiveIntensity: 0.15 });
   add(roundedBox(0.45, 0.1, 0.24, 0.03), redM, -0.34, 1.95, -0.2); add(roundedBox(0.45, 0.1, 0.24, 0.03), bluM, 0.34, 1.95, -0.2);
   for (const [x, z] of [[-0.88, 1.45], [0.88, 1.45], [-0.88, -1.45], [0.88, -1.45]]) { const w = add(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 20), tire, x, 0.4, z); w.rotation.z = Math.PI / 2; const hub = add(new THREE.CylinderGeometry(0.2, 0.2, 0.31, 14), chrome, x, 0.4, z); hub.rotation.z = Math.PI / 2; }
-  const decal = signTexture([{ text: 'HAWKINS', font: 'bold 64px Arial' }, { text: 'POLICE', font: 'bold 54px Arial' }], { w: 512, h: 220, bg: '#e8e3d4', fg: '#3a2414', border: '#3a2414' });
+  const decal = signTexture([{ text: 'HAWKINS', font: 'bold 64px Arial' }, { text: 'POLICE', font: 'bold 54px Arial' }], { w: 512, h: 220, bg: '#cfc3a0', fg: '#3a2414', border: '#3a2414' });
   for (const s of [-1, 1]) { const d = add(new THREE.PlaneGeometry(0.9, 0.38), new THREE.MeshStandardMaterial({ map: decal, roughness: 0.4 }), s * 1.0, 0.9, 0.2); d.rotation.y = s * Math.PI / 2; }
   // 驾驶座车门（左，铰链在前）
   const door = new THREE.Group(); door.position.set(-0.995, 0, 0.62); g.add(door);
@@ -365,14 +368,61 @@ function room(S, x0, z0, x1, z1, h, M, holes = {}) {
   for (const [a, b, c, d] of [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]]) { const L = Math.hypot(c - a, d - b); const m = new THREE.Mesh(new THREE.BoxGeometry(L, 0.09, 0.02), M.base || M.trim || (S._baseM || (S._baseM = new THREE.MeshStandardMaterial({ color: 0x2c2a26, roughness: 0.6 })))); m.position.set((a + c) / 2, 0.045, (b + d) / 2); m.rotation.y = -Math.atan2(d - b, c - a); const nx = -(d - b) / L, nz = (c - a) / L; m.position.x += nx * 0.11; m.position.z += nz * 0.11; S.scene.add(m); }
 }
 
+// 蒂芙尼彩色玻璃灯罩的自发光贴图：琥珀 / 墨绿 / 酒红的玻璃块 + 深色铅条（车削 UV：u 绕一圈，v 沿灯罩轮廓）
+let _sgTex = null;
+function stainedGlassTex() {
+  if (_sgTex) return _sgTex;
+  const W = 512, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pal = [[226, 150, 52], [200, 120, 38], [238, 186, 90], [62, 118, 58], [44, 96, 50], [150, 40, 30], [214, 170, 70]];
+  const rows = [0, 0.16, 0.34, 0.52, 0.70, 0.86, 1];
+  for (let r = 0; r < rows.length - 1; r++) {
+    const n = 12 + r * 2, y0 = rows[r] * H, y1 = rows[r + 1] * H;
+    for (let k = 0; k < n; k++) {
+      // 中间一圈是红色花朵带，上下是琥珀，靠边一圈绿叶
+      const band = r === 2 || r === 3 ? (k % 3 === 0 ? 5 : (k % 3 === 1 ? 6 : 0)) : r === 4 ? 3 + (k % 2) : r === 5 ? 1 : (k % 2 ? 2 : 0);
+      const p = pal[band], j = 0.8 + rnd() * 0.35;
+      const x0 = k / n * W, x1 = (k + 1) / n * W;
+      const grd = g.createLinearGradient(x0, y0, x1, y1);
+      grd.addColorStop(0, `rgb(${p[0] * j | 0},${p[1] * j | 0},${p[2] * j | 0})`);
+      grd.addColorStop(1, `rgb(${p[0] * j * 0.78 | 0},${p[1] * j * 0.78 | 0},${p[2] * j * 0.78 | 0})`);
+      g.fillStyle = grd; g.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    }
+  }
+  g.strokeStyle = '#120d08'; g.lineWidth = 3.2;
+  for (let r = 0; r < rows.length - 1; r++) {
+    const n = 12 + r * 2, y0 = rows[r] * H, y1 = rows[r + 1] * H;
+    g.beginPath(); g.moveTo(0, y0); g.lineTo(W, y0); g.stroke();
+    for (let k = 0; k <= n; k++) { const x = k / n * W + (r % 2 ? W / n / 2 : 0); g.beginPath(); g.moveTo(x, y0); g.lineTo(x + (rnd() - 0.5) * 6, y1); g.stroke(); }
+  }
+  // 玻璃里的气泡和颗粒
+  for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(255,240,210,${rnd() * 0.08})`; g.fillRect(rnd() * W, rnd() * H, 2, 2); }
+  _sgTex = new THREE.CanvasTexture(c); _sgTex.colorSpace = THREE.SRGBColorSpace; _sgTex.wrapS = THREE.RepeatWrapping; _sgTex.anisotropy = 4;
+  return _sgTex;
+}
+
 // 一盏灯具（台灯 / 吊灯 / 灯泡）：发光的灯罩 + 灯位
 function lampFixture(S, pos, o = {}) {
   const shadeM = new THREE.MeshStandardMaterial({ color: o.shadeCol || 0x2a2018, emissive: o.color || 0xffc98a, emissiveIntensity: 1, roughness: 0.8, side: THREE.DoubleSide });
   let lens;
   if (o.kind === 'bulb') { lens = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), shadeM); lens.position.copy(pos); S.scene.add(lens); }
   else if (o.kind === 'pendant') {
-    lens = new THREE.Mesh(new THREE.ConeGeometry(o.r || 0.28, 0.24, 20, 1, true), shadeM); lens.position.copy(pos); S.scene.add(lens);
-    S.scene.add(tube(pos.clone().add(V3(0, 0.12, 0)), V3(pos.x, o.ceil || 2.35, pos.z), 0.006, o.cordM || new THREE.MeshStandardMaterial({ color: 0x111111 })));
+    // 70 年代牌桌上方的“蒂芙尼”彩色玻璃吊灯：车削的灯罩 + 铅条拼花的自发光贴图 + 吊链 + 吸顶盘
+    const sg = stainedGlassTex();
+    const lm = new THREE.MeshStandardMaterial({ color: 0x1a120a, emissive: 0xffffff, emissiveMap: sg, emissiveIntensity: 1, roughness: 0.35, side: THREE.DoubleSide });
+    const r = o.r || 0.28, prof = [];
+    for (let i = 0; i <= 14; i++) { const t = i / 14, a = t * Math.PI * 0.5; prof.push(new THREE.Vector2(0.05 + (r - 0.05) * Math.sin(a), 0.16 - 0.22 * (1 - Math.cos(a)))); }
+    prof.push(new THREE.Vector2(r + 0.012, -0.075), new THREE.Vector2(r + 0.004, -0.10));
+    lens = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), lm); lens.position.copy(pos); lens.userData.dyn = true; S.scene.add(lens);
+    shadeM.dispose();
+    const ceil = o.ceil || 2.35, metal = o.cordM || new THREE.MeshStandardMaterial({ color: 0x6a5230, roughness: 0.4, metalness: 0.9 });
+    const top = pos.y + 0.16, links = [];
+    for (let y = top, k = 0; y < ceil - 0.05; y += 0.026, k++) { const t = new THREE.TorusGeometry(0.011, 0.0028, 5, 10); t.scale(1, 1.5, 1); if (k % 2) t.rotateY(Math.PI / 2); t.translate(pos.x, y + 0.013, pos.z); links.push(t); }
+    const canopy = new THREE.CylinderGeometry(0.06, 0.075, 0.035, 20).translate(pos.x, ceil - 0.0175, pos.z);
+    const cap = new THREE.CylinderGeometry(0.03, 0.05, 0.05, 16).translate(pos.x, top + 0.005, pos.z);
+    const hw = new THREE.Mesh(mergeGeometries([...links.map(g => g.toNonIndexed()), canopy.toNonIndexed(), cap.toNonIndexed()]), metal); S.scene.add(hw);
+    S.scene.add(tube(V3(pos.x + 0.012, top, pos.z), V3(pos.x + 0.02, ceil - 0.04, pos.z + 0.01), 0.003, new THREE.MeshStandardMaterial({ color: 0x151210, roughness: 0.7 })));
   } else {   // 台灯：底座 + 灯杆 + 布灯罩
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.04, 16), o.baseM || new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.4, metalness: 0.4 })); base.position.copy(pos).add(V3(0, -0.42, 0)); S.scene.add(base);
     S.scene.add(tube(pos.clone().add(V3(0, -0.4, 0)), pos.clone().add(V3(0, -0.05, 0)), 0.012, base.material));
@@ -441,9 +491,17 @@ export function buildTown(renderer, opt = {}) {
   const guv = gGeo.attributes.uv; for (let i = 0; i < guv.count; i++) guv.setXY(i, guv.getX(i) * gw / 5, guv.getY(i) * gd / 5);
   const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ map: leavesTex(), vertexColors: true, roughness: rainy ? 0.45 : 0.9, envMapIntensity: rainy ? 0.6 : 0.2 }));
   ground.receiveShadow = true; scene.add(ground);
-  // 草坪（镇区）
-  const lawn = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(150, 75).rotateX(-Math.PI / 2), 50, 25), new THREE.MeshStandardMaterial({ map: grassTex(), roughness: 0.9, color: 0xb0b8a0 }));
-  lawn.position.set(45, 0.004, 15); lawn.receiveShadow = true; scene.add(lawn);
+  // 草坪（镇区）：惠勒家房子的占地（x[−7.9, 4.1] z[−6.1, 3.7]，地下室在里面）挖掉，不然草皮盖在地下室地毯上
+  {
+    const lawnM = new THREE.MeshStandardMaterial({ map: grassTex(), roughness: 0.9, color: 0xb0b8a0 });
+    const LX0 = -30, LX1 = 120, LZ0 = -22.5, LZ1 = 52.5, HX0 = -7.9, HX1 = 4.1, HZ0 = -6.1, HZ1 = 3.7;
+    for (const [x0, x1, z0, z1] of [[LX0, LX1, LZ0, HZ0], [LX0, LX1, HZ1, LZ1], [LX0, HX0, HZ0, HZ1], [HX1, LX1, HZ0, HZ1]]) {
+      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2);
+      const uv = g.attributes.uv, p = g.attributes.position;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + (x0 + x1) / 2) / 3, -(p.getZ(i) + (z0 + z1) / 2) / 3);
+      const lawn = new THREE.Mesh(g, lawnM); lawn.position.set((x0 + x1) / 2, 0.004, (z0 + z1) / 2); lawn.receiveShadow = true; scene.add(lawn);
+    }
+  }
 
   // ---------------------------------------------------------------- 路
   const asp = asphaltTexture();
@@ -546,27 +604,51 @@ export function buildTown(renderer, opt = {}) {
   S.ready = plantTrees(S, spots);
 
   // ---------------------------------------------------------------- 惠勒家地下室（x[−4,4] z[−3.4,3.4]，东墙落地门通侧院）
-  const wp = woodPanelTex(); wp.map.repeat.set(1, 1);
-  const IM = {
-    wall: new THREE.MeshStandardMaterial({ map: wp.map, normalMap: wp.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.5, envMapIntensity: 0.8 }),
-    floor: new THREE.MeshStandardMaterial({ map: carpetTex(), roughness: 1, color: 0xc0a080 }), floorRep: 1.5,
-    ceil: new THREE.MeshStandardMaterial({ map: (() => { const c = canvas(128), g = c.getContext('2d'); g.fillStyle = '#d8d2c2'; g.fillRect(0, 0, 128, 128); speckle(g, 128, 128, 900, 0.3, '110,100,90', 1); g.fillStyle = '#9a948a'; g.fillRect(0, 0, 128, 3); g.fillRect(0, 0, 3, 128); return tex(c); })(), roughness: 0.95 }),
-    base: new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.6 }),
-  };
-  room(S, B.x0, B.z0, B.x1, B.z1, B.h, IM, { e: [3.2, 4.25, 2.05] });
-  // 楼梯口：天花上开的黑洞（楼梯往上通一楼）
-  { const hole = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050403 })); hole.position.set(2.4, B.h - 0.005, -2.6); scene.add(hole); }
-  // 落地门（东墙 z ∈ [−0.2, 0.85]）：木门框 + 上半截玻璃，向外开
+  // 室内壳（胡桃木纹墙板、矿棉板吊顶 + T 形龙骨、长毛地毯、设备间的煤渣砖 + 水泥地、带扶手的楼梯和楼梯井、门框 / 窗洞、
+  // 热水器和水管、海报日历）是 Blender 建好的一整个 GLB：tools/blender/build_basement.py → assets/act1/m01/basement.glb。
+  // 顶点就是世界坐标；进场景后和别的静态网格一起合批、烘光照贴图。加载失败才退回下面原来的程序化房间。
+  function legacyBasement() {
+    const wp = woodPanelTex(); wp.map.repeat.set(1, 1);
+    const IM = {
+      wall: new THREE.MeshStandardMaterial({ map: wp.map, normalMap: wp.normalMap, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.5, envMapIntensity: 0.8 }),
+      floor: new THREE.MeshStandardMaterial({ map: carpetTex(), roughness: 1, color: 0xc0a080 }), floorRep: 1.5,
+      ceil: new THREE.MeshStandardMaterial({ map: (() => { const c = canvas(128), g = c.getContext('2d'); g.fillStyle = '#d8d2c2'; g.fillRect(0, 0, 128, 128); speckle(g, 128, 128, 900, 0.3, '110,100,90', 1); g.fillStyle = '#9a948a'; g.fillRect(0, 0, 128, 3); g.fillRect(0, 0, 3, 128); return tex(c); })(), roughness: 0.95 }),
+      base: new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.6 }),
+    };
+    room(S, B.x0, B.z0, B.x1, B.z1, B.h, IM, { e: [3.2, 4.25, 2.05] });
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.1).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050403 })); hole.position.set(2.4, B.h - 0.005, -2.25); scene.add(hole);
+    for (let k = 0; k < 11; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.27), M.woodLight); st.position.set(2.4, 0.2 + k * 0.2, -0.6 - k * 0.25); st.castShadow = true; scene.add(st); const rz = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.2, 0.02), M.wood); rz.position.set(2.4, 0.1 + k * 0.2, -0.47 - k * 0.25); scene.add(rz); }
+    const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.25, 3.2), M.wood); stringer.position.set(1.8, 1.2, -1.85); stringer.rotation.x = Math.atan2(2.2, 2.75); scene.add(stringer);
+    for (let k = 0; k < 6; k++) { const bal = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.85, 0.03), M.woodLight); bal.position.set(1.82, 0.65 + k * 0.4, -0.75 - k * 0.5); scene.add(bal); }
+    scene.add(tube(V3(1.82, 1.1, -0.6), V3(1.82, 3.15, -3.2), 0.025, M.woodLight));
+    const heater = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.5, 18), new THREE.MeshStandardMaterial({ color: 0xc8c4b8, roughness: 0.4, metalness: 0.3 })); heater.position.set(3.5, 0.75, 2.9); heater.castShadow = true; scene.add(heater);
+    for (const x of [-2.8, -0.2]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.32), M.glassDark); w.position.set(x, 2.08, B.z1 - 0.11); w.rotation.y = Math.PI; scene.add(w); }
+  }
+  // 落地门（东墙 z ∈ [−0.2, 0.85]）：向外开；门扇用 GLB 里的 door_leaf（原点在合页），这两块是加载前 / 失败时的替身
   const doorPivot = new THREE.Group(); doorPivot.position.set(B.x1, 0, -0.2); scene.add(doorPivot);
   const dpan = new THREE.Mesh(roundedBox(0.05, 2.0, 1.02, 0.01), new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.5 })); dpan.position.set(0.03, 1.0, 0.52); dpan.castShadow = true; doorPivot.add(dpan);
   const dgl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.8), M.glassDark); dgl.position.set(0.06, 1.45, 0.52); dgl.rotation.y = Math.PI / 2; doorPivot.add(dgl);
   S.basementDoor = doorPivot; doorPivot.userData.dyn = true;
-  // 北墙楼梯（x ∈ [1.8, 3.0]，往上通一楼）：踏步 + 扶手 + 顶上的门
-  for (let k = 0; k < 11; k++) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.05, 0.27), M.woodLight); st.position.set(2.4, 0.2 + k * 0.2, -0.6 - k * 0.25); st.castShadow = true; scene.add(st); const rz = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.2, 0.02), M.wood); rz.position.set(2.4, 0.1 + k * 0.2, -0.47 - k * 0.25); scene.add(rz); }
-  const strG = new THREE.BoxGeometry(0.05, 0.25, 3.2); const stringer = new THREE.Mesh(strG, M.wood); stringer.position.set(1.8, 1.2, -1.85); stringer.rotation.x = Math.atan2(2.2, 2.75); scene.add(stringer);
-  for (let k = 0; k < 6; k++) { const bal = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.85, 0.03), M.woodLight); bal.position.set(1.82, 0.65 + k * 0.4, -0.75 - k * 0.5); scene.add(bal); }
-  scene.add(tube(V3(1.82, 1.1, -0.6), V3(1.82, 3.15, -3.2), 0.025, M.woodLight));
-  S.solids.push([1.75, -3.4, 3.05, -0.45]);
+  const shellReady = new GLTFLoader().loadAsync('./assets/act1/m01/basement.glb').then(g => {
+    const root = g.scene; root.name = 'basement-shell';
+    const leaf = root.getObjectByName('door_leaf');
+    if (leaf) {
+      leaf.parent.remove(leaf); leaf.position.set(0, 0, 0); leaf.rotation.set(0, 0, 0);
+      doorPivot.remove(dpan, dgl); doorPivot.add(leaf);
+      leaf.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    }
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = 8;
+        m.envMapIntensity = /glass|alu|brass|copper|galv|enamel/.test(m.name) ? 1.0 : 0.45;
+      }
+    });
+    scene.add(root); S.basementShell = root;
+  }).catch(e => { console.warn('basement.glb failed — procedural fallback', e && e.message); legacyBasement(); });
+  // 北墙楼梯（x ∈ [1.8, 3.0]，往上通一楼；底柱在 z ≈ −0.38）
+  S.solids.push([1.75, -3.4, 3.05, -0.32]);
   // 牌桌（折叠桌）+ 四把折叠椅 + 地图 + 纸杯 + 骰子 + 书 + 城主屏风
   const table = new THREE.Group(); table.position.set(-1.0, 0, 0.4); scene.add(table);
   const top = new THREE.Mesh(roundedBox(1.5, 0.035, 1.05, 0.012), new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 0.55 })); top.position.y = 0.72; table.add(top);
@@ -610,7 +692,7 @@ export function buildTown(renderer, opt = {}) {
   for (let k = 0; k < 4; k++) { const sb = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.03, 0.3), M.woodLight); sb.position.set(0, 0.35 + k * 0.45, 0); shelf.add(sb); for (let b = 0; b < 9; b++) { if (rnd() < 0.2) continue; const bk = new THREE.Mesh(new THREE.BoxGeometry(0.05 + rnd() * 0.04, 0.22 + rnd() * 0.1, 0.2), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(rnd(), 0.4, 0.3), roughness: 0.8 })); bk.position.set(-0.6 + b * 0.15, 0.48 + k * 0.45, 0); shelf.add(bk); } }
   for (const s of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.8, 0.3), M.woodLight); side.position.set(s * 0.7, 0.9, 0); shelf.add(side); }
   S.solids.push([-2.15, -3.4, -0.65, -2.95]);
-  const heater = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.5, 18), new THREE.MeshStandardMaterial({ color: 0xc8c4b8, roughness: 0.4, metalness: 0.3 })); heater.position.set(3.5, 0.75, 2.9); heater.castShadow = true; scene.add(heater); S.solids.push([3.2, 2.6, 3.8, 3.2]);
+  S.solids.push([3.2, 2.6, 3.8, 3.2]);     // 热水器（模型在 basement.glb 里）
   // 储物角（热水器边）、书架上的东西、墙上的飞镖盘、沙发上的靠垫、楼梯口的拉线灯座
   addProp(S, 'cardboard_box_01', { x: 3.35, z: 1.6, ry: 0.2, fit: { h: 0.52 } });
   addProp(S, 'cardboard_box_01', { x: 3.4, z: 1.62, y: 0.52, ry: -0.35, fit: { h: 0.4 }, solid: false });
@@ -623,15 +705,14 @@ export function buildTown(renderer, opt = {}) {
   addProp(S, 'dartboard', { x: -3.86, z: -0.2, y: 1.35, ry: Math.PI / 2, fit: { w: 0.45 }, solid: false });
   addProp(S, 'throw_pillows_01', { x: -2.95, z: -2.15, y: 0.42, ry: Math.PI / 4 + Math.PI, fit: { w: 1.1 }, solid: false });
   addProp(S, 'side_table_01', { x: -3.5, z: -0.9, ry: 0, fit: { h: 0.55 } });
-  addProp(S, 'pull_chain_light_socket', { x: 2.4, z: -2.9, y: B.h - 0.17, fit: { h: 0.17 }, solid: false });
+  addProp(S, 'pull_chain_light_socket', { x: 2.4, z: -0.95, y: B.h - 0.17, fit: { h: 0.17 }, solid: false });
   // 地下室灯：牌桌上方的吊灯（主光）、沙发边台灯、楼梯口灯泡、电视的冷光
   const tableLamp = lampFixture(S, V3(-1.0, 1.62, 0.4), { kind: 'pendant', color: 0xffc27a, I: 2.4, lensE: 1.6, ceil: B.h, r: 0.3, zone: 'base', angle: 1.0 });
   lampFixture(S, V3(-3.5, 0.97, -0.9), { kind: 'table', color: 0xffbe78, I: 1.1, lensE: 2.4, zone: 'base' });
-  lampFixture(S, V3(2.4, 2.25, -2.9), { kind: 'bulb', color: 0xffd8a0, I: 0.9, lensE: 8, zone: 'base' });
+  lampFixture(S, V3(2.4, 2.2, -0.95), { kind: 'bulb', color: 0xffd8a0, I: 0.9, lensE: 8, zone: 'base' });   // 楼梯口吊顶上的拉线灯泡
   S.fixtures.push({ pos: V3(-3.1, 0.75, 1.6), color: 0x8aa8d8, I: 0.35, zone: 'base', r: 0.2, flicker: false, tv: true });
   S.tvScreen = tvs;
-  // 高窗（贴天花，外面是草地的黑）
-  for (const x of [-2.8, -0.2]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.32), M.glassDark); w.position.set(x, 2.08, B.z1 - 0.11); w.rotation.y = Math.PI; scene.add(w); }
+  // 高窗在 basement.glb 里（南墙 x = −2.8 / −0.2，窗台 1.92）
   // 侧院：两辆单车靠在墙边（落地门外）
   const mikeBike = makeBike(0x1d3f7a); mikeBike.position.set(5.4, 0, 1.7); mikeBike.rotation.set(0, 0.15, -0.18); scene.add(mikeBike);
   const willBike = makeBike(0xb02a20, { tape: true }); willBike.position.set(5.6, 0, 3.0); willBike.rotation.set(0, 0.1, -0.2); scene.add(willBike);
@@ -659,7 +740,7 @@ export function buildTown(renderer, opt = {}) {
     // 刮痕树下：一截倒木、几丛蕨（不挡鞋印那条线）
     scatter(S, 'fern_02', [[T.treeAt.x + 1.4, T.treeAt.z - 1.0, 0.3, 0.7], [T.treeAt.x + 0.6, T.treeAt.z + 1.6, 1.4, 0.6]], { fit: { w: 0.95 }, cast: false, tint: 0.5 });
   }
-  S.propsReady = resolveProps(S);
+  S.propsReady = Promise.all([resolveProps(S), shellReady]).then(r => r[0]);
 
   // ---------------------------------------------------------------- 灯组 + 区域
   S.lights = makeLightRig(scene, { torch: !!opt.torch });
@@ -687,7 +768,49 @@ export function buildTown(renderer, opt = {}) {
 }
 
 // =====================================================================
-//  拜尔斯家（m02）：门廊 + 厨房 / 客厅  x[0, 9] z[0, 6]，门廊在南（z > 6）
+//  Blender 室内壳（GLB）的公共加载：顶点就是世界坐标，放到场景原点；pivots 里的同名物体（门扇）挪进给定的 Group（原点在合页）
+// =====================================================================
+function loadShell(S, url, o = {}) {
+  return new GLTFLoader().loadAsync(url).then(g => {
+    const root = g.scene; root.name = o.name || 'shell';
+    for (const [name, grp] of Object.entries(o.pivots || {})) {
+      const leaf = root.getObjectByName(name);
+      if (!leaf) continue;
+      leaf.parent.remove(leaf); leaf.position.set(0, 0, 0); leaf.rotation.set(0, 0, 0);
+      for (const c of [...grp.children]) grp.remove(c);
+      grp.add(leaf);
+      leaf.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    }
+    root.traverse(m => {
+      if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true;
+      for (const mt of Array.isArray(m.material) ? m.material : [m.material]) {
+        for (const k of ['map', 'normalMap', 'roughnessMap']) if (mt[k]) mt[k].anisotropy = 8;
+        mt.envMapIntensity = /glass|alu|chrome|brass|steel|slat/.test(mt.name) ? 1.0 : 0.45;
+        if (/sheer|curtain|slat/.test(mt.name)) m.castShadow = false;
+        if (/iglass/.test(mt.name)) { mt.transparent = true; mt.opacity = 0.12; mt.depthWrite = false; mt.roughness = 0.05; mt.envMapIntensity = 1.2; m.castShadow = false; m.renderOrder = 2; }
+        if (/sheer/.test(mt.name)) { mt.transparent = true; mt.opacity = 0.82; mt.side = THREE.DoubleSide; mt.depthWrite = false; m.renderOrder = 1; }
+      }
+    });
+    S.scene.add(root);
+    return root;
+  });
+}
+// 吸顶的双管日光灯（70 年代的包边灯罩）：灯罩是一块发光面（烘焙时当面光），外壳是铁皮
+function wrapLight(S, x, z, y, rot = 0, o = {}) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; S.scene.add(g);
+  const hous = new THREE.Mesh(roundedBox(0.34, 0.07, 1.26, 0.012), S.mats.metalLight); hous.position.y = -0.035; g.add(hous);
+  const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.2), o.flicker ? S.mats.tube.clone() : S.mats.tube); lens.rotation.x = Math.PI / 2; lens.position.y = -0.072; g.add(lens);
+  for (const s of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 1.2), S.mats.lensSide || (S.mats.lensSide = new THREE.MeshStandardMaterial({ color: 0xe8e8e0, emissive: 0xd8e4d8, emissiveIntensity: 0.5, roughness: 0.3 }))); side.position.set(s * 0.155, -0.055, 0); g.add(side); }
+  const f = { pos: new THREE.Vector3(x, y - 0.35, z), color: o.color || 0xe3efe6, power: o.power ?? 1, lens, flicker: !!o.flicker, zone: o.zone || '', I: o.I || 3.2, area: 0.36, lensE: o.lensE || 3.0 };
+  S.fixtures.push(f);
+  return f;
+}
+
+// =====================================================================
+//  拜尔斯家（m02）：客厅 / 厨房 / 威尔的房间 + 门廊  x[0, 9] z[0, 6]（威尔房间 x[−3, 0] z[3, 6]），门廊在南（z > 6.2）
+//  室内壳（墙纸 + 护墙板、松木板厨房、砖烟囱、窗和纱帘、书架、躺椅、餐桌椅、冰箱、威尔的床和画、外墙护墙板、门廊）是
+//  tools/blender/build_byers.py 建好的 assets/act1/m02/byers.glb；参照第一季剧照。加载失败才退回原来的程序化房间。
 // =====================================================================
 export function buildByers(renderer) {
   seed = 9120;
@@ -697,84 +820,85 @@ export function buildByers(renderer) {
   const E = envs(renderer); S.envIn = E.envIn; S.envOut = E.envOut; scene.environment = E.envIn;
   const M = mats(); S.M = M;
   const H = 2.45;
-  const IM = {
-    wall: new THREE.MeshStandardMaterial({ map: wallpaperTex(), roughness: 0.85 }),
-    floor: new THREE.MeshStandardMaterial({ map: checkerTex(), roughness: 0.6, envMapIntensity: 0.6 }), floorRep: 1.2,
-    ceil: new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.95 }),
-    base: new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.6 }),
-  };
-  room(S, 0, 0, 9, 6, H, IM, { s: [4.0, 4.95, 2.05] });
-  // 厨房 / 客厅分隔：半截墙 + 门洞
-  S.wallWithHole(5.2, 0, 5.2, 6, 1.6, 3.2, 2.05, H, { mat: IM.wall, noWainscot: true });
-  // 客厅地板换成木地板（x < 5.2）
-  const wf = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(5.2, 6).rotateX(-Math.PI / 2), 5, 6), new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: 0.5, map: (() => { const c = canvas(256), g = c.getContext('2d'); for (let y = 0; y < 256; y += 32) { const v = 90 + rnd() * 30; g.fillStyle = `rgb(${v},${v * 0.68},${v * 0.45})`; g.fillRect(0, y, 256, 31); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, y + 31, 256, 1); } grime(g, 256, 256, 0.15); return tex(c); })() }));
-  wf.position.set(2.6, 0.004, 3); wf.receiveShadow = true; scene.add(wf);
-  // 厨房（x ∈ [5.2, 9]）：灶台、冰箱、水槽 + 窗、餐桌、电话（墙上，长卷线）
-  const counterM = new THREE.MeshStandardMaterial({ color: 0xc8a060, roughness: 0.4 }), cabM = new THREE.MeshStandardMaterial({ color: 0x7a5432, roughness: 0.5 });
-  const cnt = S.box(3.6, 0.9, 0.6, cabM, 7.1, 0.45, 0.32, { solid: true }); S.box(3.65, 0.04, 0.64, counterM, 7.1, 0.92, 0.32);
-  for (let k = 0; k < 6; k++) S.box(0.56, 0.7, 0.02, new THREE.MeshStandardMaterial({ color: 0x8a6440, roughness: 0.5 }), 5.6 + k * 0.6, 0.45, 0.63, { cast: false });
-  S.box(0.8, 1.7, 0.7, new THREE.MeshStandardMaterial({ color: 0xc8b878, roughness: 0.3, metalness: 0.2 }), 8.5, 0.85, 1.4, { solid: true });   // 冰箱（芥末黄）
-  // 灶台：Poly Haven 的白色电炉（朝西，对着厨房），上面一口搪瓷锅
+  // 前门（南墙 x ∈ [4.0, 4.95]），向里开；门扇是 GLB 里的 front_leaf（原点在合页），这块是加载前 / 失败时的替身
+  const doorPivot = new THREE.Group(); doorPivot.position.set(5.0, 0, 6); scene.add(doorPivot);
+  const dpan = new THREE.Mesh(roundedBox(0.95, 2.02, 0.05, 0.01), new THREE.MeshStandardMaterial({ color: 0x4d3020, roughness: 0.5 })); dpan.position.set(-0.475, 1.01, 0); dpan.castShadow = true; doorPivot.add(dpan);
+  S.frontDoor = doorPivot; doorPivot.userData.dyn = true;
+  function legacyByers() {
+    const IM = {
+      wall: new THREE.MeshStandardMaterial({ map: wallpaperTex(), roughness: 0.85 }),
+      floor: new THREE.MeshStandardMaterial({ map: checkerTex(), roughness: 0.6, envMapIntensity: 0.6 }), floorRep: 1.2,
+      ceil: new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.95 }),
+      base: new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.6 }),
+    };
+    room(S, 0, 0, 9, 6, H, IM, { s: [4.0, 4.95, 2.05] });
+    S.wallWithHole(5.2, 0, 5.2, 6, 1.15, 4.75, 2.05, H, { mat: IM.wall, noWainscot: true, solid: false });
+    const cb = clapboardTex([150, 136, 110]); const extM = new THREE.MeshStandardMaterial({ map: cb.map, normalMap: cb.normalMap, roughness: 0.8 });
+    for (const [x0, x1] of [[-3.2, 4.05], [5.0, 9.2]]) { const w = x1 - x0; const f = new THREE.Mesh(uvScale(new THREE.BoxGeometry(w, 2.75, 0.2), w / 1.6, 1.7), extM); f.position.set((x0 + x1) / 2, 1.375, 6.12); scene.add(f); }
+  }
+  const shellReady = loadShell(S, './assets/act1/m02/byers.glb', { name: 'byers-shell', pivots: { front_leaf: doorPivot } })
+    .then(r => { S.shell = r; }).catch(e => { console.warn('byers.glb failed — procedural fallback', e && e.message); legacyByers(); });
+  // 碰撞：外墙、分隔墙（电话那截 + 北段）、威尔的房间、厨房地柜 / 冰箱 / 烟囱、书架、茶几、躺椅、床、书桌
+  S.solids.push([-3.2, -0.2, 9.2, 0], [9.0, -0.2, 9.2, 6.2], [-3.2, 6.0, 4.0, 6.24], [4.95, 6.0, 9.2, 6.24], [-0.12, 0, 0, 4.35], [-0.12, 5.2, 0, 6.0],
+    [-3.2, 2.88, -0.12, 3.0], [-3.2, 3.0, -3.0, 6.2],
+    [5.14, 0, 5.26, 1.15], [5.14, 4.75, 5.26, 6.0],
+    [5.28, 0, 8.12, 0.65], [8.1, 0, 8.92, 0.78], [8.45, 4.7, 9.0, 6.0],
+    [0.1, 0, 1.14, 0.35], [3.76, 0, 5.0, 0.35], [1.85, 1.48, 2.95, 2.02], [0.48, 3.25, 1.22, 4.05],
+    [-2.98, 3.05, -1.92, 5.08], [-1.55, 5.4, -0.25, 5.95], [-1.5, 3.0, -0.55, 3.5],
+    [1.4, 8.45, 3.6, 8.55], [5.4, 8.45, 7.6, 8.55]);
+  // 厨房（x ∈ [5.26, 9]）：灶台、微波炉、水壶（Poly Haven），台面 0.92
   addProp(S, 'electric_stove', { x: 8.6, z: 2.6, ry: -Math.PI / 2, fit: { h: 0.9 } });
   addProp(S, 'pot_enamel_01', { x: 8.5, z: 2.45, y: 0.9, fit: { w: 0.26 }, solid: false });
-  addProp(S, 'vintage_microwave', { x: 6.2, z: 0.34, y: 0.94, ry: 0, fit: { w: 0.56 }, solid: false });
-  addProp(S, 'vintage_electric_kettle', { x: 7.7, z: 0.3, y: 0.94, ry: 0.6, fit: { h: 0.24 }, solid: false });
-  addProp(S, 'wall_clock', { x: 7.1, z: 0.13, y: 2.0, fit: { w: 0.3 }, solid: false });
-  const kwin = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), M.glassDark); kwin.position.set(7.1, 1.55, 0.11); scene.add(kwin);
+  addProp(S, 'vintage_microwave', { x: 6.0, z: 0.32, y: 0.92, ry: 0, fit: { w: 0.52 }, solid: false });
+  addProp(S, 'vintage_electric_kettle', { x: 7.75, z: 0.3, y: 0.92, ry: 0.6, fit: { h: 0.24 }, solid: false });
+  addProp(S, 'wall_clock', { x: 8.97, z: 3.0, y: 1.95, ry: -Math.PI / 2, fit: { w: 0.3 }, solid: false });
+  // 餐桌（台面在 GLB 里，顶 0.76）：电话簿 + 送货路线图 + 汤碗 + 水罐
   const tableK = new THREE.Group(); tableK.position.set(7.0, 0, 3.9); scene.add(tableK);
-  const ttop = new THREE.Mesh(roundedBox(1.3, 0.04, 0.85, 0.015), new THREE.MeshStandardMaterial({ color: 0xd8d0b8, roughness: 0.3 })); ttop.position.y = 0.74; tableK.add(ttop);
-  for (const [x, z] of [[-0.58, -0.36], [0.58, -0.36], [-0.58, 0.36], [0.58, 0.36]]) tableK.add(tube(V3(x, 0, z), V3(x, 0.72, z), 0.015, M.chrome));
   const soup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.05, 0.06, 16), new THREE.MeshStandardMaterial({ color: 0xe8e0d0, roughness: 0.3 })); soup.position.set(0.4, 0.79, 0.1); tableK.add(soup);
-  // 电话簿 + 送货路线图（摊开在桌上）
-  const bookM = new THREE.MeshStandardMaterial({ color: 0xd8c050, roughness: 0.8 });
-  const book = new THREE.Mesh(roundedBox(0.28, 0.04, 0.36, 0.01), bookM); book.position.set(-0.2, 0.78, 0.0); tableK.add(book);
-  const routeMap = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshStandardMaterial({ color: 0xece4cc, roughness: 0.9 })); routeMap.rotation.x = -Math.PI / 2; routeMap.position.set(-0.15, 0.802, 0.02); tableK.add(routeMap);
+  const book = new THREE.Mesh(roundedBox(0.28, 0.04, 0.36, 0.01), new THREE.MeshStandardMaterial({ color: 0xd8c050, roughness: 0.8 })); book.position.set(-0.2, 0.78, 0.0); tableK.add(book);
+  const rmTex = new THREE.TextureLoader().load('./assets/act1/m02/route_map.jpg'); rmTex.colorSpace = THREE.SRGBColorSpace; rmTex.anisotropy = 4;
+  const routeMap = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.3), new THREE.MeshStandardMaterial({ map: rmTex, roughness: 0.9 })); routeMap.rotation.x = -Math.PI / 2; routeMap.position.set(-0.15, 0.802, 0.02); tableK.add(routeMap);
   S.routeMap = routeMap; S.solids.push([6.3, 3.4, 7.7, 4.4]);
   routeMap.userData.dyn = true;   // 要互动、要取世界坐标：别被烘焙合批吃掉
-  for (const [x, z, r] of [[6.25, 3.9, Math.PI / 2], [7.75, 3.9, -Math.PI / 2]]) addProp(S, 'painted_wooden_chair_01', { x, z, ry: r, fit: { h: 0.92 }, solid: false });
   addProp(S, 'jug_01', { x: 7.3, z: 3.95, y: 0.76, ry: 2.2, fit: { h: 0.2 }, solid: false });
-  // 墙上的电话（厨房门洞边，x = 5.25 的东侧墙面）
-  const phone = new THREE.Group(); phone.position.set(5.32, 1.45, 4.9); phone.rotation.y = Math.PI / 2; scene.add(phone);
-  const pb = new THREE.Mesh(roundedBox(0.16, 0.24, 0.08, 0.02), new THREE.MeshStandardMaterial({ color: 0xc8a878, roughness: 0.4 })); phone.add(pb);
-  const receiver = new THREE.Mesh(roundedBox(0.06, 0.22, 0.05, 0.02), pb.material); receiver.position.set(-0.07, 0.0, 0.05); phone.add(receiver);
+  // 墙上的电话：芥末黄转盘挂机（厨房那面的木柱上，x = 5.26），长长的卷线垂下来
+  const phone = new THREE.Group(); phone.position.set(5.31, 1.45, 4.9); phone.rotation.y = Math.PI / 2; scene.add(phone);
+  const mustard = new THREE.MeshStandardMaterial({ color: 0xc8962a, roughness: 0.32 });
+  const pb = new THREE.Mesh(roundedBox(0.13, 0.22, 0.07, 0.025), mustard); phone.add(pb);
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.012, 20), new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.3 })); dial.rotation.x = Math.PI / 2; dial.position.set(0, -0.03, 0.04); phone.add(dial);
+  const receiver = new THREE.Group(); receiver.position.set(0, 0.02, 0.055); phone.add(receiver);
+  const rh = new THREE.Mesh(roundedBox(0.045, 0.16, 0.04, 0.015), mustard); receiver.add(rh);
+  for (const s of [-1, 1]) { const cup = new THREE.Mesh(roundedBox(0.06, 0.05, 0.055, 0.02), mustard); cup.position.set(0, s * 0.09, 0.012); receiver.add(cup); }
+  {   // 卷线：从机身底部垂到 0.75 m 再弯回来
+    const pts = []; const N = 260;
+    for (let i = 0; i <= N; i++) { const t = i / N, a = t * 70 * TAU, sag = Math.sin(t * Math.PI); pts.push(V3(Math.cos(a) * 0.012 + Math.sin(t * Math.PI) * 0.03, -0.1 - sag * 0.62, 0.03 + Math.sin(a) * 0.012 + t * 0.03)); }
+    const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, 0.0028, 4, false), mustard); phone.add(cord);
+  }
   S.phone = phone; S.receiver = receiver; receiver.userData.dyn = true;
-  // 小夜灯（客厅踢脚线上）
-  const nl = new THREE.Mesh(roundedBox(0.06, 0.08, 0.03, 0.01), new THREE.MeshStandardMaterial({ color: 0, emissive: 0xffd8a0, emissiveIntensity: 2 })); nl.position.set(4.9, 0.32, 5.88); scene.add(nl);
+  // 小夜灯（客厅南墙踢脚线上）
+  const nl = new THREE.Mesh(roundedBox(0.06, 0.08, 0.03, 0.01), new THREE.MeshStandardMaterial({ color: 0, emissive: 0xffd8a0, emissiveIntensity: 2 })); nl.position.set(4.82, 0.32, 5.97); scene.add(nl);
   S.nightLight = nl;
   S.nightLight.userData.dyn = true;   // 小夜灯要闪
-  // 门后挂着威尔的书包
-  const hook = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.04), M.wood); hook.position.set(3.4, 1.7, 5.89); scene.add(hook);
-  const bag = new THREE.Mesh(roundedBox(0.32, 0.4, 0.14, 0.06), new THREE.MeshStandardMaterial({ color: 0x2a4a6a, roughness: 0.8 })); bag.position.set(3.4, 1.42, 5.8); bag.castShadow = true; scene.add(bag);
-  // 客厅：沙发、电视、落地灯、窗帘
-  // 客厅：Poly Haven 的旧花布沙发（拜尔斯家那种二手货），靠北墙
+  // 门后挂着威尔的书包（挂钩在 GLB 里）
+  const bag = new THREE.Mesh(roundedBox(0.32, 0.4, 0.14, 0.06), new THREE.MeshStandardMaterial({ color: 0x2a4a6a, roughness: 0.8 })); bag.position.set(3.4, 1.42, 5.9); bag.castShadow = true; scene.add(bag);
+  // 客厅：旧花布沙发（Poly Haven）靠北墙、电视、台灯边桌、相框
   addProp(S, 'sofa_03', { x: 2.4, z: 0.62, ry: 0, fit: { w: 2.25 } });
   addProp(S, 'side_table_01', { x: 2.4, z: 5.45, ry: Math.PI, fit: { h: 0.55 } });
   addProp(S, 'television_02', { x: 2.4, z: 5.45, y: 0.55, ry: Math.PI, fit: { w: 0.55 }, solid: false });
-  addProp(S, 'standing_picture_frame_01', { x: 0.55, z: 1.9, y: 0.55, ry: 0.5, fit: { h: 0.22 }, solid: false });
+  addProp(S, 'standing_picture_frame_01', { x: 0.5, z: 1.95, y: 0.55, ry: 0.5, fit: { h: 0.22 }, solid: false });
   addProp(S, 'side_table_01', { x: 0.6, z: 1.9, ry: 0.2, fit: { h: 0.55 } });
-  addProp(S, 'hanging_picture_frame_01', { x: 2.4, z: 0.13, y: 1.65, fit: { h: 0.55 }, solid: false });
-  addProp(S, 'mantel_clock_01', { x: 2.6, z: 5.5, y: 0.98, ry: Math.PI, fit: { w: 0.3 }, solid: false });
+  addProp(S, 'mantel_clock_01', { x: 2.65, z: 5.5, y: 0.98, ry: Math.PI, fit: { w: 0.28 }, solid: false });
+  addProp(S, 'throw_pillows_01', { x: 2.4, z: 0.75, y: 0.42, ry: 0, fit: { w: 1.2 }, solid: false });
   const tvs = null;
-  lampFixture(S, V3(0.6, 0.97, 1.9), { kind: 'table', color: 0xffbe78, I: 1.2, lensE: 2.2 });
-  const ceilK = lampFixture(S, V3(7.0, 2.28, 3.4), { kind: 'pendant', color: 0xfff0d0, I: 2.8, lensE: 2.4, ceil: H, r: 0.32, angle: 1.2 });
-  lampFixture(S, V3(7.2, 1.95, 0.45), { kind: 'bulb', color: 0xfff2d8, I: 0.8, lensE: 6 });
-  S.fixtures.push({ pos: V3(4.9, 0.4, 5.75), color: 0xffd8a0, I: 0.12, r: 0.05, nightLight: true });
-  // 门（南墙 x ∈ [4.0, 4.95]），向里开
-  const doorPivot = new THREE.Group(); doorPivot.position.set(5.0, 0, 6); scene.add(doorPivot);
-  const dpan = new THREE.Mesh(roundedBox(0.95, 2.02, 0.05, 0.01), new THREE.MeshStandardMaterial({ color: 0x6b4a30, roughness: 0.5 })); dpan.position.set(-0.475, 1.01, 0); dpan.castShadow = true; doorPivot.add(dpan);
-  S.frontDoor = doorPivot; doorPivot.userData.dyn = true;
-  // 门廊（z ∈ [6, 8.2]）+ 门廊灯 + 厨房窗（从门廊能看见乔伊斯打电话）+ 外墙
-  const cb = clapboardTex([150, 136, 110]);
-  const extM = new THREE.MeshStandardMaterial({ map: cb.map, normalMap: cb.normalMap, roughness: 0.8 });
-  const facade = new THREE.Mesh(uvScale(new THREE.BoxGeometry(14, 5, 0.2), 14 / 1.6, 5 / 1.6), extM); facade.position.set(4.5, 2.5, 6.12); scene.add(facade);
-  // 外墙开门洞 / 窗洞：用前面的黑底板挡住（门洞处挖掉：外墙拆两半 + 上楣）
-  scene.remove(facade);
-  for (const [x0, x1] of [[-2.5, 4.05], [5.0, 11.5]]) { const w = x1 - x0; const f = new THREE.Mesh(uvScale(new THREE.BoxGeometry(w, 5, 0.2), w / 1.6, 5 / 1.6), extM); f.position.set((x0 + x1) / 2, 2.5, 6.12); f.castShadow = true; f.receiveShadow = true; scene.add(f); }
-  { const f = new THREE.Mesh(uvScale(new THREE.BoxGeometry(0.95, 2.95, 0.2), 0.6, 1.8), extM); f.position.set(4.525, 3.525, 6.12); scene.add(f); }
-  const porchF = new THREE.Mesh(uvScale(new THREE.BoxGeometry(6.5, 0.2, 2.4), 6, 2), new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 0.8 })); porchF.position.set(4.5, 0.0, 7.4); porchF.receiveShadow = true; scene.add(porchF);
-  const porchR = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.16, 2.6), M.trim); porchR.position.set(4.5, 2.6, 7.4); porchR.castShadow = true; scene.add(porchR);
-  for (const x of [1.4, 7.6]) S.box(0.14, 2.5, 0.14, M.trim, x, 1.25, 8.5, { solid: true });
-  const pl = lampFixture(S, V3(5.4, 2.15, 6.3), { kind: 'bulb', color: 0xffc27a, I: 1.8, lensE: 7 });
+  // 灯：沙发边台灯、餐桌上的玻璃吊灯、水槽上的吸顶灯、威尔书桌上的小台灯、小夜灯
+  lampFixture(S, V3(0.6, 0.97, 1.9), { kind: 'table', color: 0xffbe78, I: 1.3, lensE: 2.2, shadeCol: 0x6a5030 });
+  lampFixture(S, V3(7.0, 1.85, 3.9), { kind: 'pendant', color: 0xffe2b0, I: 2.6, lensE: 1.8, ceil: H, r: 0.3, angle: 1.2 });
+  lampFixture(S, V3(7.1, 2.36, 0.55), { kind: 'bulb', color: 0xfff2d8, I: 0.7, lensE: 5 });
+  lampFixture(S, V3(-0.55, 1.17, 5.7), { kind: 'table', color: 0xffc888, I: 0.45, lensE: 1.6, shadeCol: 0x2a3a5a });
+  S.fixtures.push({ pos: V3(4.82, 0.4, 5.9), color: 0xffd8a0, I: 0.12, r: 0.05, nightLight: true });
+  // 门廊（地台、柱子、栏杆、顶棚都在 GLB 里）：门廊灯
+  for (const x of [1.4, 7.6]) S.solids.push([x - 0.07, 8.43, x + 0.07, 8.57]);
+  const pl = lampFixture(S, V3(5.4, 2.1, 6.33), { kind: 'bulb', color: 0xffc27a, I: 1.8, lensE: 7 });
   S.fixtures.pop(); S.outdoorFix.push(pl);
   // 外面的院子 / 碎石车道 / 树影
   const yard = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(40, 30).rotateX(-Math.PI / 2), 10, 8), new THREE.MeshStandardMaterial({ map: leavesTex(), roughness: 0.9, color: 0x8a8070 })); yard.position.set(4.5, -0.02, 20); yard.receiveShadow = true; scene.add(yard);
@@ -784,13 +908,13 @@ export function buildByers(renderer) {
   const spots = []; for (let i = 0; i < 40; i++) { const x = -20 + rnd() * 50, z = 12 + rnd() * 30; if (Math.abs(x - 4.5) < 5 && z < 20) continue; spots.push({ f: rnd() < 0.6 ? 'fir_medium' : 'oak_medium', x, z, r: rnd() * TAU, h: 9 + rnd() * 6 }); }
   S.terrainY = () => 0;
   S.ready = plantTrees(S, spots);
-  S.propsReady = resolveProps(S);
+  S.propsReady = Promise.all([resolveProps(S), shellReady]).then(r => r[0]);
   S.lights = makeLightRig(scene, {});
-  S.indoor = (x, z, y = 1) => x > -0.05 && x < 9.05 && z > -0.05 && z < 6.05 && y < H + 0.3;
+  S.indoor = (x, z, y = 1) => ((x > -0.05 && x < 9.05 && z > -0.05 && z < 6.05) || (x > -3.05 && x < 0.05 && z > 2.95 && z < 6.05)) && y < H + 0.3;
   S.ceilingAt = () => H;
   S.groundY = () => 0;
   S.bounds = [-6, -1, 16, 26];
-  S.bakeRegion = { x0: -0.4, x1: 9.4, z0: -0.4, z1: 6.3, y0: -0.2, y1: H + 0.2 };
+  S.bakeRegion = { x0: -3.4, x1: 9.4, z0: -0.4, z1: 6.15, y0: -0.2, y1: H + 0.2 };
   S.ambIn = { hemi: 0.16, sky: 0xd8c8a8, gnd: 0x3a2a1a, moon: 0, fog: [0x0b0908, 0.01] };
   S.ambOut = { hemi: 0.05, sky: 0x55657a, gnd: 0x1a1c18, moon: 0.09, fog: [0x0b1018, 0.03] };
   S.update = () => {};
@@ -799,7 +923,9 @@ export function buildByers(renderer) {
 }
 
 // =====================================================================
-//  霍金斯警局（m03）：值班室 x[0, 12] z[0, 8]；车库 x[12, 22] z[0, 8]，卷帘门朝南
+//  霍金斯警局（m03）：值班大厅 x[0, 12] z[0, 8]（西北角是霍普的办公室 x[0, 4.8] z[0, 3.65]）；车库 x[12.2, 22] z[0, 8]，卷帘门朝南
+//  室内壳（奶油色墙、木框大窗 + 百叶 + 蓝窗帘、矿棉板吊顶、木办公桌 / 打字机 / 文件柜、霍普办公室的木墙板隔间、
+//  车库的刷漆砖墙 / 钢桁架 / 工作台 / 储物柜、红砖南立面）是 tools/blender/build_station.py 建好的 assets/act1/m03/station.glb。
 // =====================================================================
 export function buildStation(renderer) {
   seed = 33017;
@@ -807,63 +933,53 @@ export function buildStation(renderer) {
   scene.background = new THREE.Color(0x030405); scene.fog = new THREE.FogExp2(0x0a1016, 0.03);
   S.outdoorFix = []; S.streetLights = [];
   const E = envs(renderer); S.envIn = E.envIn; S.envOut = E.envOut; scene.environment = E.envIn;
-  const M = mats(); S.M = M; const PM = propMaterials();
-  const H = 2.9;
+  const M = mats(); S.M = M;
+  const H = 2.9, GH = 3.4;
   S.mats.tube = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xe8f2e4, emissiveIntensity: 3.2, roughness: 0.4 });
   S.mats.metalLight = new THREE.MeshStandardMaterial({ color: 0xcfd2cc, roughness: 0.45, metalness: 0.6 });
-  const officeWall = (() => { const c = canvas(256), g = c.getContext('2d'); g.fillStyle = '#c8c4a8'; g.fillRect(0, 0, 256, 256); speckle(g, 256, 256, 2000, 0.1, '90,90,70'); g.fillStyle = '#5a6a5a'; g.fillRect(0, 168, 256, 88); g.fillStyle = '#3a4a3a'; g.fillRect(0, 166, 256, 4); grime(g, 256, 256, 0.12); return tex(c); })();
-  const IM = {
-    wall: new THREE.MeshStandardMaterial({ map: officeWall, roughness: 0.8 }),
-    floor: new THREE.MeshStandardMaterial({ map: checkerTex('#9a9a88', '#6a6a5a'), roughness: 0.45, envMapIntensity: 0.8 }), floorRep: 0.6,
-    ceil: new THREE.MeshStandardMaterial({ map: (() => { const c = canvas(128), g = c.getContext('2d'); g.fillStyle = '#d9d6cc'; g.fillRect(0, 0, 128, 128); speckle(g, 128, 128, 900, 0.3, '110,105,95', 1); g.fillStyle = '#9a978e'; g.fillRect(0, 0, 128, 3); g.fillRect(0, 0, 3, 128); return tex(c); })(), roughness: 0.95 }),
-  };
-  room(S, 0, 0, 12, 8, H, IM, { e: [3.0, 4.2, 2.1] });
-  // 车库（水泥）
-  const GM = { wall: M.concrete, floor: M.concrete, ceil: new THREE.MeshStandardMaterial({ color: 0x5a5a56, roughness: 0.9 }), floorRep: 3, base: M.concrete };
-  const GH = 3.4;
-  const gfloor = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(10, 8).rotateX(-Math.PI / 2), 3, 2.5), GM.floor); gfloor.position.set(17.1, 0.002, 4); gfloor.receiveShadow = true; scene.add(gfloor);
-  const gceil = new THREE.Mesh(new THREE.PlaneGeometry(10, 8).rotateX(Math.PI / 2), GM.ceil); gceil.position.set(17.1, GH, 4); scene.add(gceil);
-  S.wall(12.1, 0, 22, 0, GH, { mat: GM.wall, noWainscot: true }); S.wall(22, 0, 22, 8, GH, { mat: GM.wall, noWainscot: true });
-  S.wallWithHole(22, 8, 12.1, 8, 1.5, 7.5, 2.9, GH, { mat: GM.wall, noWainscot: true });          // 卷帘门洞 x ∈ [14.6, 20.5]
-  // 卷帘门（拉起一半，外面是雨）
+  function legacyStation() {
+    const officeWall = (() => { const c = canvas(256), g = c.getContext('2d'); g.fillStyle = '#c8c4a8'; g.fillRect(0, 0, 256, 256); speckle(g, 256, 256, 2000, 0.1, '90,90,70'); grime(g, 256, 256, 0.12); return tex(c); })();
+    const IM = { wall: new THREE.MeshStandardMaterial({ map: officeWall, roughness: 0.8 }), floor: new THREE.MeshStandardMaterial({ map: checkerTex('#9a9a88', '#6a6a5a'), roughness: 0.45 }), floorRep: 0.6, ceil: new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.95 }) };
+    room(S, 0, 0, 12, 8, H, IM, { e: [3.0, 4.2, 2.1] });
+    const gf = new THREE.Mesh(new THREE.PlaneGeometry(10, 8).rotateX(-Math.PI / 2), M.concrete); gf.position.set(17.1, 0.002, 4); scene.add(gf);
+    S.wall(12.1, 0, 22, 0, GH, { mat: M.concrete, noWainscot: true, solid: false }); S.wall(22, 0, 22, 8, GH, { mat: M.concrete, noWainscot: true, solid: false });
+    S.wallWithHole(22, 8, 12.1, 8, 1.5, 7.5, 2.9, GH, { mat: M.concrete, noWainscot: true, solid: false });
+  }
+  const shellReady = loadShell(S, './assets/act1/m03/station.glb', { name: 'station-shell' })
+    .then(r => { S.shell = r; }).catch(e => { console.warn('station.glb failed — procedural fallback', e && e.message); legacyStation(); });
+  // 碰撞：外墙、大厅 / 车库之间的墙（门洞 z ∈ [3.0, 4.2]）、霍普办公室隔墙（门 x ∈ [3.75, 4.6]）、家具
+  S.solids.push([-0.2, -0.2, 22.2, 0], [-0.2, 0, 0, 8.2], [22, 0, 22.2, 8.2], [-0.2, 8.0, 5.8, 8.25], [7.4, 8.0, 14.5, 8.25], [20.5, 8.0, 22.2, 8.25],
+    [12.0, 0, 12.2, 3.0], [12.0, 4.2, 12.2, 8.0],
+    [0, 3.59, 3.75, 3.71], [4.6, 3.59, 4.86, 3.71], [4.74, 0, 4.86, 3.71],
+    [2.2, 1.8, 3.8, 2.6], [4.1, 0.1, 4.74, 1.07], [0.05, 0.05, 0.57, 0.67],
+    [9.2, 1.15, 10.8, 1.95], [8.8, 5.95, 10.4, 6.75], [3.35, 5.7, 5.45, 6.32], [3.35, 4.5, 3.95, 5.75], [11.45, 0.3, 12.0, 1.5], [0.05, 5.82, 0.57, 7.07], [10.0, 7.35, 11.7, 7.9],
+    [12.2, 0, 14.2, 0.66], [21.55, 0.15, 22.0, 1.41], [12.4, 7.0, 13.75, 7.8]);
+  // 卷帘门（大半拉上去了，外面是雨）
   const rollM = new THREE.MeshStandardMaterial({ color: 0x8a8a84, roughness: 0.5, metalness: 0.5, map: (() => { const c = canvas(64, 256), g = c.getContext('2d'); for (let y = 0; y < 256; y += 16) { g.fillStyle = '#9a9a94'; g.fillRect(0, y, 64, 14); g.fillStyle = '#4a4a44'; g.fillRect(0, y + 14, 64, 2); } return tex(c, [6, 1]); })() });
-  const roll = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 1.4), rollM); roll.position.set(17.55, 2.2, 7.9); roll.rotation.y = Math.PI; scene.add(roll); S.rollDoor = roll; roll.userData.dyn = true;
-  // 值班室：前台、两张办公桌（打字机、电话、台灯）、文件柜、咖啡机、地图板、窗（雨痕）
-  const deskM = new THREE.MeshStandardMaterial({ color: 0x6a6a5e, roughness: 0.5, metalness: 0.4 }), topM = new THREE.MeshStandardMaterial({ color: 0x8a7a5a, roughness: 0.5 });
-  const desk = (x, z, r) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = r; scene.add(g); const t = new THREE.Mesh(roundedBox(1.6, 0.05, 0.8, 0.015), topM); t.position.y = 0.76; g.add(t); for (const s of [-1, 1]) { const p = new THREE.Mesh(roundedBox(0.42, 0.74, 0.76, 0.02), deskM); p.position.set(s * 0.58, 0.37, 0); g.add(p); } g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
-  // 两张 70 年代的钢制办公桌（Poly Haven），桌面高 0.79
-  addProp(S, 'metal_office_desk', { x: 3.0, z: 2.2, ry: 0, fit: { w: 1.8 } });
-  addProp(S, 'metal_office_desk', { x: 3.0, z: 5.6, ry: Math.PI, fit: { w: 1.8 } });
-  addProp(S, 'vintage_stapler', { x: 2.25, z: 2.0, y: 0.79, ry: 0.4, fit: { w: 0.18 }, solid: false });
-  addProp(S, 'clipboard', { x: 3.6, z: 5.7, y: 0.79, ry: 0.3, fit: { w: 0.23 }, solid: false });
-  addProp(S, 'binder_notebook', { x: 2.4, z: 5.5, y: 0.79, ry: 0.15, fit: { w: 0.5 }, solid: false });
-  // 打字机、电话、咖啡杯、文件
-  const typew = new THREE.Mesh(roundedBox(0.42, 0.14, 0.36, 0.03), new THREE.MeshStandardMaterial({ color: 0x2a3a3a, roughness: 0.4, metalness: 0.3 })); typew.position.set(2.7, 0.86, 2.2); scene.add(typew);
-  const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.4 })); coffee.position.set(3.55, 0.84, 2.0); scene.add(coffee); S.coffee = coffee; coffee.userData.dyn = true;
-  for (let k = 0; k < 5; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.003, 0.29), M.paper); p.position.set(3.2 + rnd() * 0.1, 0.79 + k * 0.004, 2.35); p.rotation.y = (rnd() - 0.5) * 0.3; scene.add(p); }
-  // 口供册（m03 第三拍要合上）
-  const ledger = new THREE.Mesh(roundedBox(0.3, 0.03, 0.4, 0.01), new THREE.MeshStandardMaterial({ color: 0x2a3a5a, roughness: 0.7 })); ledger.position.set(3.1, 0.8, 2.15); scene.add(ledger); S.ledger = ledger; ledger.userData.dyn = true;
+  const roll = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 0.62), rollM); roll.position.set(17.5, 2.6, 7.93); roll.rotation.y = Math.PI; scene.add(roll); S.rollDoor = roll; roll.userData.dyn = true;
+  // 霍普的桌上（桌子 / 打字机 / 电话 / 文件架在 GLB 里，桌面顶 0.785）：咖啡杯（过场里被推开）、口供册（要互动）、几张纸
+  const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.1, 14), new THREE.MeshStandardMaterial({ color: 0xe8e2d0, roughness: 0.4 })); coffee.position.set(3.55, 0.835, 2.0); scene.add(coffee); S.coffee = coffee;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 6, 12, Math.PI), coffee.material); handle.rotation.z = -Math.PI / 2; handle.position.set(0.042, 0.005, 0); coffee.add(handle);
+  for (let k = 0; k < 5; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.003, 0.29), M.paper); p.position.set(3.2 + rnd() * 0.1, 0.787 + k * 0.004, 2.42); p.rotation.y = (rnd() - 0.5) * 0.3; scene.add(p); }
+  const ledger = new THREE.Mesh(roundedBox(0.3, 0.03, 0.4, 0.01), new THREE.MeshStandardMaterial({ color: 0x2a3a5a, roughness: 0.7 })); ledger.position.set(3.1, 0.8, 2.15); scene.add(ledger); S.ledger = ledger;
   ledger.userData.dyn = true; coffee.userData.dyn = true;   // 口供册要互动、咖啡杯过场里会被推开
+  addProp(S, 'clipboard', { x: 5.0, z: 6.0, y: 1.09, ry: 0.3, fit: { w: 0.23 }, solid: false });
+  addProp(S, 'binder_notebook', { x: 10.35, z: 1.25, y: 0.785, ry: 0.15, fit: { w: 0.45 }, solid: false });
+  addProp(S, 'office_notepads', { x: 9.3, z: 6.5, y: 0.785, ry: -0.4, fit: { w: 0.3 }, solid: false });
   for (const x of [0.75, 1.95]) addProp(S, 'drawer_cabinet', { x, z: 7.62, ry: Math.PI, fit: { w: 1.1 } });
   addProp(S, 'fire_alarm', { x: 11.88, z: 2.4, y: 1.35, ry: -Math.PI / 2, fit: { h: 0.14 }, solid: false });
-  // 大地图（桌上，m03 俯拍标线）+ 交班板
+  // 大地图（桌上，m03 俯拍标线）：GLB 里的木台面顶 0.905，地图纸 0.911
   const bigTable = new THREE.Group(); bigTable.position.set(7.6, 0, 3.8); scene.add(bigTable);
-  const btop = new THREE.Mesh(roundedBox(2.0, 0.05, 1.3, 0.02), topM); btop.position.y = 0.88; bigTable.add(btop);
-  for (const [x, z] of [[-0.9, -0.55], [0.9, -0.55], [-0.9, 0.55], [0.9, 0.55]]) bigTable.add(tube(V3(x, 0, z), V3(x, 0.86, z), 0.025, deskM));
-  const mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.95), new THREE.MeshStandardMaterial({ color: 0xece4cc, roughness: 0.9 })); mapMesh.rotation.x = -Math.PI / 2; mapMesh.position.set(0, 0.911, 0); bigTable.add(mapMesh);
+  const mapTex = new THREE.TextureLoader().load('./assets/act1/m03/map_table.jpg'); mapTex.colorSpace = THREE.SRGBColorSpace; mapTex.anisotropy = 4;
+  const mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.95), new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.9 })); mapMesh.rotation.x = -Math.PI / 2; mapMesh.position.set(0, 0.911, 0); bigTable.add(mapMesh);
+  for (const [x, z, r] of [[-0.45, 0.3, 0.2], [0.5, -0.25, -0.3]]) { const pn = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.14, 6), new THREE.MeshStandardMaterial({ color: 0x1a3a8a, roughness: 0.4 })); pn.rotation.set(Math.PI / 2, 0, r); pn.position.set(x, 0.918, z); bigTable.add(pn); }
   S.mapMesh = mapMesh; S.solids.push([6.5, 3.05, 8.7, 4.55]);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.0), new THREE.MeshStandardMaterial({ color: 0xf0eee6, roughness: 0.3 })); board.position.set(7.6, 1.6, 0.11); scene.add(board); S.board = board;
-  const corkM = new THREE.MeshStandardMaterial({ color: 0x9a6a3a, roughness: 0.95 }); const cork = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), corkM); cork.position.set(10.6, 1.6, 0.11); scene.add(cork);
-  for (let i = 0; i < 9; i++) { const n = new THREE.Mesh(new THREE.PlaneGeometry(0.18 + rnd() * 0.08, 0.22), M.paper); n.position.set(10.1 + (i % 3) * 0.42 + (rnd() - 0.5) * 0.08, 1.85 - Math.floor(i / 3) * 0.28, 0.115); n.rotation.z = (rnd() - 0.5) * 0.15; scene.add(n); }
-  // 窗（西墙，外面是雨夜）+ 雨痕
-  const win = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: 0x0a0e12, roughness: 0.04, metalness: 0.3, envMapIntensity: 1.6 })); win.position.set(0.11, 1.55, 3.9); win.rotation.y = Math.PI / 2; scene.add(win); S.window = win;
-  const winText = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.2), new THREE.MeshBasicMaterial({ map: signTexture([{ text: 'HAWKINS  POLICE' }], { w: 512, h: 90, bg: 'rgba(0,0,0,0)', fg: '#c8a860', border: null, font: 'bold 52px serif' }), transparent: true, opacity: 0.6, depthWrite: false })); winText.position.set(0.13, 1.85, 3.9); winText.rotation.y = Math.PI / 2; scene.add(winText);
-  // 挂钟 21:35
-  addProp(S, 'wall_clock', { x: 5.2, z: 0.13, y: 2.15, fit: { w: 0.32 }, solid: false });
-  // 灯：日光灯盘 ×4（一盏闪）、两张桌上的台灯
-  for (const [x, z, fl] of [[3, 2.2, false], [3, 5.6, false], [7.6, 3.8, false], [10.4, 5.6, true]]) { const f = S.troffer(x, z, H - 0.02, 0, { flicker: fl, power: 0.9 }); f.I = 3.6; f.area = 0.65; f.lensE = 3.4; f.zone = 'office'; }
-  lampFixture(S, V3(3.6, 1.2, 2.45), { kind: 'table', color: 0xffd8a0, I: 0.7, lensE: 2.0, zone: 'office' });
-  // 车库：警车、挂架（手电、防雨衣）、工作台、一盏吊灯
+  // 挂钟 21:35（北墙，告示板和黑板之间）
+  addProp(S, 'wall_clock', { x: 9.22, z: 0.13, y: 2.25, fit: { w: 0.32 }, solid: false });
+  // 灯：双管日光灯 ×6（一盏闪）、霍普桌上的台灯
+  for (const [x, z, fl, zone] of [[2.4, 1.8, false, 'office'], [7.6, 3.8, false, 'office'], [10.0, 1.6, false, 'office'], [9.6, 6.3, true, 'office'], [4.6, 5.6, false, 'office'], [7.0, 6.6, false, 'office']]) wrapLight(S, x, z, H, 0, { flicker: fl, zone, power: 0.9, I: 3.0 });
+  lampFixture(S, V3(3.6, 1.2, 2.45), { kind: 'table', color: 0xffd8a0, I: 0.7, lensE: 2.0, zone: 'office', shadeCol: 0x2a3a2a });
+  // 车库：警车、挂架（手电、防雨衣）、Poly Haven 货架 / 工具箱 / 工具车 / 煤气罐 / 油桶 / 旧轮胎 / 雨靴 / 吊灯
   const car = makePoliceCar(); car.position.set(17.4, 0, 3.8); car.rotation.y = 0; scene.add(car); S.car = car; car.userData.dyn = true;
   S.solids.push([16.35, 1.4, 18.45, 6.2]);
   const rack = new THREE.Group(); rack.position.set(21.7, 0, 2.2); rack.rotation.y = -Math.PI / 2; scene.add(rack);
@@ -871,31 +987,31 @@ export function buildStation(renderer) {
   const coat = new THREE.Mesh(roundedBox(0.55, 1.0, 0.18, 0.08), new THREE.MeshStandardMaterial({ color: 0x2a2a20, roughness: 0.6, envMapIntensity: 1.2 })); coat.position.set(-0.3, 1.15, 0.05); coat.castShadow = true; rack.add(coat);
   const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.3, 12), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4, metalness: 0.6 })); torch.rotation.x = Math.PI / 2; torch.position.set(0.35, 1.5, 0.08); rack.add(torch);
   S.coat = coat; S.torch = torch; coat.userData.dyn = true; torch.userData.dyn = true;
-  S.box(1.8, 0.9, 0.6, new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.7 }), 13.3, 0.45, 0.4, { solid: true });
-  // 车库：钢架货架、工具箱、工具车、煤气罐、油桶、旧轮胎、雨靴、吊灯（Poly Haven）
   for (const x of [15.4, 18.0]) addProp(S, 'steel_frame_shelves_01', { x, z: 0.45, ry: 0, fit: { h: 2.1 } });
-  addProp(S, 'metal_tool_chest', { x: 13.0, z: 0.45, y: 0.92, ry: 0, fit: { w: 0.68 }, solid: false });
-  addProp(S, 'tool_cart', { x: 13.6, z: 6.2, ry: Math.PI / 2, fit: { w: 1.2 } });
+  addProp(S, 'metal_tool_chest', { x: 13.0, z: 0.4, y: 0.92, ry: 0, fit: { w: 0.62 }, solid: false });
+  addProp(S, 'tool_cart', { x: 13.6, z: 6.0, ry: Math.PI / 2, fit: { w: 1.1 } });
   addProp(S, 'propane_tank', { x: 20.9, z: 6.6, ry: 0.4, fit: { h: 0.55 } });
   addProp(S, 'metal_jerrycan', { x: 21.4, z: 5.8, ry: -Math.PI / 2, fit: { h: 0.46 } });
   addProp(S, 'old_tyre', { x: 21.3, z: 4.6, ry: Math.PI / 2, rx: 0, fit: { w: 0.62 } });
   addProp(S, 'rubber_boots', { x: 21.5, z: 2.9, ry: -Math.PI / 2, fit: { w: 0.42 }, solid: false });
   addProp(S, 'hanging_industrial_lamp', { x: 17.2, z: 4.0, y: GH - 0.95, fit: { h: 0.95 }, solid: false });
-  addProp(S, 'security_light', { x: 17.5, z: 8.32, y: 3.0, ry: 0, fit: { h: 0.45 }, solid: false });
+  addProp(S, 'security_light', { x: 17.5, z: 8.34, y: 3.05, ry: 0, fit: { h: 0.45 }, solid: false });
   { const f = lampFixture(S, V3(17.2, 2.55, 4.0), { kind: 'bulb', color: 0xfff0d8, I: 3.0, lensE: 6, zone: 'garage' }); f.lens.scale.setScalar(0.9); }
-  const gt = S.troffer(14.2, 2.0, GH - 0.02, 0, { power: 0.6 }); gt.I = 1.5; gt.area = 0.65; gt.lensE = 2.0; gt.zone = 'garage';
-  // 车库外：雨中的停车场 + 一盏路灯
-  const lot = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(40, 30).rotateX(-Math.PI / 2), 8, 6), new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.18, color: 0x7a7a7a, envMapIntensity: 1.3 })); lot.position.set(17, 0, 23); lot.receiveShadow = true; scene.add(lot);
+  wrapLight(S, 14.0, 2.6, GH - 0.3, 0, { zone: 'garage', power: 0.6, I: 1.6, lensE: 2.2 });
+  wrapLight(S, 20.4, 5.2, GH - 0.3, 0, { zone: 'garage', power: 0.5, I: 1.2, lensE: 2.0 });
+  // 车库外：雨中的停车场 + 门口的探照灯
+  const lot = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(40, 30).rotateX(-Math.PI / 2), 8, 6), new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.18, color: 0x7a7a7a, envMapIntensity: 1.3 })); lot.position.set(11, -0.005, 23.2); lot.receiveShadow = true; scene.add(lot);
   S.outdoorFix.push({ pos: V3(17.5, 3.2, 8.6), color: 0xffc070, I: 4, angle: 1.0 });
+  S.outdoorFix.push({ pos: V3(6.6, 2.2, 8.9), color: 0xffd8a0, I: 1.2 });
   S.terrainY = () => 0; makeRain(S, 1600);
-  S.propsReady = resolveProps(S);
+  S.propsReady = Promise.all([resolveProps(S), shellReady]).then(r => r[0]);
   S.lights = makeLightRig(scene, {});
   S.indoor = (x, z, y = 1) => x > -0.05 && x < 22.05 && z > -0.05 && z < 8.05 && y < (x > 12.1 ? GH : H) + 0.3;
   S.zoneOf = (x) => x > 12.1 ? 'garage' : 'office';
   S.ceilingAt = (x) => x > 12.1 ? GH : H;
   S.groundY = () => 0;
   S.bounds = [0.2, 0.2, 21.8, 30];
-  S.bakeRegion = { x0: -0.4, x1: 22.4, z0: -0.4, z1: 8.3, y0: -0.2, y1: GH + 0.2 };
+  S.bakeRegion = { x0: -0.4, x1: 22.4, z0: -0.4, z1: 8.15, y0: -0.2, y1: GH + 0.2 };
   S.ambIn = { hemi: 0.2, sky: 0xc9d2cc, gnd: 0x55594f, moon: 0, fog: [0x0b0e10, 0.01] };
   S.ambOut = { hemi: 0.04, sky: 0x4a5868, gnd: 0x141614, moon: 0.04, fog: [0x0b1117, 0.04] };
   S.update = (dt, cam) => { if (S.updateRain) S.updateRain(dt, cam); };

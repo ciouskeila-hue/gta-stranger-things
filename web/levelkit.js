@@ -114,11 +114,26 @@ export function createLevel(api, cfg) {
   async function say(who, text, extra = 0) {
     showSub(who, text);
     const a = who && L.speakers && L.speakers[who.replace(/（.*）/, '')];
-    if (a && a.talk) a.talk(lineDur(text, extra));
+    if (a && a.talk) a.talk(lineDur(text, extra), text);
+    if (a) converse(a, lineDur(text, extra));
     if (cfg.voice) cfg.voice(who, text);
     if (!L.skipping) await new Promise((res, rej) => { subAdvance = res; L.timers.push({ t: lineDur(text, extra), res, rej, ep: L.epoch }); });
     subAdvance = null; hideSub();
   }
+  // 对话的身体语言：说话的人看着对方（上一个说话的人优先，否则最近的人），
+  // 旁边的人看向说话的人、偶尔点头、换重心（hero-motion / motion-life 里实现）
+  function converse(a, dur) {
+    if (!a.ok || !a.motion || !a.motion.listen) return;
+    const near = L.cast.filter(c => c !== a && c.ok && c.vis && c.motion && c.motion.listen && c.pos.distanceTo(a.pos) < 7);
+    if (near.length) {
+      const prev = L.lastSpeaker && L.lastSpeaker !== a && near.includes(L.lastSpeaker) ? L.lastSpeaker : null;
+      const to = prev || near.reduce((b, c) => (c.pos.distanceToSquared(a.pos) < b.pos.distanceToSquared(a.pos) ? c : b));
+      a.motion.convLookAt(o => to.head(o), dur);
+      for (const c of near) c.motion.listen(o => a.head(o), dur, { busy: c.handBusy() });
+    }
+    L.lastSpeaker = a;
+  }
+  L.converse = converse;
   function sayBg(who, text) { showSub(who, text); const ep = L.epoch; setTimeout(() => { if (L.epoch === ep) hideSub(); }, lineDur(text, 0.2) * 1000); }
   function flushAll(reason) { for (const list of [L.timers, L.conds, L.tweens]) { for (const x of list) x.rej(reason); list.length = 0; } }
   function flushResolve() {
@@ -172,7 +187,7 @@ export function createLevel(api, cfg) {
       this.model = s.model; this.bones = s.bones; this.root.add(s.model);
       s.model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       const src = api.scanCache.get(key);
-      this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, armDamp: opts.armDamp }) : null;
+      this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, armDamp: opts.armDamp, groundY: S.groundY ? groundY : null }) : null;
       this.root.updateMatrixWorld(true);
       this.headH = s.bones.head ? s.bones.head.getWorldPosition(_a).y : 1.5;
       this.findBone = n => { let b = null; this.model.traverse(o => { if (!b && o.isBone && (o.name === n || o.name.replace(/^mixamorig:?/, '') === n)) b = o; }); return b; };
@@ -191,7 +206,17 @@ export function createLevel(api, cfg) {
     hold(id, o = {}) { return this.play(id, { hold: true, instant: !!o.instant, loop: !!o.loop, rate: o.rate }); }
     release() { if (this.motion && this.motion.playing) this.motion.cancel(); return this; }
     overlay(id) { if (this.motion) this.motion.setOverlay(id); return this; }
-    talk(sec) { this.talkT = sec; }
+    talk(sec, text = '') { this.talkT = sec; if (this.motion && this.motion.life) { this.lifeTalk = true; this.motion.talk(sec, text, { busy: this.handBusy() }); } }
+    // 手里拿着道具的那只手（说话时不让它比划）：'l' | 'r' | 'b' | ''
+    handBusy() {
+      let l = false, r = false;
+      for (const p of this.props) {
+        const n = p.parent && p.parent.isBone ? p.parent.name : '';
+        if (/left|_l$|\.l$/i.test(n)) l = true; else if (/right|_r$|\.r$/i.test(n)) r = true;
+      }
+      return l && r ? 'b' : l ? 'l' : r ? 'r' : '';
+    }
+    lookAt(target, o) { if (this.motion && this.motion.lookAt) this.motion.lookAt(target, o); return this; }
     head(out = new THREE.Vector3()) { return this.bones && this.bones.head ? this.bones.head.getWorldPosition(out) : out.copy(this.pos).setY(this.pos.y + 1.5); }
     // 手持道具：挂到手骨上，世界坐标给定姿态（第一次放好就跟着手走）
     attach(boneName, mesh, localPos = V(0, 0, 0), localRot = new THREE.Euler()) {
@@ -218,7 +243,8 @@ export function createLevel(api, cfg) {
       if (!this.mounted) this.pos.y += (groundY(this.pos.x, this.pos.z) + (this.yOff || 0) - this.pos.y) * Math.min(1, dt * 12);
       if (this.motion && this.vis) this.motion.update(dt, this.mounted ? 0 : this.speed);
       // 说话：下巴 / 头的小幅点动（没有口型骨时）
-      if (this.talkT > 0 && this.bones && this.bones.head) { this.talkT -= dt; const k = Math.sin(L.t * 9.5) * 0.03 + Math.sin(L.t * 4.1) * 0.02; this.bones.head.rotateX(k); }
+      // 说话：有程序化层时手势 / 点头由 motion-life 按台词节奏做；没有时退回下巴 / 头的小幅点动
+      if (this.talkT > 0) { this.talkT -= dt; if (!this.lifeTalk && this.bones && this.bones.head) { const k = Math.sin(L.t * 9.5) * 0.03 + Math.sin(L.t * 4.1) * 0.02; this.bones.head.rotateX(k); } }
     }
   }
   L.Actor = Actor;

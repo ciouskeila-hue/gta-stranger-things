@@ -10,6 +10,7 @@
 // 坐标：米，x 向东，z 向南，y 向上。室内地面 y = 0。
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from './vendor/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
 import { propMaterials, crtMonitor, reelDeck, rackPanel, cable, deskClutter } from './prologue-props.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -17,6 +18,62 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
 const BEVEL = !(typeof location !== 'undefined' && /nobevel/.test(location.search));
 const rnd = (() => { let s = 1983; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+
+// ---------------------------------------------------------------- 室外：湿地面（水洼 + 灯的拉长倒影）
+// 共享的“室外灯表”：8 盏（壁灯 / 探照灯 / 雨棚灯 / 车灯），prologue.js 每帧填。雨丝、湿地面、水沟都读它。
+//   uWL[i] = (位置, 亮度)  uWC[i] = 颜色  uWD[i] = (朝向, 聚光的 cos 截止；0 = 全向)
+export function makeWetLights() {
+  return {
+    uWL: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+    uWC: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
+    uWD: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+    uWT: { value: 0 },
+  };
+}
+const WET_HEAD = /* glsl */`
+varying vec3 vWetP;
+uniform vec4 uWL[8]; uniform vec3 uWC[8]; uniform vec4 uWD[8]; uniform float uWT; uniform vec4 uWet; uniform vec2 uWZ;
+float wHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1., 0.)), f.x), mix(wHash(i + vec2(0., 1.)), wHash(i + vec2(1., 1.)), f.x), f.y); }
+float wetPud(vec3 p){
+  float amt = uWet.y * mix(1., uWZ.y, smoothstep(uWZ.x, uWZ.x + 2.5, p.z));
+  if (amt <= 0.) return 0.;
+  vec2 q = p.xz * uWet.z;
+  float n = wNoise(q) * 0.6 + wNoise(q * 2.7 + 3.1) * 0.3 + wNoise(q * 7.3 + 1.7) * 0.1;
+  return smoothstep(1. - amt, 1. - amt + 0.07, n);
+}
+vec3 wetGlint(vec3 p, float pud){
+  vec3 V = normalize(cameraPosition - p);
+  vec3 R = vec3(-V.x, V.y, -V.z);
+  vec2 hz = normalize(V.xz + 1e-5); vec3 sd = vec3(-hz.y, 0., hz.x);
+  float k = uWet.w * mix(0.3 * uWet.x, 1., pud);
+  float rip = 0.78 + 0.22 * sin(p.x * 31. + uWT * 7.) * sin(p.z * 27. - uWT * 5.3);
+  float sx = mix(260., 1500., pud), sy = mix(4., 16., pud);
+  vec3 g = vec3(0.);
+  for (int i = 0; i < 8; i++) {
+    vec4 L = uWL[i]; if (L.w <= 0.) continue;
+    vec3 dl = L.xyz - p; float d2 = dot(dl, dl); vec3 ld = dl * inversesqrt(d2);
+    vec3 dd = R - ld; float ds = dot(dd, sd); float dv = length(dd - ds * sd);
+    float sp = uWD[i].w > 0. ? smoothstep(uWD[i].w, uWD[i].w + 0.1, dot(-ld, uWD[i].xyz)) : 1.;
+    g += uWC[i] * (L.w * sp * exp(-ds * ds * sx - dv * dv * sy) / (1. + d2 * 0.008));
+  }
+  return g * k * rip;
+}`;
+// 给 MeshStandardMaterial 打补丁：湿（变暗、变光滑）+ 程序水洼（几乎镜面）+ 灯在湿面上的竖向拉长倒影
+export function wetify(mat, WL, { wet = 1, pud = 0.4, pudScale = 0.35, glint = 1, zFade = 1e4, zK = 1 } = {}) {
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, WL, { uWet: { value: new THREE.Vector4(wet, pud, pudScale, glint) }, uWZ: { value: new THREE.Vector2(zFade, zK) } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWetP;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWetP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WET_HEAD)
+      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat wPud = wetPud(vWetP);\ndiffuseColor.rgb *= mix(1. - 0.4 * uWet.x, 0.32, wPud);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor * mix(1., 0.55, uWet.x), 0.08, wPud);')
+      .replace('#include <opaque_fragment>', 'outgoingLight += wetGlint(vWetP, wPud);\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'wet1';
+  return mat;
+}
 
 // ---------------------------------------------------------------- textures
 export function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -676,6 +733,33 @@ export function buildPrologueSet(renderer, onProgress) {
   // =====================================================================
   //  室外
   // =====================================================================
+  const WL = makeWetLights();
+  wetify(M.concrete, WL, { wet: 0.75, pud: 0.12, pudScale: 0.9, glint: 0.7 });
+  // 月亮：在树坡后面偏西的高处（镜头大多朝南看 → 月光从背后勾出树、围栏、人的轮廓）
+  const moonDir = new THREE.Vector3(-0.32, 0.4, 0.86).normalize();
+  // 天空：深蓝的夜空 + 被月亮照亮边缘的云 + 北边镇上一点橘色的地平线光（树的剪影要靠它读出来）
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), new THREE.ShaderMaterial({
+    uniforms: { uMoon: { value: moonDir }, uT: WL.uWT },
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
+    fragmentShader: /* glsl */`uniform vec3 uMoon; uniform float uT; varying vec3 vD;
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1., 1.)), f.x), f.y); }
+      void main(){
+        vec3 d = normalize(vD); float y = d.y;
+        vec3 c = mix(vec3(0.020, 0.030, 0.052), vec3(0.0035, 0.006, 0.013), smoothstep(-0.02, 0.55, y));
+        float m = max(dot(d, uMoon), 0.);
+        vec2 q = d.xz / max(y + 0.12, 0.04) * 0.9 + vec2(uT * 0.006, uT * 0.002);
+        float cl = n2(q) * 0.55 + n2(q * 2.3 + 4.1) * 0.3 + n2(q * 5.1 + 1.3) * 0.15;
+        cl = smoothstep(0.38, 0.78, cl) * smoothstep(-0.03, 0.12, y);
+        vec3 cc = vec3(0.016, 0.022, 0.034) * (0.5 + 4.0 * pow(m, 5.)) + vec3(0.05, 0.065, 0.09) * pow(m, 14.) * 2.0;
+        c = mix(c, cc, cl * 0.92);
+        c += vec3(0.55, 0.65, 0.85) * (smoothstep(0.99955, 0.9997, m) * 5. * (1. - cl * 0.9) + pow(m, 60.) * 0.05 + pow(m, 8.) * 0.018);
+        c += vec3(0.05, 0.026, 0.01) * pow(1. - abs(y), 10.) * smoothstep(0.3, -0.9, d.z);
+        c *= smoothstep(-0.25, 0.0, y) * 0.8 + 0.2;
+        gl_FragColor = vec4(c, 1.); }`,
+    side: THREE.BackSide, depthWrite: false, fog: false,
+  }));
+  sky.renderOrder = -10; sky.frustumCulled = false; sky.userData.dyn = true; sky.visible = false; sky.position.set(18, 0, 30); scene.add(sky);
   // 地形：服务区平地（y=0）→ z>30 树坡往下 → 公路路堤（z 49–55，y −1.2）→ 涵洞所在的沟（y −4）
   const CUL = { x: 20, zMouth: 48.4, r: 0.95 };
   function groundY(x, z) {
@@ -716,7 +800,7 @@ export function buildPrologueSet(renderer, onProgress) {
   const gTex = groundTexture(); gTex.repeat.set(GW / 4, GD / 4);
   const gUv = gGeo.attributes.uv; for (let i = 0; i < gUv.count; i++) gUv.setXY(i, gUv.getX(i) * GW / 4, gUv.getY(i) * GD / 4);
   gTex.repeat.set(1, 1);
-  const groundMat = new THREE.MeshStandardMaterial({ map: gTex, vertexColors: true, roughness: 0.42, metalness: 0, envMapIntensity: 0.35 });
+  const groundMat = wetify(new THREE.MeshStandardMaterial({ map: gTex, vertexColors: true, roughness: 0.55, metalness: 0, envMapIntensity: 0.35 }), WL, { wet: 1, pud: 0.42, pudScale: 0.32, glint: 1, zFade: 29.5, zK: 0.5 });
   const ground = new THREE.Mesh(gGeo, groundMat); ground.receiveShadow = true; scene.add(ground);
   // 维修门外的水泥坡（带扶手）
   const ramp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 2.6), M.concrete); ramp.position.set(13.0, -0.075, 12.7); ramp.receiveShadow = true; scene.add(ramp);
@@ -728,11 +812,11 @@ export function buildPrologueSet(renderer, onProgress) {
   for (let k = 0; k < 6; k++) S.box(1.2, 0.14, 1.0, new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 0.9 }), 16.8, 0.07 + k * 0.15, 13.4 + (k % 2) * 0.05, { solid: k === 0 });
   for (const [x, z] of [[20.6, 13.0], [21.3, 13.2], [20.9, 13.8]]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.9, 16), new THREE.MeshStandardMaterial({ color: 0x5b2a1c, roughness: 0.6, metalness: 0.4 })); d.position.set(x, 0.45, z); d.castShadow = true; d.receiveShadow = true; scene.add(d); S.solids.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]); }  // 服务车道（沥青，湿）
   const asp = asphaltTexture(); asp.repeat.set(14, 1); asp.rotation = 0;
-  const road1 = new THREE.Mesh(new THREE.PlaneGeometry(80, 5), new THREE.MeshStandardMaterial({ map: asp, roughness: 0.18, metalness: 0.0, envMapIntensity: 1.4, color: 0x9a9a9a }));
+  const road1 = new THREE.Mesh(new THREE.PlaneGeometry(80, 5), wetify(new THREE.MeshStandardMaterial({ map: asp, roughness: 0.42, metalness: 0.0, envMapIntensity: 1.4, color: 0x9a9a9a }), WL, { wet: 1, pud: 0.5, pudScale: 0.42, glint: 1.25 }));
   road1.rotation.x = -Math.PI / 2; road1.position.set(15, 0.02, 17); road1.receiveShadow = true; scene.add(road1);
   // 公路（路堤上）
   const asp2 = asphaltTexture(); asp2.repeat.set(20, 1);
-  const road2 = new THREE.Mesh(new THREE.PlaneGeometry(110, 6), new THREE.MeshStandardMaterial({ map: asp2, roughness: 0.2, envMapIntensity: 1.3, color: 0x8a8a8a }));
+  const road2 = new THREE.Mesh(new THREE.PlaneGeometry(110, 6), wetify(new THREE.MeshStandardMaterial({ map: asp2, roughness: 0.42, envMapIntensity: 1.3, color: 0x8a8a8a }), WL, { wet: 1, pud: 0.45, pudScale: 0.42, glint: 1.25 }));
   road2.rotation.x = -Math.PI / 2; road2.position.set(15, -1.17, 52); road2.receiveShadow = true; scene.add(road2);
   // 护栏柱
   for (let x = -30; x < 60; x += 3) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.12), new THREE.MeshStandardMaterial({ color: 0xd8d4c6, roughness: 0.6 })); p.position.set(x, -0.8, 48.8); p.castShadow = true; scene.add(p); }
@@ -773,20 +857,22 @@ export function buildPrologueSet(renderer, onProgress) {
 
   // ---- 探照灯杆（服务区）、公用电线杆 + 雨棚灯（涵洞口）
   const poles = [];
-  const pole = (x, z, h, color) => {
+  const pole = (x, z, h, color, aim = null) => {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, h, 10), M.darkSteel); p.position.set(x, h / 2, z); p.castShadow = true; scene.add(p);
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.25, 0.4), M.darkSteel); head.position.set(x, h, z - 0.2); scene.add(head);
-    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.18), new THREE.MeshStandardMaterial({ color: 0, emissive: color, emissiveIntensity: 6 }));
+    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.18), new THREE.MeshStandardMaterial({ color: 0, emissive: color, emissiveIntensity: 14 }));
     lens.rotation.x = Math.PI / 2 + 0.5; lens.position.set(x, h - 0.13, z - 0.1); scene.add(lens);
-    poles.push({ pos: new THREE.Vector3(x, h - 0.2, z - 0.2), color });
+    poles.push({ pos: new THREE.Vector3(x, h - 0.2, z - 0.2), color, aim });
   };
-  pole(6, 21, 7.5, 0xffe0b0); pole(30, 21, 7.5, 0xffe0b0);
+  pole(6, 21, 7.5, 0xffc27e); pole(30, 21, 7.5, 0xffc27e);
+  // 围栏口的保安灯：从院子这边斜着照网片 —— 网片和铁丝网被打亮，外面的树林是黑的；人走过去影子甩在网上
+  pole(22.2, 26.4, 6.2, 0xffb468, new THREE.Vector3(18.4, 0, 29.6));
   // 楼外墙上的钠灯壁灯（橘黄），照出墙面和门口的湿地面
   const wallPacks = [];
   for (const x of [3.5, 13.0, 24.5]) {
     S.box(0.36, 0.22, 0.2, M.darkSteel, x, 3.05, 11.52);
-    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1), new THREE.MeshBasicMaterial({ color: 0xffb46a })); lens.rotation.x = Math.PI / 2; lens.position.set(x, 2.935, 11.55); lens.userData.dyn = true; scene.add(lens);
-    wallPacks.push({ pos: new THREE.Vector3(x, 2.85, 11.75), color: 0xffa458 });
+    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 4.6, 1.6) })); lens.rotation.x = Math.PI / 2; lens.position.set(x, 2.935, 11.55); lens.userData.dyn = true; scene.add(lens);
+    wallPacks.push({ pos: new THREE.Vector3(x, 2.85, 11.75), color: 0xff9a48 });
   }
   // 涵洞口的雨棚灯：电线杆 + 小铁皮灯罩
   const upX = 23.2, upZ = 46.2, upY = groundY(upX, upZ);
@@ -803,7 +889,7 @@ export function buildPrologueSet(renderer, onProgress) {
   const culvert = new THREE.Group(); scene.add(culvert);
   const pipeG = new THREE.CylinderGeometry(CUL.r + 0.12, CUL.r + 0.12, 10, 28, 1, true); pipeG.rotateX(Math.PI / 2);
   const pipeIn = new THREE.CylinderGeometry(CUL.r, CUL.r, 10, 28, 1, true); pipeIn.rotateX(Math.PI / 2);
-  const pipeMat = new THREE.MeshStandardMaterial({ map: ct.map, normalMap: ct.normalMap, roughness: 0.9, side: THREE.BackSide, color: 0x9a9890 });
+  const pipeMat = new THREE.MeshStandardMaterial({ map: ct.map, normalMap: ct.normalMap, roughness: 0.9, side: THREE.BackSide, color: 0x55544e });
   const pipe = new THREE.Mesh(pipeIn, pipeMat); pipe.position.set(CUL.x, -4 + CUL.r - 0.15, CUL.zMouth + 5); pipe.receiveShadow = true; culvert.add(pipe);
   const pipeOut = new THREE.Mesh(pipeG, M.concrete); pipeOut.position.copy(pipe.position); culvert.add(pipeOut);
   // 端墙（中间挖一个圆洞）
@@ -818,7 +904,7 @@ export function buildPrologueSet(renderer, onProgress) {
   S.solids.push([CUL.x - 2.5, CUL.zMouth - 0.12, CUL.x - CUL.r - 0.05, CUL.zMouth + 0.3]);
   S.solids.push([CUL.x + CUL.r + 0.05, CUL.zMouth - 0.12, CUL.x + 2.5, CUL.zMouth + 0.3]);
   // 沟里的积水（会被雨点打出涟漪的镜面）
-  const waterMat = new THREE.MeshStandardMaterial({ color: 0x0a0f12, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.8 });
+  const waterMat = wetify(new THREE.MeshStandardMaterial({ color: 0x0a0f12, roughness: 0.05, metalness: 0.6, envMapIntensity: 1.8 }), WL, { wet: 1, pud: 1, pudScale: 1, glint: 1.4 });
   const ditch = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 12), waterMat); ditch.rotation.x = -Math.PI / 2; ditch.position.set(CUL.x, -3.96, CUL.zMouth + 2); scene.add(ditch);
   const ditch2 = new THREE.Mesh(new THREE.PlaneGeometry(30, 2.6), waterMat); ditch2.rotation.x = -Math.PI / 2; ditch2.position.set(CUL.x, -3.95, 45.6); scene.add(ditch2);
 
@@ -826,18 +912,53 @@ export function buildPrologueSet(renderer, onProgress) {
   const van = buildVan(M);
   van.position.set(44, 0, 17); van.rotation.y = -Math.PI / 2; scene.add(van);
 
-  // ---- 雨：室外摄像机周围 30 m 方盒子里循环的雨丝
-  const RAIN_N = 2600;
+  // ---- 雨：全在显卡里循环（顶点着色器按时间下落、绕着摄像机取模，CPU 每帧零开销）。
+  //   每根雨丝被附近的灯照亮，逆着灯看时最亮（前向散射）→ 车灯、壁灯下面一片发亮的雨帘
+  const RAIN_N = 7000;
   const rainG = new THREE.BufferGeometry();
-  const rp = new Float32Array(RAIN_N * 6), rv = new Float32Array(RAIN_N);
-  for (let i = 0; i < RAIN_N; i++) { const x = (rnd() - 0.5) * 30, y = rnd() * 14 - 4, z = (rnd() - 0.5) * 30; rp.set([x, y, z, x + 0.02, y - 0.34, z + 0.01], i * 6); rv[i] = 9 + rnd() * 3; }
+  const rp = new Float32Array(RAIN_N * 6), rEnd = new Float32Array(RAIN_N * 2), rv = new Float32Array(RAIN_N * 2);
+  for (let i = 0; i < RAIN_N; i++) { const x = rnd(), y = rnd(), z = rnd(), s = 8.5 + rnd() * 3.5; rp.set([x, y, z, x, y, z], i * 6); rEnd[i * 2 + 1] = 1; rv[i * 2] = rv[i * 2 + 1] = s; }
   rainG.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-  const rain = new THREE.LineSegments(rainG, new THREE.LineBasicMaterial({ color: 0x8a9aac, transparent: true, opacity: 0.13, depthWrite: false }));
-  rain.frustumCulled = false; scene.add(rain);
+  rainG.setAttribute('aEnd', new THREE.BufferAttribute(rEnd, 1));
+  rainG.setAttribute('aSpd', new THREE.BufferAttribute(rv, 1));
+  const rainU = { uCam: { value: new THREE.Vector3() }, uAmb: { value: new THREE.Vector3(0.010, 0.013, 0.02) }, uK: { value: 1 } };
+  const rain = new THREE.LineSegments(rainG, new THREE.ShaderMaterial({
+    uniforms: { ...WL, ...rainU },
+    vertexShader: /* glsl */`attribute float aEnd; attribute float aSpd;
+      uniform vec3 uCam, uAmb; uniform float uWT, uK; uniform vec4 uWL[8]; uniform vec3 uWC[8]; uniform vec4 uWD[8];
+      varying vec3 vC;
+      void main(){
+        const vec3 B = vec3(26., 15., 26.);
+        vec3 p;
+        p.x = uCam.x + (fract(position.x - uCam.x / B.x) - 0.5) * B.x;
+        p.z = uCam.z + (fract(position.z - uCam.z / B.z) - 0.5) * B.z;
+        p.y = uCam.y - 5. + fract(position.y - uWT * aSpd / B.y) * B.y;
+        vec3 vel = normalize(vec3(0.9, -aSpd, 0.35));
+        p -= vel * aEnd * (0.03 * aSpd);
+        vec3 view = normalize(p - uCam);
+        vec3 c = uAmb;
+        for (int i = 0; i < 8; i++) {
+          vec4 L = uWL[i]; if (L.w <= 0.) continue;
+          vec3 dl = L.xyz - p; float d2 = dot(dl, dl); vec3 ld = dl * inversesqrt(d2);
+          float fw = pow(max(dot(view, ld), 0.), 6.);
+          float sp = uWD[i].w > 0. ? smoothstep(uWD[i].w, uWD[i].w + 0.06, dot(-ld, uWD[i].xyz)) : 1.;
+          c += uWC[i] * (L.w * sp * (0.2 + 2.6 * fw) / (1. + d2 * 0.3));
+        }
+        float dc = distance(p, uCam);
+        float a = smoothstep(0.45, 1.5, dc) * (1. - smoothstep(8., 13., dc)) * mix(1., 0.25, aEnd);
+        if (p.z < 11.45 || (abs(p.x - 20.) < 1.25 && p.z > 48.3 && p.z < 58.6 && p.y < -2.)) a = 0.;
+        vC = c * a * uK;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  rain.frustumCulled = false; rain.renderOrder = 6; rain.userData.dyn = true; scene.add(rain);
   // 落地的水花（小白点，一闪即逝）
   const SPL_N = 260, splG = new THREE.BufferGeometry(), sp = new Float32Array(SPL_N * 3), sl = new Float32Array(SPL_N);
   splG.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  const splash = new THREE.Points(splG, new THREE.PointsMaterial({ color: 0xc8d8e8, size: 0.05, transparent: true, opacity: 0.5, depthWrite: false }));
+  for (let i = 0; i < SPL_N; i++) sp[i * 3 + 1] = -99;
+  const splash = new THREE.Points(splG, new THREE.PointsMaterial({ color: 0xc8d8e8, size: 0.04, transparent: true, opacity: 0.45, depthWrite: false }));
   splash.frustumCulled = false; scene.add(splash);
   // 室内浮尘（灯下慢慢飘）
   const DUST_N = 500, dG = new THREE.BufferGeometry(), dp = new Float32Array(DUST_N * 3);
@@ -847,10 +968,15 @@ export function buildPrologueSet(renderer, onProgress) {
   const dust = new THREE.Points(dG, new THREE.PointsMaterial({ map: dustTex, color: 0xdfe8e0, size: 0.018, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(dust);
   // 探照灯 / 车灯的体积光锥（加色、菲涅尔边缘淡出）
+  //   雾里的光柱：沿轴从灯口往外衰减；慢慢翻滚的雾气噪声；镜头钻进光锥里时淡掉（不糊一屏）
   const coneMat = (color, a) => new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: a } },
-    vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; void main(){ vY = uv.y; vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
-    fragmentShader: 'uniform vec3 uColor; uniform float uA; varying float vY; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(abs(dot(vN,vV)), 1.6); gl_FragColor = vec4(uColor * uA * f * pow(vY, 1.6), 1.); }',
+    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: a }, uT: WL.uWT },
+    vertexShader: 'varying float vY; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vZ; void main(){ vY = uv.y; vec4 mv = modelViewMatrix*vec4(position,1.); vW = (modelMatrix*vec4(position,1.)).xyz; vZ = -mv.z; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+    fragmentShader: `uniform vec3 uColor; uniform float uA, uT; varying float vY; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vZ;
+      void main(){ float f = pow(abs(dot(vN,vV)), 1.4);
+        float n = 0.55 + 0.45 * sin(vW.x * 1.3 + uT * 0.7 + sin(vW.z * 0.8 - uT * 0.4) * 2.) * sin(vW.y * 1.9 - uT * 1.1) * sin(vW.z * 1.1 + uT * 0.5);
+        float near = smoothstep(0.4, 2.5, vZ);
+        gl_FragColor = vec4(uColor * uA * f * pow(vY, 2.2) * n * near, 1.); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   });
   const cones = [];
@@ -860,13 +986,32 @@ export function buildPrologueSet(renderer, onProgress) {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
     m.renderOrder = 5; scene.add(m); cones.push(m); return m;
   };
-  for (const p of poles) cone(p.pos, new THREE.Vector3(0, -1, -0.35), 8.5, 3.4, 0xffe6c0, 0.05);
-  cone(shedLamp, new THREE.Vector3(0.05, -1, 0.1), 5, 2.0, 0xffd9a0, 0.06);
-  const vanCones = [cone(new THREE.Vector3(), new THREE.Vector3(0, 0, 1), 18, 3.2, 0xfff3d8, 0.035), cone(new THREE.Vector3(), new THREE.Vector3(0, 0, 1), 18, 3.2, 0xfff3d8, 0.035)];
+  for (const p of poles) cone(p.pos, p.aim ? p.aim.clone().sub(p.pos) : new THREE.Vector3(0, -1, -0.35), 8.5, 3.4, 0xffc890, 0.075);
+  cone(shedLamp, new THREE.Vector3(0.05, -1, 0.1), 5, 2.0, 0xffcf90, 0.08);
+  for (const w of wallPacks) cone(w.pos.clone().setY(2.9), new THREE.Vector3(0, -1, 0.55), 3.4, 2.1, 0xffb070, 0.06);
+  const vanCones = [cone(new THREE.Vector3(), new THREE.Vector3(0, 0, 1), 20, 3.4, 0xfff0d8, 0.07), cone(new THREE.Vector3(), new THREE.Vector3(0, 0, 1), 20, 3.4, 0xfff0d8, 0.07)];
   vanCones.forEach(c => { c.visible = false; c.geometry.rotateX(0); });
 
   // ---- 树坡（复用野外的树模型，实例化）
   const loader = new GLTFLoader();
+  const treeLod = { sets: [], last: new THREE.Vector3(1e9, 0, 0), R: 17 };
+  // 每帧调用：镜头走出 1 m 才重新分一次“近处整棵 / 远处替身”
+  function updateTrees(cam, force) {
+    if (!treeLod.sets.length) return;
+    if (!force && Math.hypot(cam.x - treeLod.last.x, cam.z - treeLod.last.z) < 1.0) return;
+    treeLod.last.copy(cam);
+    const R2 = treeLod.R * treeLod.R;
+    for (const s of treeLod.sets) {
+      let nf = 0, ni = 0;
+      for (let i = 0; i < s.spots.length; i++) {
+        const dx = s.spots[i][0] - cam.x, dz = s.spots[i][1] - cam.z;
+        if (dx * dx + dz * dz < R2) { for (const m of s.full) m.setMatrixAt(nf, s.mats[i]); nf++; }
+        else s.imp.setMatrixAt(ni++, s.mats[i]);
+      }
+      for (const m of s.full) { m.count = nf; m.visible = nf > 0; m.instanceMatrix.needsUpdate = true; if (nf) m.computeBoundingSphere(); }
+      s.imp.count = ni; s.imp.visible = ni > 0; s.imp.instanceMatrix.needsUpdate = true; if (ni) s.imp.computeBoundingSphere();
+    }
+  }
   const treeFiles = ['fir_medium', 'pine_tall', 'oak_young', 'shrub_bush'];
   S.ready = Promise.all(treeFiles.map(f => loader.loadAsync(`./assets/trees/${f}.glb`).then(g => [f, g]).catch(() => [f, null]))).then(list => {
     const spots = { fir_medium: [], pine_tall: [], oak_young: [], shrub_bush: [] };
@@ -881,14 +1026,18 @@ export function buildPrologueSet(renderer, onProgress) {
     // 围栏内侧也有几棵，挡住远景
     for (let i = 0; i < 16; i++) { let x = -20 + rnd() * 70; if (Math.abs(x - 18) < 3.2) x += x < 18 ? -3.2 : 3.2; if (Math.abs(x - 13) < 2.6) x += 3; spots.pine_tall.push([x, 24.5 + rnd() * 4, rnd() * TAU, 11 + rnd() * 8]); }   // 留出走向网片的路
     const dummy = new THREE.Object3D();
-    // 按 12 m 的格子分块实例化：每块有自己的包围球，镜头背后 / 视野外的整块直接裁掉（一棵松树几千个面，全画太贵）
-    const CELL = 12;
+    // 树的 LOD：镜头 R 米内的树画完整模型（并投影），外面的树换成两片交叉的“替身”面片（启动时从模型正面拍一张）。
+    //   一棵松树几千个面、146 棵 ≈ 70 万面 + 阴影图里再画一遍，是 MX250 上室外掉帧的主因；夜里远处的树本来就只剩剪影。
     for (const [f, gltf] of list) {
       if (!gltf || !spots[f].length) continue;
       gltf.scene.updateMatrixWorld(true);
       const bb = new THREE.Box3().setFromObject(gltf.scene), mh = Math.max(0.01, bb.max.y - bb.min.y);
-      const cells = new Map();
-      spots[f].forEach((s, i) => { const key = Math.floor(s[0] / CELL) + ',' + Math.floor(s[1] / CELL); if (!cells.has(key)) cells.set(key, []); cells.get(key).push([s, i]); });
+      const n = spots[f].length;
+      const mats = spots[f].map(([x, z, r, h], i) => {
+        dummy.position.set(x, groundY(x, z) - 0.05, z); dummy.rotation.set(0, r, 0);
+        const w = h * (0.9 + ((i * 37) % 10) / 50); dummy.scale.set(w, h, w); dummy.updateMatrix(); return dummy.matrix.clone();
+      });
+      const full = [];
       gltf.scene.traverse(o => {
         if (!o.isMesh) return;
         const mat = o.material.clone();
@@ -896,19 +1045,36 @@ export function buildPrologueSet(renderer, onProgress) {
         else mat.color.multiplyScalar(0.6);
         const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
         geo.translate(0, -bb.min.y, 0); geo.scale(1 / mh, 1 / mh, 1 / mh);
-        for (const list2 of cells.values()) {
-          const im = new THREE.InstancedMesh(geo, mat, list2.length);
-          list2.forEach(([[x, z, r, h], i], j) => {
-            dummy.position.set(x, groundY(x, z) - 0.05, z); dummy.rotation.set(0, r, 0);
-            const w = h * (0.9 + ((i * 37) % 10) / 50); dummy.scale.set(w, h, w); dummy.updateMatrix(); im.setMatrixAt(j, dummy.matrix);
-          });
-          im.computeBoundingSphere();
-          im.castShadow = true; im.receiveShadow = true;
-          scene.add(im);
-        }
+        const im = new THREE.InstancedMesh(geo, mat, n); im.count = 0; im.visible = false;
+        im.castShadow = true; im.receiveShadow = true; im.userData.tree = true;
+        scene.add(im); full.push(im);
       });
+      // 替身：正交相机从正面拍一张反照率（透明底），贴到两片十字交叉的面片上
+      const Wd = Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x), Math.abs(bb.min.z), Math.abs(bb.max.z)) / mh;
+      const tw = 256, th = Math.min(512, Math.max(128, Math.round(tw / (2 * Wd))));
+      const rt = new THREE.WebGLRenderTarget(tw, th, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      {
+        const sc = new THREE.Scene(), g = new THREE.Group(), root = gltf.scene.clone(true);
+        root.traverse(o => { if (o.isMesh) { const m = o.material; o.material = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.color.clone(), alphaTest: m.alphaTest > 0 ? 0.4 : 0, side: THREE.DoubleSide }); } });
+        root.position.y = -bb.min.y; g.add(root); g.scale.setScalar(1 / mh); sc.add(g);
+        const cam = new THREE.OrthographicCamera(-Wd, Wd, 1, 0, 0.1, 20); cam.position.set(0, 0, 8);
+        const prevT = renderer.getRenderTarget(), prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha();
+        renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam);
+        renderer.setRenderTarget(prevT); renderer.setClearColor(prevC, prevA);
+        root.traverse(o => { if (o.isMesh) o.material.dispose(); });
+      }
+      const pa = new THREE.PlaneGeometry(2 * Wd, 1); pa.translate(0, 0.5, 0);
+      const pb = pa.clone().rotateY(Math.PI / 2);
+      const ig = mergeGeometries([pa, pb], false);
+      const nr = ig.attributes.normal; for (let i = 0; i < nr.count; i++) { const v = new THREE.Vector3(nr.getX(i) * 0.35, 0.9, nr.getZ(i) * 0.35).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
+      const imat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.92, color: new THREE.Color(f === 'shrub_bush' ? 0.6 : 0.56, f === 'shrub_bush' ? 0.6 : 0.56, f === 'shrub_bush' ? 0.6 : 0.56) });
+      const imp = new THREE.InstancedMesh(ig, imat, n); imp.count = 0; imp.castShadow = false; imp.receiveShadow = true; imp.userData.tree = true;
+      imp.userData.dispose = () => rt.dispose();
+      scene.add(imp);
+      treeLod.sets.push({ spots: spots[f], mats, full, imp });
       if (f !== 'shrub_bush') for (const [x, z] of spots[f]) S.solids.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]);
     }
+    treeLod.last.set(1e9, 0, 0);
     onProgress && onProgress('trees');
   });
 
@@ -921,7 +1087,7 @@ export function buildPrologueSet(renderer, onProgress) {
   scene.add(keySpot, keySpot.target);
   const vanL = new THREE.SpotLight(0xfff1d6, 0, 38, 0.42, 0.45, 1.3), vanR = new THREE.SpotLight(0xfff1d6, 0, 38, 0.42, 0.45, 1.3);
   scene.add(vanL, vanL.target, vanR, vanR.target);
-  const moon = new THREE.DirectionalLight(0x6d82a8, 0); moon.position.set(-30, 40, -10); scene.add(moon, moon.target);
+  const moon = new THREE.DirectionalLight(0x8fa8e0, 0); moon.position.copy(moonDir).multiplyScalar(60); scene.add(moon, moon.target);
   const fill = new THREE.PointLight(0xc8d4e0, 0, 4.5, 2); scene.add(fill);
 
   // 小道具 = 不进光照贴图（合批，吃实时灯）；它们挂在这些组下面
@@ -939,7 +1105,7 @@ export function buildPrologueSet(renderer, onProgress) {
     mDoor: mDoorPivot, strutPivot, strut, strutTip, slotPos, SLOT_ANGLE,
     flapPivot, flap, flapSolid, rag, root, fenceZ: FENCE_Z, gap: GAP,
     van, vanCones, vents, culvert: CUL, shedLamp, poles, wallPacks,
-    rain, rainV: rv, splash, splashLife: sl, dust,
+    rain, rainU, wetU: WL, sky, moonDir, updateTrees, treeLod, splash, splashLife: sl, dust,
     lights: { hemi, points, keySpot, vanL, vanR, moon, fill }, cones,
     M, ready: S.ready, envIn: S.envIn, envOut: S.envOut,
   };

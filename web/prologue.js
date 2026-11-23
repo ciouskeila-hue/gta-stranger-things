@@ -21,6 +21,8 @@ const FIX_I = 5;                                           // 一盏格栅灯盘
 const RT_GAIN = 1, LENS_GAIN = 1, HEMI_IN = 0.35;          // 实时灯（只照角色 / 会动的东西）相对烘焙的比例、灯罩亮度、角色的环境补光
 const ENV_IN = 0.14, ENV_OUT = 0.006;                      // 反射环境（RoomEnvironment）强度：室内 / 夜间室外
 const EXPO_OUT = 2.2;                                      // 夜间室外的曝光补偿
+// 室外夜景：天光 / 月光 / 雾 / 曝光 / 机位补光（P.OUT 可在调试时改）
+const OUT = { hemi: 0.07, moon: 0.45, fog: 0.022, expo: 2.05, fill: 0.12 };
 
 const DEG = Math.PI / 180;
 const fovOf = mm => 2 * Math.atan(12 / mm) / DEG;       // 全画幅等效焦距 → 垂直视角
@@ -147,6 +149,7 @@ export function createPrologue(api) {
   async function say(who, text, extra = 0) {
     showSub(who, text);
     const dur = Math.max(1.4, [...text].length * 0.16) + 0.4 + extra;
+    converse(who, text, dur);
     if (!P.skipping) await new Promise((res, rej) => { subAdvance = res; P.timers.push({ t: dur, res, rej, ep: P.epoch }); });
     subAdvance = null;
     hideSub();
@@ -192,7 +195,7 @@ export function createPrologue(api) {
       this.model = s.model; this.bones = s.bones; this.root.add(s.model);
       s.model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       const src = api.scanCache.get(key);
-      this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player }) : null;
+      this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, groundY }) : null;
       this.root.updateMatrixWorld(true);
       this.headH = s.bones.head ? s.bones.head.getWorldPosition(_a).y : 1.5;
       this.speed = 0; this.want = null; this.yawT = null; this.vis = true;
@@ -240,6 +243,22 @@ export function createPrologue(api) {
   const cleaner = new Actor('claudia');
   const cast = [eleven, brenner, tech, orderly, cleaner];
   P.cast = { eleven, brenner, tech, orderly, cleaner };
+  // 对话的身体语言：说话的人按台词节奏比划、看着对方，旁边的人看向说话的人、偶尔点头
+  const SPEAKERS = { '布伦纳': brenner, '十一': eleven, '值班技师': tech };
+  let lastSpk = null;
+  function converse(who, text, dur) {
+    const a = who && SPEAKERS[who.replace(/（.*）/, '')];
+    if (!a || !a.ok || !a.vis || !a.motion || !a.motion.talk) return;
+    a.motion.talk(dur, text);
+    const near = cast.filter(c => c !== a && c.ok && c.vis && c.motion && c.motion.listen && c.pos.distanceTo(a.pos) < 7);
+    if (near.length) {
+      const prev = lastSpk && lastSpk !== a && near.includes(lastSpk) ? lastSpk : null;
+      const to = prev || near.reduce((b, c) => (c.pos.distanceToSquared(a.pos) < b.pos.distanceToSquared(a.pos) ? c : b));
+      a.motion.convLookAt(o => to.head(o), dur);
+      for (const c of near) c.motion.listen(o => a.head(o), dur);
+    }
+    lastSpk = a;
+  }
 
   // 十一的道具：左手腕的白纸腕带「011」、拖鞋、（透支后）鼻血
   const bandTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#f2f0e8'; g.fillRect(0, 0, 256, 32); g.fillStyle = '#222'; g.font = 'bold 20px "Courier New",monospace'; for (let i = 0; i < 3; i++) g.fillText('011', 14 + i * 86, 23); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
@@ -506,10 +525,37 @@ export function createPrologue(api) {
   // ---------------------------------------------------------------- 灯：固定 4 个点光源跟着摄像机挑最近的灯具
   const L = S.lights;
   const outdoorFix = [
-    ...S.poles.map(p => ({ pos: p.pos, color: p.color, power: 1, outdoor: true, dist: 26, I: 14 })),
-    { pos: S.shedLamp, color: 0xffd28a, power: 1, outdoor: true, dist: 16, I: 9 },
-    ...S.wallPacks.map(w => ({ pos: w.pos, color: w.color, power: 1, outdoor: true, dist: 18, I: 12 })),
+    ...S.poles.map(p => ({ pos: p.pos, color: p.color, power: 1, outdoor: true, dist: 26, I: 10, glow: 2.2, spot: { aim: p.aim || V(p.pos.x, 0, p.pos.z - 3.5), angle: p.aim ? 0.62 : 0.8, I: p.aim ? 150 : 190 } })),
+    { pos: S.shedLamp, color: 0xffc27e, power: 1, outdoor: true, dist: 16, I: 7, glow: 1.8, spot: { aim: V(S.shedLamp.x + 0.5, S.shedLamp.y - 5, S.shedLamp.z + 1.2), angle: 1.0, I: 95 } },
+    ...S.wallPacks.map(w => ({ pos: w.pos, color: w.color, power: 1, outdoor: true, dist: 18, I: 6, glow: 1.7, spot: { aim: V(w.pos.x, 0, w.pos.z + 3.4), angle: 1.05, I: 34 } })),
   ];
+  // 月光的方向：比天上的月亮更偏西、更高 —— 侧逆光勾轮廓，又不会在镜头正前方的水洼里打出一大块高光
+  const MOON_L = V(-0.78, 0.9, 0.3).normalize();
+  const vanFix = { pos: V(), color: 0xfff1d6, power: 1, outdoor: true, van: true, spot: { aim: V(), angle: 0.46, I: 0 } };
+  const _wc = new THREE.Color();
+  P.OUT = OUT;
+  const _rd = new THREE.Vector3();
+  let shFrame = 0;
+  // 室外灯表（雨丝被照亮 / 湿地面上的倒影）：8 盏
+  function updateWetLights(on) {
+    const U = S.wetU; if (!U) return;
+    U.uWT.value = P.t;
+    let n = 0;
+    const put = (pos, hex, w, dir, cosc) => {
+      if (n >= 8) return;
+      _wc.setHex(hex);
+      U.uWL.value[n].set(pos.x, pos.y, pos.z, w); U.uWC.value[n].set(_wc.r, _wc.g, _wc.b);
+      U.uWD.value[n].set(dir ? dir.x : 0, dir ? dir.y : 0, dir ? dir.z : 0, cosc || 0); n++;
+    };
+    if (on) {
+      const v = W.van;
+      if (v.lights > 0.05 && S.vanHeads) for (const h of S.vanHeads) put(h, 0xfff1d6, 1.8 * v.lights, S.vanFwd, Math.cos(0.42));
+      // 灯表只有 8 格：车灯先占，固定灯按离镜头远近排
+      const fx = outdoorFix.slice().sort((a, b) => a.pos.distanceToSquared(camera.position) - b.pos.distanceToSquared(camera.position));
+      for (const f of fx) put(f.pos, f.color, f.glow);
+    }
+    for (; n < 8; n++) U.uWL.value[n].w = 0;
+  }
   function updateLights(dt) {
     const cp = camera.position, out = !indoor(cp.x, cp.z) || cp.z > 11.1;
     const pool = out ? outdoorFix : S.fixtures;
@@ -518,6 +564,21 @@ export function createPrologue(api) {
     const sorted = pool.slice().sort((a, b) => a.pos.distanceToSquared(ref) - b.pos.distanceToSquared(ref));
     const dim = 1 - W.thud * 0.75;
     const flick = f => { if (!f.flicker) return 1; const k = Math.sin(P.t * 37) * Math.sin(P.t * 3.1); return (k > 0.85 || (P.t % 7.3) < 0.18) ? 0.12 : 1; };
+    let best = null;
+    if (out) {
+      // 室外的投影主光：离角色（演出 / 调试时离镜头）最近的那盏灯 → 人影总是落在脚下的湿地上
+      const r2 = P.inCine || P.dbgCam ? cp : eleven.pos;
+      let bd = 1e9;
+      for (const f of outdoorFix) { const d = f.pos.distanceToSquared(r2); if (d < bd) { bd = d; best = f; } }
+      // 白车开近了：车灯接管投影（被照到时影子被拉长甩在路上）
+      const v = W.van;
+      if (v.lights > 0.5 && S.vanHeads) {
+        vanFix.pos.lerpVectors(S.vanHeads[0], S.vanHeads[1], 0.5);
+        const d = vanFix.pos.distanceToSquared(r2) * 0.45;
+        if (d < bd && d < 300) { bd = d; best = vanFix; vanFix.spot.aim.copy(vanFix.pos).addScaledVector(S.vanFwd, 12); vanFix.spot.I = 240 * v.lights; }
+      }
+      const k = sorted.indexOf(best); if (k >= 0) sorted.splice(k, 1);
+    }
     const first = out ? 0 : 1;
     for (let i = 0; i < 4; i++) {
       const f = sorted[i + first], p = L.points[i];
@@ -532,15 +593,20 @@ export function createPrologue(api) {
     // 主光（投影）：室内是离角色最近的那盏灯盘；室外是最近的探照灯
     const ks = L.keySpot;
     if (out) {
-      const pole = S.poles.slice().sort((a, b) => a.pos.distanceToSquared(cp) - b.pos.distanceToSquared(cp))[0];
-      ks.position.copy(pole.pos); ks.target.position.set(pole.pos.x, 0, pole.pos.z - 4); ks.angle = 0.75; ks.distance = 0; ks.decay = 2; ks.penumbra = 0.7; ks.intensity = 150; ks.color.setHex(0xffe2b8);
-      L.hemi.intensity = 0.035; L.hemi.color.setHex(0x55657a); L.hemi.groundColor.setHex(0x1a1c18); L.moon.intensity = 0.05;
+      ks.position.copy(best.pos); ks.target.position.copy(best.spot.aim); ks.angle = best.spot.angle; ks.distance = 0; ks.decay = 2; ks.penumbra = best.van ? 0.35 : 0.5; ks.intensity = best.spot.I; ks.color.setHex(best.color);
+      ks.shadow.camera.far = 45;
+      if (best.van) { L.vanL.intensity *= 0.35; L.vanR.intensity *= 0.35; }
+      const ko = P.phase === 'end' && P.keyOverride; if (ko) { ks.position.copy(ko.pos); ks.target.position.copy(ko.aim); ks.angle = ko.angle; ks.penumbra = 0.6; ks.intensity = ko.I; ks.color.setHex(ko.color); }
+      // 月光：冷蓝、从树坡后面逆着打（勾轮廓）；天光只留一点点蓝，暗部保持黑
+      L.hemi.intensity = OUT.hemi; L.hemi.color.setHex(0x3c5278); L.hemi.groundColor.setHex(0x0c0e11);
+      L.moon.intensity = OUT.moon; L.moon.target.position.copy(cp); L.moon.position.copy(cp).addScaledVector(MOON_L, 60);
       scene.environment = S.envOut;      // 夜里的室外没有“白房间”可以反射：反射环境压到很暗
-      scene.fog.color.setHex(0x0a1016); scene.fog.density = 0.034;
+      scene.fog.color.setHex(0x09111c); scene.fog.density = OUT.fog;
     } else {
       const f = sorted[0];
       ks.position.copy(f.pos).setY(f.pos.y + 0.28); ks.target.position.set(f.pos.x, 0, f.pos.z + 0.001);
       ks.angle = 1.25; ks.penumbra = 1; ks.distance = 0; ks.decay = 2; ks.color.setHex(f.color);
+      ks.shadow.camera.far = 500;
       ks.intensity = (f.I || FIX_I) * (f.power ?? 1) * flick(f) * dim * RT_GAIN;
       L.hemi.intensity = HEMI_IN * dim; L.hemi.color.setHex(0xc9d2cc); L.hemi.groundColor.setHex(0x55594f); L.moon.intensity = 0;
       scene.environment = S.envIn;
@@ -549,12 +615,18 @@ export function createPrologue(api) {
     if (BK.applied) BK.setGain(dim);
     // 机位补光：很弱、很近（4 m 内衰减完），只为了逆光时脸和病号服不变成一块黑剪影
     const fl = L.fill;
-    if (fl) { fl.position.copy(camera.position).add(_c.set(0, 0.35, 0)); fl.intensity = out ? 0.22 : 0.05; }
+    if (fl) { fl.position.copy(camera.position).add(_c.set(0, 0.35, 0)); fl.intensity = out ? OUT.fill : 0.05; }
     // 眼睛适应：出了门曝光慢慢抬起来（夜里室外的光只有室内的几十分之一）
-    const expT = out ? EXPO_OUT : 1;
+    const expT = out ? OUT.expo : 1;
     P.expo = P.expo == null ? expT : P.expo + (expT - P.expo) * Math.min(1, dt * 0.8);
     post.uniforms.uExposure.value = P.expo;
-    renderer.shadowMap.needsUpdate = true;
+    updateWetLights(out);
+    if (S.sky) { S.sky.visible = out; S.sky.position.copy(cp); }
+    if (S.updateTrees) S.updateTrees(cp);
+    // 室外的阴影图隔帧更新（树多，阴影图是室外最贵的一遍；换灯的那一帧立刻更新）
+    shFrame++;
+    renderer.shadowMap.needsUpdate = !out || best !== updateLights.last || (shFrame & 1) === 0;
+    updateLights.last = best;
   }
 
   // ---------------------------------------------------------------- 物件模拟
@@ -621,22 +693,18 @@ export function createPrologue(api) {
     // 白车
     updateVan(dt);
     // 雨 / 浮尘
-    const rp = S.rain.geometry.attributes.position, c = camera.position, out = !indoor(c.x, c.z) || c.z > 11.1;
+    const c = camera.position, out = !indoor(c.x, c.z) || c.z > 11.1;
     S.rain.visible = out; S.splash.visible = out; S.dust.visible = !out;
     if (out) {
-      for (let i = 0; i < S.rainV.length; i++) {
-        let y = rp.getY(i * 2) - S.rainV[i] * dt;
-        let x = rp.getX(i * 2), z = rp.getZ(i * 2);
-        if (x - c.x > 15) x -= 30; if (x - c.x < -15) x += 30; if (z - c.z > 15) z -= 30; if (z - c.z < -15) z += 30;
-        const gy = groundY(x, z);
-        if (y < gy) {
-          if (Math.random() < 0.12) { const sp = S.splash.geometry.attributes.position, k = (Math.random() * sp.count) | 0; sp.setXYZ(k, x, gy + 0.02, z); S.splashLife[k] = 0.12; }
-          y = c.y + 6 + Math.random() * 6;
-        }
-        rp.setXYZ(i * 2, x, y, z); rp.setXYZ(i * 2 + 1, x + 0.02, y - 0.34, z + 0.01);
-      }
-      rp.needsUpdate = true;
+      // 雨丝在显卡里自己下落（绕着镜头取模）；这里只给镜头位置，再在镜头前随机溅几朵水花
+      S.rainU.uCam.value.copy(c);
       const sp = S.splash.geometry.attributes.position;
+      camera.getWorldDirection(_rd); const ya = Math.atan2(_rd.x, _rd.z);
+      for (let k = 0; k < 7; k++) {
+        const r = 0.8 + Math.random() * 9, a = ya + (Math.random() - 0.5) * 1.7, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
+        if (z < 11.5) continue;
+        const i = (Math.random() * sp.count) | 0; sp.setXYZ(i, x, groundY(x, z) + 0.02, z); S.splashLife[i] = 0.1;
+      }
       for (let i = 0; i < sp.count; i++) { if (S.splashLife[i] > 0) { S.splashLife[i] -= dt; if (S.splashLife[i] <= 0) sp.setY(i, -99); } }
       sp.needsUpdate = true;
     } else {
@@ -659,11 +727,14 @@ export function createPrologue(api) {
     } else v.speed = Math.max(0, v.speed - dt * 4);
     van.position.set(v.x, groundY(v.x, v.z), v.z); van.rotation.y = v.yaw;
     const on = v.lights;
-    van.userData.lightM.emissiveIntensity = on * 6; van.userData.tailM.emissiveIntensity = on * 3;
+    van.userData.lightM.emissiveIntensity = on * 7; van.userData.tailM.emissiveIntensity = on * 4;
     van.updateMatrixWorld(true);
     const fwd = V(Math.sin(v.yaw), -0.08, Math.cos(v.yaw)).normalize();
+    if (!S.vanHeads) S.vanHeads = [V(), V()];
+    S.vanFwd = fwd;
     [S.lights.vanL, S.lights.vanR].forEach((sp, i) => {
       const hp = van.userData.heads[i].getWorldPosition(_a);
+      S.vanHeads[i].copy(hp);
       sp.position.copy(hp); sp.target.position.copy(hp).addScaledVector(fwd, 10); sp.intensity = on * 35;
       const cn = S.vanCones[i]; cn.visible = on > 0.05; cn.position.copy(hp); cn.quaternion.setFromUnitVectors(V(0, -1, 0), fwd);
     });
@@ -1005,16 +1076,22 @@ export function createPrologue(api) {
     P.phase = 'end';
     await cine(async () => {
       const C = S.culvert;
-      W.van = { ...W.van, x: 70, z: 51, yaw: -Math.PI / 2, speed: 0, lights: 1, running: true, path: null };
-      W.van.x = 46; W.van.z = 38; W.van.yaw = -2.2;
-      vanGo([[34, 47.5], [24, 51.2], [-30, 51.6]], 8);
+      // 白车从东边沿公路开过来：正好在最后一个镜头里从涵洞顶上开过去（车灯扫过雨、照亮护栏和端墙）
+      W.van = { ...W.van, x: 84, z: 51.4, yaw: -Math.PI / 2, speed: 9, lights: 1, running: true, path: null };
+      vanGo([[-40, 51.6]], 9);
       eleven.walkTo(C.x - 0.35, C.zMouth + 1.6, 0.8);
-      // 00.7a 24 mm 跟到脚边水沟，切进涵洞固定反拍
-      await shot({ pos: V(C.x + 0.25, -3.5, C.zMouth - 2.0), look: () => eleven.pos.clone().add(V(0, 0.3, 0)), mm: 24, dur: 1.8 });
+      // 00.7a 28 mm 沟底低机位：她钻进黑洞洞的管口；右边前景是雨棚灯的电线杆，灯下的雨在发亮
+      await shot({ pos: V(C.x + 1.25, -3.42, C.zMouth - 5.2), pos2: V(C.x + 1.0, -3.48, C.zMouth - 4.5), look: () => eleven.pos.clone().add(V(0, 0.55, 0)), mm: 28, dur: 2.4 });
       eleven.faceYaw(Math.PI);
       eleven.play('fear');
-      await shot({ pos: V(C.x + 0.2, -3.35, C.zMouth + 4.2), look: V(C.x - 0.1, -3.3, C.zMouth - 1), mm: 24, dur: 6.5, focus: 2.6, ap: 0.3 });
-      await wait(0.4);
+      // 管口透进来的冷光（月光 + 天光）：从她侧后方贴着管壁打进去，把人影拖进管子里
+      P.keyOverride = { pos: V(C.x - 0.15, -2.75, C.zMouth - 0.7), aim: V(C.x + 0.2, -3.8, C.zMouth + 3.2), angle: 0.62, I: 7, color: 0x9db4e8 };
+      // 00.7b 32 mm 管内反拍：她缩在左三分之一，背后是圆形的管口（雨、沟里的灯影、坡上的树剪影）
+      await shot({ pos: V(C.x + 0.55, -3.42, C.zMouth + 4.4), pos2: V(C.x + 0.5, -3.45, C.zMouth + 3.9), look: V(C.x + 0.1, -3.3, C.zMouth - 0.5), mm: 32, dur: 3.6, focus: 2.6, ap: 0.22 });
+      P.keyOverride = null;
+      // 00.7c 24 mm 沟底仰拍：车灯从涵洞顶上扫过去，管口里只剩一片黑 —— 她藏住了
+      await shot({ pos: V(C.x + 0.25, -3.58, C.zMouth - 4.9), pos2: V(C.x + 0.3, -3.52, C.zMouth - 4.4), look: V(C.x + 0.15, -1.6, C.zMouth + 0.8), mm: 24, dur: 3.8 });
+      await wait(0.3);
     });
     objective('');
     fade(true, 500); await wait(0.7);

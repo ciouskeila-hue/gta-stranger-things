@@ -589,7 +589,7 @@ function levelM03(api) {
     L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1400);
     await L.cine(async () => {
       L.card('第一幕 · 失踪', '警长', '霍金斯警局 · 11 月 6 日 21:35');
-      await L.shot({ pos: V(0.6, 1.6, 5.0), pos2: V(1.2, 1.55, 4.2), look: V(0.1, 1.5, 3.9), look2: head(hopper), mm: 35, dur: 3.6, ap: 0.3 });
+      await L.shot({ pos: V(0.6, 1.6, 5.0), pos2: V(1.2, 1.55, 4.2), look: V(0.1, 1.45, 5.05), look2: head(hopper), mm: 35, dur: 3.6, ap: 0.3 });
       L.cardOff();
       // 挪开咖啡杯
       await L.tween(0.6, k => { S.coffee.position.x = lerp(3.55, 3.85, k); });
