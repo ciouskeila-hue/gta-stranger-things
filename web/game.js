@@ -4010,6 +4010,8 @@ function drawMinimap() {
 // =========================================================================
 
 const SAVE_KEY = 'hawkins.season1';
+// 开发者模式（作弊码 root）：跳过序章 / 剧情，直接在霍金斯沙盒里自由逛、随时换人、任何章节都能从地图点开
+var DEV = (() => { try { return localStorage.getItem('hawkins.dev') === '1'; } catch (e) { return false; } })();
 const story = {
   hero: 'mike',            // who the player is right now
   marker: null,            // { x, z, label, missionId | null } — null is free roam
@@ -4232,6 +4234,7 @@ function startPrologue(from = 'intro') {
       refreshObjective();
       state.showMap = true; mm.style.display = '';
       log(res && res.completed === false ? '序章已退出' : '序章完成 — 前一晚 · 1983 年 11 月 6 日 20:45');
+      if (DEV) { enterSandbox(); return; }
       // 冷开场结束，直接切回前一晚：第一幕 m01（马上建，中间不画霍金斯：否则那一帧要把霍金斯的贴图全部重新上传、着色器重编）
       if (!res || res.completed !== false) startAct1('m01');
     },
@@ -4271,8 +4274,9 @@ async function startAct1(id = 'm01', from) {
       if (res && res.completed !== false) {
         story.done.add(id); if (res.id === 'm04' && res.next === 'm06') { story.done.add('m04'); story.done.add('m05'); }
         saveStory();
-        if (ACT1.includes(res.next)) { setTimeout(() => startAct1(res.next), 60); return; }
+        if (!DEV && ACT1.includes(res.next)) { setTimeout(() => startAct1(res.next), 60); return; }
       }
+      if (DEV) { enterSandbox(); return; }
       const nc = nextMission(story.done);
       if (nc && nc.hero) switchHero(nc.hero);
       story.marker = nc ? { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id } : null;
@@ -4643,11 +4647,11 @@ mapc.addEventListener('click', e => {
     const p = worldToMap(c.marker.x, c.marker.z);
     if (Math.hypot(p.mx - mx, p.mz - mz) < 16) { hit = c; break; }
   }
-  if (hit && story.done.has(hit.id)) {
+  if (hit && !DEV && story.done.has(hit.id)) {
     log(`「${hit.title}」已经做过了`, 'warn');
     return;
   }
-  if (hit && !missionUnlocked(hit, story.done)) {
+  if (hit && !DEV && !missionUnlocked(hit, story.done)) {
     log('这个任务还没解锁 —— 先把前面的做完', 'warn');
     return;
   }
@@ -4809,6 +4813,7 @@ startEl.addEventListener('click', () => {
     log('引擎启动 — WebGL2 ' + (renderer.capabilities.isWebGL2 ? '已启用' : '未启用'));
     refreshObjective();
     // 新游戏从序章开始（存档里还什么都没做过）
+    if (DEV) { enterSandbox(); return; }
     if (!story.done.has('m00') && story.done.size === 0) { startPrologue(); return; }
     const avail = availableMissions(story.done);
     log(avail.length
@@ -4816,6 +4821,118 @@ startEl.addEventListener('click', () => {
       : '第一季已完结 — 在霍金斯随便逛');
   }
 });
+
+// =========================================================================
+//  开发者模式：作弊码 root → 沙盒（不做序章 / 剧情，自由逛，随时换人，地图上任何章节都能直接点开玩）
+//  打开输入框：开始界面「开发者模式」按钮 · 游戏里 F2 或 ` 键 · 手机上长按左上角地名 1 秒
+//  作弊码：root（开）  unroot（关）
+// =========================================================================
+(() => {
+  const css = document.createElement('style');
+  css.textContent = `
+    #devBtn{margin:10px auto 0;font-size:12px;letter-spacing:2px;color:#9fb6c6;cursor:pointer;user-select:none;display:block;width:fit-content;
+      border:1px dashed rgba(120,180,220,.3);border-radius:4px;padding:6px 16px}
+    #devBtn:hover{color:#bfe9ff}
+    #devBox{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:80;display:none;
+      width:min(86vw,360px);padding:16px 18px 14px;background:rgba(8,12,18,.94);border:1px solid rgba(127,212,255,.45);
+      border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:inherit;color:#cfe3f0}
+    #devBox.on{display:block}
+    #devBox .dvT{font-size:13px;letter-spacing:4px;color:#7fd4ff;margin-bottom:10px}
+    #devInput{width:100%;box-sizing:border-box;font:16px/1.4 Consolas,monospace;padding:9px 10px;color:#eaf6ff;
+      background:#0d1620;border:1px solid rgba(127,212,255,.35);border-radius:4px;outline:none}
+    #devMsg{margin-top:8px;font-size:12px;color:#8fa4b8;min-height:17px}
+    #devBox .dvRow{display:flex;gap:10px;margin-top:10px}
+    #devBox .dvB{flex:1;text-align:center;padding:8px 0;font-size:13px;border-radius:4px;cursor:pointer;
+      border:1px solid rgba(127,212,255,.35);background:rgba(20,34,48,.7)}
+    #devBadge{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:44;display:none;pointer-events:none;
+      font:600 11px/1 Consolas,monospace;letter-spacing:2px;color:#0b1015;background:#7fd4ff;padding:4px 8px;border-radius:3px;opacity:.85}
+    body.devmode #devBadge{display:block}
+    body.prologue #devBadge,body.level #devBadge{display:none}`;
+  document.head.appendChild(css);
+  const box = document.createElement('div');
+  box.id = 'devBox';
+  box.innerHTML = '<div class="dvT">开发者模式</div>' +
+    '<input id="devInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="输入作弊码">' +
+    '<div id="devMsg">输入作弊码后回车</div>' +
+    '<div class="dvRow"><div class="dvB" id="devOk">确定</div><div class="dvB" id="devClose">关闭</div></div>';
+  document.body.appendChild(box);
+  const badge = document.createElement('div'); badge.id = 'devBadge'; badge.textContent = 'DEV · 沙盒';
+  document.body.appendChild(badge);
+  const btn = document.createElement('div'); btn.id = 'devBtn'; btn.textContent = '开发者模式';
+  const chap = document.getElementById('chapterBtn');
+  if (chap && chap.parentNode) chap.parentNode.insertBefore(btn, chap.nextSibling);
+  const input = box.querySelector('#devInput'), msg = box.querySelector('#devMsg');
+  document.body.classList.toggle('devmode', DEV);
+
+  function open() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    for (const k in keys) keys[k] = false;
+    box.classList.add('on'); input.value = '';
+    msg.textContent = DEV ? '当前：沙盒模式（输入 unroot 关闭）' : '输入作弊码后回车';
+    setTimeout(() => input.focus(), 30);
+  }
+  function close() { box.classList.remove('on'); input.blur(); }
+  function submit() {
+    const code = input.value.trim().toLowerCase();
+    if (code === 'root') {
+      setDev(true);
+      msg.textContent = started ? '已开启沙盒模式' : '已开启 — 点击开始直接进沙盒（不放序章）';
+      setTimeout(close, 900);
+    } else if (code === 'unroot') {
+      setDev(false); msg.textContent = '已关闭开发者模式'; setTimeout(close, 900);
+    } else { msg.textContent = '作弊码无效'; input.select(); }
+  }
+  btn.addEventListener('click', e => { e.stopPropagation(); open(); });
+  btn.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); open(); }, { passive: false });
+  for (const [id, fn] of [['devOk', submit], ['devClose', close]]) {
+    const b = box.querySelector('#' + id);
+    b.addEventListener('click', e => { e.stopPropagation(); fn(); });
+    b.addEventListener('touchend', e => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
+  }
+  box.addEventListener('click', e => e.stopPropagation());
+  box.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+  // 捕获阶段：输入框里打字时游戏完全收不到按键（不然打 r / o / t 会开菜单、刷枪手）
+  addEventListener('keydown', e => {
+    if (e.target === input) {
+      e.stopImmediatePropagation();
+      if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      return;
+    }
+    if ((e.code === 'F2' || e.code === 'Backquote') && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); box.classList.contains('on') ? close() : open(); }
+  }, true);
+  addEventListener('keyup', e => { if (e.target === input) e.stopImmediatePropagation(); }, true);
+  // 手机：长按左上角地名 1 秒
+  const tl = document.getElementById('hud-tl');
+  if (tl) {
+    let t = 0;
+    tl.style.pointerEvents = 'auto';
+    tl.addEventListener('touchstart', () => { clearTimeout(t); t = setTimeout(open, 1000); }, { passive: true });
+    for (const ev of ['touchend', 'touchcancel', 'touchmove']) tl.addEventListener(ev, () => clearTimeout(t), { passive: true });
+  }
+  window.__dev = { open, close, set: setDev };
+})();
+
+function setDev(on) {
+  DEV = !!on;
+  try { DEV ? localStorage.setItem('hawkins.dev', '1') : localStorage.removeItem('hawkins.dev'); } catch (e) { /* private mode */ }
+  document.body.classList.toggle('devmode', DEV);
+  if (!DEV) { log('开发者模式已关闭 — 回到剧情'); const nc = nextMission(story.done); story.marker = nc ? { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id } : null; refreshObjective(); return; }
+  if (!started) {                             // 开始界面：点「点击开始」时直接进沙盒
+    // 新游戏本来不画霍金斯（要进序章）：现在要进沙盒了，趁还在开始界面把霍金斯的着色器编好
+    if (willSkipWorld && bootReady) { willSkipWorld = false; warmShaders(renderer, scene, camera, { label: 'hawkins', timeout: 40000 }); }
+    return;
+  }
+  if (pro && pro.active) { pro.dispose(); return; }   // 序章 / 关卡里：退出到霍金斯（onExit 里不再接下一关）
+  enterSandbox();
+}
+function enterSandbox() {
+  story.done.add('m00'); saveStory();
+  story.busy = false;
+  story.marker = null; refreshObjective();
+  state.showMap = true; mm.style.display = '';
+  log('开发者模式 · 沙盒：自由逛霍金斯 · R / 「换人」切换角色 · Z 地图点任意章节直接玩');
+}
 
 // Debug hook: lets an external driver (cdp.js) place the camera for
 // verification screenshots without touching the game loop.
@@ -5227,7 +5344,7 @@ boot().then(async () => {
   const qs = new URLSearchParams(location.search);
   // 新游戏 / 直接进序章、第一幕：霍金斯一帧都不画（不然第一帧会同步编译几百个着色器，卡死十几秒）
   const direct = qs.get('act1') || qs.get('prologue') === '1';
-  willSkipWorld = !!direct || (!story.done.has('m00') && story.done.size === 0 && qs.get('autostart') !== '1');
+  willSkipWorld = !!direct || (!DEV && !story.done.has('m00') && story.done.size === 0 && qs.get('autostart') !== '1');
   if (!willSkipWorld) {
     statusEl.textContent = '编译着色器…';
     await warmShaders(renderer, scene, camera, { label: 'hawkins', timeout: 40000 });

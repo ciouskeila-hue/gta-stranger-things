@@ -43,6 +43,18 @@
     '#btnSkip{right:24px;bottom:126px;width:64px;height:44px;border-radius:22px;font-size:13px;display:none}',
     'body.cinema #btnSkip{display:flex}',
     'body.cinema #joyWrap,body.cinema #btnAtk,body.cinema #btnMap,body.cinema #btnHero,body.cinema #btnAct,body.cinema #btnView,body.cinema #btnTK{display:none}',
+    /* 序章 / 章节关卡里也要有触屏操作（以前被关卡的 HUD 隐藏规则一起藏掉了，手机上开局就没法动）。
+       关卡里只留：摇杆、视角、跳/继续、互动（E）、念力（按住蓄力 = E）、跳过 */
+    'body.touch.prologue #touchUI,body.touch.level #touchUI{display:block!important}',
+    'body.touch.prologue #touchToggle,body.touch.level #touchToggle{display:block!important;top:auto;bottom:14px;right:auto;left:50%;transform:translateX(-50%);opacity:.6}',
+    'body.prologue #btnMap,body.prologue #btnHero,body.prologue #btnAct,body.prologue #btnView,body.level #btnMap,body.level #btnHero,body.level #btnAct,body.level #btnView{display:none!important}',
+    'body.prologue #btnSkip,body.level #btnSkip{display:flex}',
+    'body.level #btnTK{display:none}',
+    /* 竖屏：按钮挪一挪，别压住字幕和画面中间 */
+    '@media (orientation: portrait){#joyWrap{bottom:calc(64px + env(safe-area-inset-bottom))}#btnJump{bottom:calc(64px + env(safe-area-inset-bottom))}' +
+    '#btnAtk{bottom:calc(150px + env(safe-area-inset-bottom))}#btnMap{bottom:calc(158px + env(safe-area-inset-bottom))}#btnHero{bottom:calc(228px + env(safe-area-inset-bottom))}' +
+    '#btnTK{bottom:calc(228px + env(safe-area-inset-bottom))}#btnAct{bottom:calc(296px + env(safe-area-inset-bottom))}#btnView{bottom:calc(296px + env(safe-area-inset-bottom))}' +
+    '#btnSkip{bottom:calc(158px + env(safe-area-inset-bottom));right:24px}}',
     '#touchToggle{position:fixed;top:118px;right:14px;z-index:46;font-size:11px;',
     '  letter-spacing:1px;color:#9fb6c6;border:1px solid rgba(120,180,220,.35);border-radius:4px;',
     '  padding:6px 10px;background:rgba(20,30,40,.6)}',
@@ -252,7 +264,7 @@
   tapBtn('btnHero', 'KeyR');     /* 选人菜单 */
   tapBtn('btnAct', 'KeyQ');      /* 动作菜单 */
   tapBtn('btnView', 'KeyG');     /* 第一 / 第三人称 */
-  tapBtn('btnTK', 'KeyE');       /* 念力 = 攻击键：十一对着人或物件举起 / 抛出 */
+  holdBtn('btnTK', 'KeyE');      /* 念力 = 互动键：按住蓄力（序章里推东西），松开发出 */
   tapBtn('btnSkip', 'Backspace');/* 跳过过场 */
 
   /* ---------------- 开关 ---------------- */
