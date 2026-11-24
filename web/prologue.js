@@ -1094,6 +1094,7 @@ export function createPrologue(api) {
   function ambushReset() {
     if (!AMB) return;
     AMB.active = false; AMB.flipped = 0; AMB.t = 0; AMB.caught = false;
+    AMB.pv = { x: 0, z: 0 }; AMB.lastE = null; AMB.rush = false; AMB.chasing = false;
     for (const a of AMB.vans) { a.mode = 'off'; a.m.visible = false; a.flung = false; if (targets['van_' + a.i]) targets['van_' + a.i].on = false; }
     W.ambFlipped = 0; W.ambN = AMB.vans.length;
   }
@@ -1156,7 +1157,7 @@ export function createPrologue(api) {
     a.spin = 3 + c * 3.5; a.flung = true; a.bounces = 0; a.mode = 'fly';
     au().ev.clang && au().ev.clang(); P.shake = Math.max(P.shake, 0.12);
   }
-  function ambCaught() {
+  function ambCaught(why) {
     if (AMB.caught) return;
     AMB.caught = true; P.caught = true;
     if (TK.holding) tkRelease(true);
@@ -1165,12 +1166,131 @@ export function createPrologue(api) {
     au().ev.sting && au().ev.sting();
     sayBg('电台', '截住了！别让她再动手！');
     const ep = P.epoch;
-    setTimeout(() => { if (P.epoch === ep) failScreen('被冲下路堤的车截住了', 'road'); }, 900);
+    setTimeout(() => { if (P.epoch === ep) failScreen(why || '被冲下路堤的车截住了', 'road'); }, 900);
+  }
+  // ---- 追车 AI：照 re3（GTA3 开源复刻）src/control/CarCtrl.cpp、CarAI.cpp 的写法
+  //   · 任务 MISSION_RAMPLAYER_CLOSE：直接朝她当前位置开（SteerAICarWithPhysicsHeadingForTarget）
+  //   · 任务 MISSION_BLOCKPLAYER_CLOSE：朝「她的位置 + 速度 × 提前量」开（提前量封顶约 7.8 m，MAX_SPEED_TO_ACCOUNT_IN_INTERCEPTING），
+  //     离目标 5 m 内拉手刹横停（BLOCKPLAYER_HANDBRAKESTOP），被甩开到 10 m 外再接着追（DISTANCE_TO_SWITCH_FROM_STOP_TO_BLOCK）
+  //   · 转向：目标角 − 车头角，限幅 0.5 rad（DEFAULT_MAX_STEER_ANGLE）；角差 0.4→1.2 rad 时车速线性降到 40%（FindSpeedMultiplier）；
+  //     车速快、角差 > 0.7 rad 拉手刹甩尾（MIN_ANGLE_TO_APPLY_HANDBRAKE）
+  //   · 绕障碍（FindAngleToWeaveThroughTraffic / WeaveForOtherCar）：快撞上的车和树，左右各推出一个能绕过去的角度，反复推到不再变，取离车头近的
+  //   · 卡住（CCarAI::UpdateCarAI）：车速 < 0.9 m/s、一直在撞东西超过 2 秒 → TEMPACT_REVERSE 倒车 1.5 秒，方向盘反打
+  //   · 横停的车堵在她身边、她站着不动超过 2.5 秒（re3 里警察下车抓人）→ 被抓
+  const AMB_WB = 3.2, AMB_STEER = 0.5, AMB_VMAX = 9, AMB_ACC = 5.5, AMB_HL = 2.5, AMB_HW = 1.0, AMB_RAD = 2.7;
+  const angN = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
+  function ambChaseStart(a) {
+    if (a.mode !== 'stop') return;
+    Object.assign(a, { mode: 'creep', steer: 0, revT: 0, antiRev: 0, lastHit: -9, blockedT: 0, hb: false, mission: a.i % 2 ? 'block' : 'ram' });
+    if (!AMB.chasing) { AMB.chasing = true; hintFlash('车开下路堤冲你来了 — 先掀翻最近的那辆！'); }
+    au().ev.engineStart && au().ev.engineStart();
+  }
+  function ambBlocked(x, z, r) {
+    for (const s of S.solids) if (x > s[0] - r && x < s[2] + r && z > s[1] - r && z < s[3] + r) return true;
+    return false;
+  }
+  // re3 WeaveForOtherCar：只躲「快撞上」的（相对速度在约 2 秒内会碰上），躲的角度 = 障碍在车头方向上的投影宽度 / 距离
+  function ambWeaveOne(a, ox, oz, ovx, ovz, hl, hw, rad, W) {
+    const dx = ox - a.x, dz = oz - a.z, d = Math.hypot(dx, dz);
+    if (d < 1) return;
+    const vx = Math.sin(a.yaw) * a.speed - ovx, vz = Math.cos(a.yaw) * a.speed - ovz;
+    if (((vx * dx + vz * dz) / d) * 2.2 < 1 + (rad + AMB_RAD) / d) return;
+    const angB = Math.atan2(dx, dz), diff = angB - a.yaw;
+    const len = (2 * (Math.abs(hl * Math.sin(diff)) + Math.abs(hw * Math.cos(diff))) + 1.2 * 2 * AMB_HW) / d;
+    const w = len / 2;
+    if (Math.abs(angN(angB - W.L)) < w) W.L = angN(angB - w);
+    if (Math.abs(angN(angB - W.R)) < w) W.R = angN(angB + w);
+  }
+  function ambWeave(a, angT) {
+    const W = { L: angT, R: angT }, range = Math.min(2, Math.abs(a.speed) / 25 + 1) * 12;
+    const near = [];
+    for (const s of S.solids) {
+      const cx = (s[0] + s[2]) / 2, cz = (s[1] + s[3]) / 2;
+      if (Math.abs(cx - a.x) > range || Math.abs(cz - a.z) > range) continue;
+      near.push([cx, cz, (s[2] - s[0]) / 2, (s[3] - s[1]) / 2]);
+    }
+    for (let it = 0; it < 6; it++) {
+      const L0 = W.L, R0 = W.R;
+      for (const b of AMB.vans) {
+        if (b === a || b.mode === 'off') continue;
+        const bv = b.mode === 'creep' ? b.speed : 0;
+        ambWeaveOne(a, b.c.x, b.c.z, Math.sin(b.yaw) * bv, Math.cos(b.yaw) * bv, AMB_HL, AMB_HW, AMB_RAD, W);
+      }
+      for (const o of near) ambWeaveOne(a, o[0], o[1], 0, 0, Math.max(o[2], o[3]), Math.min(o[2], o[3]), Math.hypot(o[2], o[3]), W);
+      if (W.L === L0 && W.R === R0) break;
+    }
+    if (W.L === angT && W.R === angT) return angT;
+    return Math.abs(angN(W.L - a.yaw)) < Math.abs(angN(W.R - a.yaw)) ? W.L : W.R;
+  }
+  function ambChase(a, dt) {
+    const e = eleven.pos, C = S.culvert, pv = AMB.pv;
+    const inPipe = e.z > C.zMouth - 0.2 && Math.abs(e.x - C.x) < C.r + 0.3;
+    // 堵管口：按车在哪一侧分左右两个位置（按编号分的话两辆车要交叉换边，在管口前互相顶着）
+    const slotX = C.x + (a.x >= C.x ? 1.6 : -1.6), slotZ = C.zMouth - 2.2;
+    let tx, tz;
+    if (inPipe) { tx = slotX; tz = slotZ; if (a.mission === 'ram') a.mission = 'block'; }
+    else if (a.mission === 'ram') { tx = e.x; tz = e.z; }
+    else {
+      let ox = pv.x * 1.2, oz = pv.z * 1.2; const L = Math.hypot(ox, oz);
+      if (L > 7.8) { ox *= 7.8 / L; oz *= 7.8 / L; }
+      tx = e.x + ox; tz = e.z + oz;
+    }
+    const tgtD = Math.hypot(tx - a.x, tz - a.z);
+    if (a.mission === 'block' && tgtD < 5) a.mission = 'blockstop';
+    else if (a.mission === 'blockstop' && tgtD > 10) a.mission = 'block';
+    // 方向盘 / 油门（SteerAICarWithPhysicsHeadingForTarget）
+    const angRaw = Math.atan2(tx - a.x, tz - a.z);
+    let steerT, vT, brake = false;
+    a.hb = false;
+    if (a.mission === 'blockstop') { steerT = 0; vT = 0; brake = true; a.hb = Math.abs(a.speed) > 2; }
+    else {
+      const angT = ambWeave(a, angRaw);
+      const dAng = angN(angT - a.yaw);
+      if (Math.abs(a.speed) > AMB_VMAX * 0.6 && Math.abs(dAng) > 0.7) a.hb = true;
+      steerT = clamp(dAng, -AMB_STEER, AMB_STEER);
+      const n = Math.max(0, Math.abs(angN(angRaw - a.yaw)) - 0.4), dd = 1.2 - 0.4;
+      const mult = n > dd ? 0.4 : 1 - n / dd * 0.6;
+      vT = AMB_VMAX * mult;
+    }
+    // 倒车（TEMPACT_REVERSE）：照常算任务的方向，反打方向盘往后退
+    if (a.revT > 0) { a.revT -= dt; steerT = -steerT; vT = -4; brake = false; a.hb = false; }
+    a.steer += (steerT - a.steer) * Math.min(1, dt * 6);
+    const acc = brake ? 12 : (Math.sign(vT - a.speed) === Math.sign(a.speed) || a.speed === 0 ? AMB_ACC : 9);
+    a.speed += clamp(vT - a.speed, -acc * dt, acc * dt);
+    if (a.hb) a.speed -= Math.sign(a.speed) * Math.min(Math.abs(a.speed), 3 * dt);
+    a.yaw += a.speed / AMB_WB * Math.tan(a.steer) * dt * (a.hb ? 1.8 : 1);
+    // 车和车互相推开（碰撞）
+    for (const b of AMB.vans) {
+      if (b === a || b.mode === 'off') continue;
+      const bx = b.c.x - a.x, bz = b.c.z - a.z, d = Math.hypot(bx, bz);
+      if (d < 2.6 && d > 1e-3) { a.x -= bx / d * (2.6 - d) * 0.5; a.z -= bz / d * (2.6 - d) * 0.5; a.lastHit = P.t; }
+    }
+    const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt;
+    // 撞树就弹回；但车身已经卡进树里（当前位置就算“撞上”）时要放它出来，不然前进、倒车都被挡，车会永远停在树里
+    if (!ambBlocked(nx, nz, 0.8) || ambBlocked(a.x, a.z, 0.8)) { a.x = nx; a.z = nz; } else { a.speed *= -0.3; a.lastHit = P.t; }
+    a.x = clamp(a.x, -26, 56); a.z = clamp(a.z, 30, 66);
+    // 卡住就倒车（CCarAI::UpdateCarAI：慢于 0.018 × 50 m/s、持续撞东西 2 秒）
+    if (a.revT <= 0 && a.mission !== 'blockstop') {
+      if (P.t - a.lastHit > 0.5 || Math.abs(a.speed) > 0.9) a.antiRev = 0; else a.antiRev += dt;
+      if (a.antiRev > 2) { a.antiRev = 0; a.revT = 1.5; }
+    }
+    // 抓到她
+    const hd = Math.hypot(e.x - a.x, e.z - a.z), herV = Math.hypot(pv.x, pv.z);
+    if (!inPipe && hd < 2.8 && Math.abs(e.y - groundY(a.x, a.z)) < 1.3 && Math.abs(a.speed) > 1.5) return ambCaught('被冲过来的车撞倒了');
+    if (inPipe && Math.hypot(a.x - slotX, a.z - slotZ) < 2.5) return ambCaught('躲进涵洞，被车堵死在管子里');
+    if (a.mission === 'blockstop' && hd < 6 && herV < 1 && Math.abs(a.speed) < 0.5) {
+      a.blockedT += dt;
+      if (a.blockedT > 2.5) return ambCaught('被横停的车堵住，车上的人下来抓住了你');
+    } else a.blockedT = 0;
   }
   function updateAmbush(dt) {
     // 被截住以后（失败画面期间）车队停住：不再有车开下来、不再弹“有车冲你来了”的提示
     if (!AMB.active || AMB.caught) return;
     AMB.t += dt;
+    // 她的速度（追车瞄“预计位置”用）；她往涵洞冲（z > 44）就所有车一起压上去
+    { const e = eleven.pos, L = AMB.lastE || (AMB.lastE = e.clone()), k = Math.min(1, dt * 4), idt = 1 / Math.max(dt, 1e-3);
+      AMB.pv.x += ((e.x - L.x) * idt - AMB.pv.x) * k; AMB.pv.z += ((e.z - L.z) * idt - AMB.pv.z) * k; L.copy(e); }
+    if (!AMB.rush && eleven.pos.z > 44) AMB.rush = true;
     const ex = eleven.pos.x, ez = eleven.pos.z;
     for (const a of AMB.vans) {
       targets['van_' + a.i].on = TK.allowed && !P.inCine && !AMB.caught && (a.mode === 'drive' || a.mode === 'stop' || a.mode === 'creep');
@@ -1190,15 +1310,10 @@ export function createPrologue(api) {
       } else if (a.mode === 'stop' || a.mode === 'creep') {
         a.stopT += dt;
         if (a.mode === 'stop') {
-          if (a.stopT > 13 + a.i * 3) { a.mode = 'creep'; a.speed = 0; hintFlash('有车开下路堤冲你来了！'); au().ev.engineStart && au().ev.engineStart(); }
-        } else {
-          const want = Math.atan2(ex - a.x, ez - a.z);
-          let dy = want - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-          a.speed = Math.min(2.4, a.speed + dt * 0.9);
-          a.yaw += dy * Math.min(1, dt * 1.4 * Math.min(1, a.speed));
-          a.x += Math.sin(a.yaw) * a.speed * dt; a.z += Math.cos(a.yaw) * a.speed * dt;
-          if (Math.hypot(ex - a.x, ez - a.z) < 4.2) ambCaught();
-        }
+          // 车一辆接一辆下来（5 / 7.5 / 10 / 12.5 秒）；她往路堤 / 涵洞跑就全部一起压上去
+          if (a.stopT > 5 + a.i * 2.5 || AMB.rush) ambChaseStart(a);
+        } else ambChase(a, dt);
+        if (AMB.caught) return;
         ambPlace(a);
       } else if (a.mode === 'held') {
         // 托离地面：越蓄越高，车身发抖、车灯乱闪
