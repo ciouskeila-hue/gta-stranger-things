@@ -57,6 +57,12 @@ body.prologue #hud,body.prologue #minimap,body.prologue #log,body.prologue #ques
   text-shadow:0 0 18px rgba(232,41,28,.75),0 0 46px rgba(232,41,28,.45),0 0 90px rgba(232,41,28,.25)}
 #pro .title .bar{width:56vw;max-width:720px;height:3px;background:#e8291c;box-shadow:0 0 14px #e8291c;margin:22px 0}
 #pro .title .t2{font:400 18px/1.8 serif;letter-spacing:.6em;color:#e8291c;opacity:.85}
+#pro .mfail{position:absolute;left:0;right:0;top:36%;padding:22px 0 18px;text-align:center;background:linear-gradient(90deg,transparent,rgba(0,0,0,.74) 16%,rgba(0,0,0,.74) 84%,transparent);opacity:0;transform:scale(1.08);transition:opacity .35s,transform .5s;pointer-events:none;z-index:40}
+#pro .mfail.on{opacity:1;transform:none}
+.mfail .t{font:900 54px/1 Impact,"Arial Black","Microsoft YaHei",sans-serif;letter-spacing:8px;color:#d23a2e;text-shadow:0 3px 0 #000,0 0 18px rgba(210,58,46,.45)}
+.mfail .r{margin-top:12px;font:500 18px/1.4 system-ui,"Microsoft YaHei",sans-serif;color:#f2f2ee;letter-spacing:1px}
+.mfail .k{margin-top:14px;font:600 14px/1.4 system-ui,"Microsoft YaHei",sans-serif;color:#ffd23c;letter-spacing:1px}
+.mfail .k:empty{display:none}
 #pro .date{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 22px/1.8 "Courier New",monospace;letter-spacing:4px;color:#e6e6e0;opacity:0;transition:opacity 1s;background:#000;text-align:center}
 `;
 
@@ -114,12 +120,12 @@ export function createPrologue(api) {
   const ui = document.createElement('div'); ui.id = 'pro';
   ui.innerHTML = '<div class="lb t"></div><div class="lb b"></div><div class="cap"></div><div class="sub"></div>'
     + '<div class="obj"></div><div class="hint"></div><div class="ret"></div><div class="sus"><div></div><span>被注意</span></div>'
-    + '<div class="toast"></div><div class="fade"></div>'
+    + '<div class="toast"></div><div class="fade"></div><div class="mfail"><div class="t">任务失败</div><div class="r"></div><div class="k"></div></div>'
     + '<div class="title"><div class="bar"></div><div class="t1">霍金斯</div><div class="bar"></div><div class="t2">第 一 季</div></div><div class="date"></div>';
   document.body.appendChild(ui);
   document.body.classList.add('prologue');
   const $ = s => ui.querySelector(s);
-  const el = { cap: $('.cap'), sub: $('.sub'), obj: $('.obj'), hint: $('.hint'), ret: $('.ret'), sus: $('.sus'), susBar: $('.sus div'), toast: $('.toast'), fade: $('.fade'), title: $('.title'), date: $('.date') };
+  const el = { cap: $('.cap'), sub: $('.sub'), obj: $('.obj'), hint: $('.hint'), ret: $('.ret'), sus: $('.sus'), susBar: $('.sus div'), toast: $('.toast'), fade: $('.fade'), title: $('.title'), date: $('.date'), mfail: $('.mfail') };
   const COLORS = { '十一': '#ffb0a6', '布伦纳': '#c9d7ff', '值班技师': '#bfe6c8', '押送员': '#f1d9a4', '清运员': '#e6d0f0', '电台': '#9fc4c4' };
   let subUntil = 0, subAdvance = null;
   function showSub(who, text) {
@@ -410,6 +416,7 @@ export function createPrologue(api) {
     if (eleven.motion) eleven.motion.setOverlay(null);
     if (forced) { au().ev.slip(); TK.fatigue = 2.2; hintFlash('撑不住了 — 松手缓一缓再试'); t.onRelease && t.onRelease(0, true); }
     else {
+      P.tkFlash = 0.4;
       if (t.onPush) { t.onPush(c); au().ev.push(0.4 + c); P.shake = Math.max(P.shake, 0.04 + c * 0.05); if (eleven.motion && !P.seated) eleven.motion.play('push'); }
       t.onRelease && t.onRelease(c, false);
     }
@@ -652,17 +659,11 @@ export function createPrologue(api) {
     showSub(lines[0], lines[1]);
     await new Promise(r => setTimeout(r, 1900));
     if (P.epoch !== ep) { failing = false; return; }
-    fade(true, 700);
-    await new Promise(r => setTimeout(r, 800));
     hideSub();
-    el.date.innerHTML = '任务失败<br><span style="font-size:15px;letter-spacing:2px;color:#b9c2c8">你在他们面前用了能力 — 实验室封锁了</span>';
-    el.date.style.opacity = '1';
-    await new Promise(r => setTimeout(r, 2600));
-    el.date.style.opacity = '0';
-    if (P.epoch !== ep) { failing = false; return; }
-    const cp = P.phase === '00B' ? 'trial' : P.cp;
-    restartFrom(cp);
+    await failScreen(`你在${name}面前用了能力 — 实验室封锁了`, P.phase === '00B' ? 'trial' : P.cp);
   }
+  // 自动测试用：直接触发“在某人面前用了能力”的任务失败（key = brenner / tech / orderly / cleaner）
+  P.exposeTest = key => { const a = P.cast[key]; if (!a) return 'no ' + key; missionFail(a); return 'ok'; };
   P.lifted = () => [...lifted].map(([a, L]) => ({ who: PEOPLE_NAME.get(a), mode: L.mode, c: L.c.toArray().map(v => +v.toFixed(2)), landed: L.landed && +L.landed.toFixed(1) }));
   function resetPeople() {
     for (const a of PEOPLE) { a.tk = false; a.root.rotation.x = 0; a.root.rotation.z = 0; a._losT = 0; if (a.motion && lifted.has(a)) a.motion.cancel(); }
@@ -1159,11 +1160,11 @@ export function createPrologue(api) {
     au().ev.sting && au().ev.sting();
     sayBg('电台', '截住了！别让她再动手！');
     const ep = P.epoch;
-    fade(true, 900);
-    setTimeout(() => { if (P.epoch === ep) restartFrom('road'); }, 1600);
+    setTimeout(() => { if (P.epoch === ep) failScreen('被冲下路堤的车截住了', 'road'); }, 900);
   }
   function updateAmbush(dt) {
-    if (!AMB.active) return;
+    // 被截住以后（失败画面期间）车队停住：不再有车开下来、不再弹“有车冲你来了”的提示
+    if (!AMB.active || AMB.caught) return;
     AMB.t += dt;
     const ex = eleven.pos.x, ez = eleven.pos.z;
     for (const a of AMB.vans) {
@@ -1317,18 +1318,57 @@ export function createPrologue(api) {
     au().update(0, { charge: TK.charge, strain: TK.strain, tk: TK.holding, outdoor: !indoor(eleven.pos.x, eleven.pos.z), vanSpeed: W.van.speed, vanGain: W.vanGain, heart: P.sus > 0.15 ? P.sus : (P.stealth ? 0.25 : 0) });
     if (P.sus >= 1 && !P.caught) caught();
   }
+  // ---------------------------------------------------------------- 任务失败（GTA 5 式）
+  //   画面褪成灰 + 低沉的失败音效 + 屏幕中间一条黑带：大字「任务失败」+ 为什么失败。
+  //   同一段失败满 10 次后可以按空格跳过这一段（直接进下一个检查点），按其他键重试
+  P.fails = {};
+  const SKIP_NEXT = { trial: 'corridor', corridor: 'outside', outside: 'slope', slope: 'road', road: 'end' };
+  const FAIL_SKIP_AT = 10;
+  async function failScreen(reason, cp) {
+    const ep = P.epoch;
+    const n = P.fails[cp] = (P.fails[cp] || 0) + 1;
+    P.lastFail = { reason, cp, n };
+    if (TK.holding) tkRelease(true);
+    P.canMove = false; TK.allowed = false; hint(''); objective('');
+    au().ev.missionFail(); P.shake = Math.max(P.shake, 0.1);
+    P.failVis = 1;
+    const canSkip = n >= FAIL_SKIP_AT && !!SKIP_NEXT[cp];
+    el.mfail.querySelector('.r').textContent = reason;
+    el.mfail.querySelector('.k').textContent = canSkip ? `这一段已经失败 ${n} 次 · 按 空格 跳过 · 按其他键重试` : '';
+    el.mfail.classList.add('on');
+    await new Promise(r => setTimeout(r, 1300));
+    let choice = 'retry';
+    if (P.epoch === ep) {
+      if (canSkip) choice = await new Promise(res => {
+        const done = c => { P.failUI = null; res(c); };
+        P.failUI = { key: e => { if (e.repeat) return true; if (e.preventDefault) e.preventDefault(); done(e.code === 'Space' ? 'skip' : 'retry'); return true; } };
+        setTimeout(() => { if (P.failUI && P.epoch === ep) done('retry'); }, 12000);
+      });
+      else await new Promise(r => setTimeout(r, 1700));
+    }
+    if (P.epoch !== ep) return;
+    fade(true, 450);
+    await new Promise(r => setTimeout(r, 500));
+    if (P.epoch !== ep) return;
+    el.mfail.classList.remove('on'); P.failVis = 0;
+    if (choice === 'skip') {
+      P.fails[cp] = 0;
+      if (cp === 'road') { P.skipAmbush = true; restartFrom('road'); } else restartFrom(SKIP_NEXT[cp]);
+      toast('▸ 已跳过这一段');
+    } else restartFrom(cp);
+  }
   async function caught() {
     P.caught = true;
     const who = P.vanWatch ? '电台' : '押送员';
     showSub(who, P.vanWatch ? '看到她了！西南角！' : '停下！十一！');
     au().ev.radio();
     P.canMove = false; TK.allowed = false; if (TK.holding) tkRelease(true);
-    fade(true, 900);
+    const why = P.vanWatch ? '被白车的车灯照到了' : '被押送员发现了';
     const ep = P.epoch;
-    await new Promise(r => setTimeout(r, 1400));
-    if (P.epoch !== ep) return;          // 这 1.4 秒里已经换了检查点：别再重来一次
+    await new Promise(r => setTimeout(r, 900));
+    if (P.epoch !== ep) return;          // 这段时间里已经换了检查点：别再重来一次
     hideSub();
-    restartFrom(P.cp);
+    await failScreen(why, P.cp);
   }
 
   // ---------------------------------------------------------------- 每个检查点的世界状态
@@ -1394,6 +1434,7 @@ export function createPrologue(api) {
     P.epoch++;
     flushAll(ABORT);
     P.skipping = false; P.inCine = false; subAdvance = null; hideSub(); hint('');
+    P.failUI = null; P.failVis = 0; el.mfail.classList.remove('on');
     setupFor(cp);
     fade(true, 0);
     setTimeout(() => fade(false, 700), 60);
@@ -1643,6 +1684,11 @@ export function createPrologue(api) {
   async function phaseAmbush() {   // 00H 公路伏击：车队从公路两头压过来，用念力把车一辆辆掀飞，再钻进涵洞
     P.phase = '00H'; P.cp = 'road';
     TK.allowed = false; P.canMove = false;
+    if (P.skipAmbush) {   // 这一段失败满 10 次后选了跳过：车队这段直接算过，十一放到涵洞口前
+      P.skipAmbush = false; ambushReset();
+      eleven.place(S.culvert.x, S.culvert.zMouth + 0.9, 0);
+      return;
+    }
     ambushStart();
     const ep = P.epoch;
     au().ev.radio();
@@ -1764,6 +1810,7 @@ export function createPrologue(api) {
 
   // ---------------------------------------------------------------- 输入
   P.onKeyDown = e => {
+    if (P.failUI) return P.failUI.key(e);       // 任务失败画面在等玩家选：空格跳过 / 其他键重试
     // 跳过过场：退格或 Enter（小键盘的 Enter 也算）；不在过场里时 Enter 和空格一样，只是翻一句台词
     const isEnter = e.code === 'Enter' || e.code === 'NumpadEnter';
     if (e.code === 'Backspace' || (isEnter && P.inCine)) { e.preventDefault(); if (P.inCine && !e.repeat) { P.skipping = true; flushTimersResolve(); } return true; }
@@ -1809,6 +1856,11 @@ export function createPrologue(api) {
     }
     TK.cand = TK.allowed && !TK.holding ? tkPick() : TK.target;
     post.uniforms.uStrain.value = Math.pow(TK.strain, 1.1) * 0.9;
+    // 念力绿色滤镜（GTA 5 式技能滤镜）：按住时淡入，推 / 扔出去后再亮 0.4 秒；过场里不显示
+    P.tkFlash = Math.max(0, (P.tkFlash || 0) - dt);
+    const tkOn = !P.inCine && (TK.holding || P.tkFlash > 0) ? 1 : 0;
+    post.uniforms.uTK.value += (tkOn - post.uniforms.uTK.value) * Math.min(1, dt * (tkOn ? 7 : 3));
+    post.uniforms.uFail.value += ((P.failVis ? 1 : 0) - post.uniforms.uFail.value) * Math.min(1, dt * 3);
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(''); }
     for (const a of cast) if (a !== eleven) a.update(dt);
     updateLifted(dt);
@@ -1842,7 +1894,8 @@ export function createPrologue(api) {
   //   参照 = 新建一份不动的同模型（绑定姿态）；被测 = 序章里这个角色，逐个动作逐帧推进动画再量
   P.tearScan = (key, clips) => {
     const a = P.cast[key]; if (!a || !a.ok || !a.motion) return { err: 'no actor ' + key };
-    const s = api.bindScanned(key); if (!s) return { err: 'no bind ' + key };
+    // 序章里的角色名（tech / orderly / cleaner）和模型名（carla / eric / claudia）不一样：按演员实际用的模型取绑定姿态
+    const s = api.bindScanned(a.key); if (!s) return { err: 'no bind ' + a.key };
     const big = o => { let m = null; o.traverse(x => { if (x.isSkinnedMesh && (!m || x.geometry.attributes.position.count > m.geometry.attributes.position.count)) m = x; }); return m; };
     const refRoot = new THREE.Group(); refRoot.add(s.model); refRoot.updateMatrixWorld(true);
     const mR = big(refRoot), mA = big(a.root);

@@ -12,7 +12,12 @@ const jl = buf.readUInt32LE(12), J = JSON.parse(buf.slice(20, 20 + jl).toString(
 const binStart = 20 + jl + 8, BIN = buf.slice(binStart, binStart + buf.readUInt32LE(20 + jl));
 const acc = i => { const a = J.accessors[i], bv = J.bufferViews[a.bufferView]; return { a, off: (bv.byteOffset || 0) + (a.byteOffset || 0), stride: bv.byteStride, ct: a.componentType }; };
 const skin = J.skins[0], names = skin.joints.map(j => J.nodes[j].name.replace(/^mixamorig:?/, ''));
-const LL = names.indexOf('LeftUpLeg'), RL = names.indexOf('RightUpLeg'), HIPS = names.indexOf('Hips');
+// 骨头名可以用环境变量换（逗号分隔）：Mixamo 默认 LeftUpLeg / RightUpLeg / Hips；
+//   人群扫描模型（carla / eric / claudia，88 骨）用 LBONES=upperleg_l,upperleg_twist_l RBONES=upperleg_r,upperleg_twist_r HIPBONE=hip
+const LSET = new Set((process.env.LBONES || 'LeftUpLeg').split(',').map(n => names.indexOf(n)).filter(i => i >= 0));
+const RSET = new Set((process.env.RBONES || 'RightUpLeg').split(',').map(n => names.indexOf(n)).filter(i => i >= 0));
+const HIPS = names.indexOf(process.env.HIPBONE || 'Hips');
+if (!LSET.size || !RSET.size || HIPS < 0) { console.error('bones not found', { L: [...LSET], R: [...RSET], HIPS, sample: names.slice(0, 12) }); process.exit(1); }
 const prim = J.meshes[0].primitives[0];
 const PA = acc(prim.attributes.POSITION), JJ = acc(prim.attributes.JOINTS_0), WW = acc(prim.attributes.WEIGHTS_0), IA = acc(prim.indices);
 const n = PA.a.count, ps = PA.stride || 12, jsz = JJ.ct === 5121 ? 1 : 2, js = JJ.stride || 4 * jsz, ws = WW.stride || 16;
@@ -32,13 +37,13 @@ for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const a = 
 const ring = new Map(); let seedTris = 0;
 for (let t = 0; t < idx.length; t += 3) {
   const d = [dom(idx[t]), dom(idx[t + 1]), dom(idx[t + 2])];
-  if (d.includes(LL) && d.includes(RL)) { seedTris++; for (let e = 0; e < 3; e++) ring.set(rep[idx[t + e]], 0); }
+  if (d.some(b => LSET.has(b)) && d.some(b => RSET.has(b))) { seedTris++; for (let e = 0; e < 3; e++) ring.set(rep[idx[t + e]], 0); }
 }
 // 往外扩 RINGS 圈（只扩到主骨是大腿 / 骨盆的顶点，不会顺着网格爬到手上）
 let front = [...ring.keys()];
 for (let r = 1; r <= RINGS; r++) {
   const nx = [];
-  for (const v of front) for (const u of adj.get(v)) if (!ring.has(u) && [LL, RL, HIPS].includes(dom(u))) { ring.set(u, r); nx.push(u); }
+  for (const v of front) for (const u of adj.get(v)) if (!ring.has(u) && (LSET.has(dom(u)) || RSET.has(dom(u)) || dom(u) === HIPS)) { ring.set(u, r); nx.push(u); }
   front = nx;
 }
 const zone = new Map([...ring].map(([v, r]) => [v, 1 - r / (RINGS + 1)]));

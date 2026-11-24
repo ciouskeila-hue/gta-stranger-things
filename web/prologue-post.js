@@ -56,11 +56,12 @@ export function createPost(renderer) {
       uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.06 },
       uBloom: { value: 0.55 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
       uFull: { value: new THREE.Vector2() },
+      uTK: { value: 0 }, uFail: { value: 0 },        // 念力绿色滤镜 / 任务失败褪色（0..1）
     },
     vertexShader: VERT,
     fragmentShader: /* glsl */`
       uniform sampler2D tSrc, tDepth, tBloom; uniform vec2 uRes; uniform float uNear, uFar, uFocus, uAperture, uTime;
-      uniform float uStrain, uRed, uExposure, uGrain, uBloom, uFade; uniform vec3 uTint; uniform vec2 uFull; varying vec2 vUv;
+      uniform float uStrain, uRed, uExposure, uGrain, uBloom, uFade, uTK, uFail; uniform vec3 uTint; uniform vec2 uFull; varying vec2 vUv;
       float lin(float d){ float z = d * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
       float coc(vec2 uv){ float z = lin(texture2D(tDepth, uv).r); return clamp(abs(z - uFocus) / max(z, 0.05) * uAperture, 0., 1.); }
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0., 1.); }
@@ -104,6 +105,14 @@ export function createPost(renderer) {
         col = mix(col, vec3(g), uStrain * 0.55 * smoothstep(0.0, 0.25, r2 + 0.05));
         // 红色警示
         col = mix(col, col * vec3(1.35, 0.55, 0.5) + vec3(0.12, 0., 0.), uRed * (0.35 + 0.65 * smoothstep(0.05, 0.35, r2)));
+        // 念力（GTA 5 式技能滤镜）：去掉大半饱和度、整体偏绿、对比拉高，边缘一圈更绿更暗
+        float lt = dot(col, vec3(0.299, 0.587, 0.114));
+        vec3 tkc = vec3(lt) * vec3(0.78, 1.12, 0.84) + vec3(0.0, 0.025, 0.01);
+        tkc = mix(tkc, tkc * tkc * (3. - 2. * tkc), 0.35);
+        col = mix(col, tkc, uTK * 0.8);
+        col = mix(col, col * vec3(0.55, 0.95, 0.6), uTK * smoothstep(0.12, 0.55, r2) * 0.6);
+        // 任务失败：褪成灰、压暗
+        col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))) * 0.8, uFail);
         // 暗角 + 颗粒 + 扫描线
         col *= 1. - smoothstep(0.18, 0.75, r2) * (0.55 + uStrain * 0.4);
         float n = hash(uv * uFull + fract(uTime * 7.3) * 91.7) - 0.5;

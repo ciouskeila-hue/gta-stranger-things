@@ -90,6 +90,15 @@ export function createPrologueAudio() {
 
   // ---------------------------------------------------------------- 一次性事件
   const ev = {
+    // 任务失败（GTA 5 式）：一记低沉的鼓 + 两条往下滑的合成音 + 一阵往下扫的风声，最后再一声闷响
+    missionFail() {
+      tone({ f0: 70, f1: 34, gain: 1.0, a: 0.005, d: 1.8 });
+      tone({ f0: 140, f1: 70, gain: 0.35, a: 0.005, d: 0.9 });
+      burst({ type: 'lowpass', f0: 1800, f1: 120, gain: 0.55, a: 0.01, d: 1.2 });
+      tone({ t: 0.08, f0: 392, f1: 196, type: 'sawtooth', gain: 0.12, a: 0.05, d: 1.6 });
+      tone({ t: 0.08, f0: 466, f1: 233, type: 'sawtooth', gain: 0.08, a: 0.05, d: 1.6 });
+      tone({ t: 0.9, f0: 55, f1: 41, gain: 0.6, a: 0.01, d: 2.2 });
+    },
     lockClick() { burst({ f0: 4200, f1: 2500, q: 3, gain: 0.5, d: 0.03 }); tone({ t: 0.02, f0: 180, f1: 90, gain: 0.3, d: 0.12 }); burst({ t: 0.05, type: 'lowpass', f0: 600, f1: 200, gain: 0.4, d: 0.12 }); },
     doorOpen() { burst({ type: 'bandpass', f0: 300, f1: 900, q: 5, gain: 0.12, a: 0.2, d: 0.6 }); burst({ t: 0.05, f0: 3800, f1: 2000, q: 2, gain: 0.25, d: 0.05 }); },
     doorShut() { tone({ f0: 90, f1: 50, gain: 0.5, d: 0.35 }); burst({ type: 'lowpass', f0: 900, f1: 120, gain: 0.6, d: 0.3 }); },
