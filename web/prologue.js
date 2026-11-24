@@ -1177,7 +1177,7 @@ export function createPrologue(api) {
   //   · 绕障碍（FindAngleToWeaveThroughTraffic / WeaveForOtherCar）：快撞上的车和树，左右各推出一个能绕过去的角度，反复推到不再变，取离车头近的
   //   · 卡住（CCarAI::UpdateCarAI）：车速 < 0.9 m/s、一直在撞东西超过 2 秒 → TEMPACT_REVERSE 倒车 1.5 秒，方向盘反打
   //   · 横停的车堵在她身边、她站着不动超过 2.5 秒（re3 里警察下车抓人）→ 被抓
-  const AMB_WB = 3.2, AMB_STEER = 0.5, AMB_VMAX = 9, AMB_ACC = 5.5, AMB_HL = 2.5, AMB_HW = 1.0, AMB_RAD = 2.7;
+  const AMB_WB = 3.2, AMB_STEER = 0.5, AMB_VMAX = 7, AMB_ACC = 5.5, AMB_HL = 2.5, AMB_HW = 1.0, AMB_RAD = 2.7;
   const angN = x => { while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x; };
   function ambChaseStart(a) {
     if (a.mode !== 'stop') return;
@@ -1311,7 +1311,8 @@ export function createPrologue(api) {
         a.stopT += dt;
         if (a.mode === 'stop') {
           // 车一辆接一辆下来（5 / 7.5 / 10 / 12.5 秒）；她往路堤 / 涵洞跑就全部一起压上去
-          if (a.stopT > 5 + a.i * 2.5 || AMB.rush) ambChaseStart(a);
+          // 回归测试里 5 秒就冲下来、2 秒多撞到人，玩家来不及掀第一辆：改成 9 / 13 / 17 / 21 秒一辆接一辆
+          if (a.stopT > 9 + a.i * 4 || AMB.rush) ambChaseStart(a);
         } else ambChase(a, dt);
         if (AMB.caught) return;
         ambPlace(a);
