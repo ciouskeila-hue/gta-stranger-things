@@ -803,6 +803,27 @@ export function buildPrologueSet(renderer, onProgress) {
   gTex.repeat.set(1, 1);
   const groundMat = wetify(new THREE.MeshStandardMaterial({ map: gTex, vertexColors: true, roughness: 0.55, metalness: 0, envMapIntensity: 0.35 }), WL, { wet: 1, pud: 0.42, pudScale: 0.32, glint: 1, zFade: 29.5, zK: 0.5 });
   const ground = new THREE.Mesh(gGeo, groundMat); ground.receiveShadow = true; scene.add(ground);
+  // 外围延伸地面：主地形四周再铺 400×280 m（同材质、UV 对齐、接缝处高度一致），雾里看不到地图边
+  {
+    const X0 = -190, Z0 = -28.65, OW = 400, OD = 280, step = 2;
+    const og = new THREE.PlaneGeometry(OW, OD, OW / step, OD / step); og.rotateX(-Math.PI / 2);
+    const op = og.attributes.position, ou = og.attributes.uv, oc = new Float32Array(op.count * 3);
+    for (let i = 0; i < op.count; i++) {
+      const x = op.getX(i) + X0 + OW / 2, z = op.getZ(i) + Z0 + OD / 2, e = 1e-3;
+      const inMain = x > -30 + e && x < 60 - e && z > 11.35 + e && z < 73.35 - e;
+      op.setXYZ(i, x, groundY(x, z) - (inMain || z < 11.35 - e ? 0.5 : 0), z);
+      ou.setXY(i, (x + 30) / 4, (73.35 - z) / 4);
+      const n = 0.85 + 0.3 * (Math.sin(x * 1.7 + z * 0.9) * Math.sin(x * 0.6 - z * 1.3) * 0.5 + 0.5);
+      const base = z < 29 ? [0.40, 0.40, 0.39] : [0.40, 0.34, 0.25];
+      const dOut = Math.max(-30 - x, x - 60, 11.35 - z, z - 73.35, 0), gk = Math.min(1, dOut / 14);
+      const g = 0.5 + 0.5 * Math.sin(x * 0.07 + 1.3) * Math.cos(z * 0.05);
+      const grass = [0.27 + 0.05 * g, 0.33 + 0.05 * g, 0.19];
+      oc.set([0, 1, 2].map(k => (base[k] + (grass[k] - base[k]) * gk) * n), i * 3);
+    }
+    og.setAttribute('color', new THREE.BufferAttribute(oc, 3)); og.computeVertexNormals();
+    const outerGround = new THREE.Mesh(og, groundMat); outerGround.receiveShadow = true;
+    outerGround.raycast = () => {}; outerGround.userData.dyn = true; scene.add(outerGround);
+  }
   // 维修门外的水泥坡（带扶手）
   const ramp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 2.6), M.concrete); ramp.position.set(13.0, -0.075, 12.7); ramp.receiveShadow = true; scene.add(ramp);
   for (const x of [11.95, 14.05]) { const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.6, 8), M.steel); rail.rotation.x = Math.PI / 2; rail.position.set(x, 0.95, 12.85); scene.add(rail); for (const z of [11.8, 13.9]) S.box(0.04, 0.95, 0.04, M.steel, x, 0.48, z, { cast: false }); }
@@ -1022,10 +1043,23 @@ export function buildPrologueSet(renderer, onProgress) {
       if (Math.abs(x - (18 + (z - 31) / 17 * 2)) < 2.4) continue;          // 从网片到涵洞的下坡路留空
       if (Math.abs(x - CUL.x) < 4 && z > 41) continue;                    // 涵洞口
       const k = rnd(); const f = k < 0.4 ? 'fir_medium' : k < 0.65 ? 'pine_tall' : k < 0.85 ? 'oak_young' : 'shrub_bush';
+      // 00H 伏击：她站在半坡（20, 36）往公路看，车停在 x 13–28。坡下这片扇形里只留矮灌木，高树会把车整个挡住
+      if (f !== 'shrub_bush' && z > 35 && Math.abs(x - 20) < 3 + (z - 35) * 0.95) { rnd(); rnd(); continue; }
       spots[f].push([x, z, rnd() * TAU, f === 'shrub_bush' ? 0.8 + rnd() : f === 'oak_young' ? 6 + rnd() * 5 : 9 + rnd() * 9]);
     }
     // 围栏内侧也有几棵，挡住远景
     for (let i = 0; i < 16; i++) { let x = -20 + rnd() * 70; if (Math.abs(x - 18) < 3.2) x += x < 18 ? -3.2 : 3.2; if (Math.abs(x - 13) < 2.6) x += 3; spots.pine_tall.push([x, 24.5 + rnd() * 4, rnd() * TAU, 11 + rnd() * 8]); }   // 留出走向网片的路
+    // 外围远景林：一圈雾里的树剪影（离镜头远的自动换替身面片，很便宜），把服务区和树坡围在林子中间
+    { let sd = 9173; const r2 = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < 1100; i++) {
+        const x = -110 + r2() * 260, z = 12 + r2() * 150;
+        if (x > -18 && x < 52 && z < 49) continue;              // 原有场地、围栏、树坡
+        if (z > 45 && z < 59 && x > -45 && x < 85) continue;    // 公路路堤和沟（路的两头被林子挡住）
+        if (z < 24 && x > -32 && x < 62) continue;              // 楼前服务车道
+        if (Math.hypot(x - 18, z - 30) > 125) continue;
+        const k = r2(); const f = k < 0.42 ? 'fir_medium' : k < 0.72 ? 'pine_tall' : k < 0.88 ? 'oak_young' : 'shrub_bush';
+        spots[f].push([x, z, r2() * TAU, f === 'shrub_bush' ? 0.8 + r2() : f === 'oak_young' ? 6 + r2() * 5 : 9 + r2() * 9]);
+      } }
     const dummy = new THREE.Object3D();
     // 树的 LOD：镜头 R 米内的树画完整模型（并投影），外面的树换成两片交叉的“替身”面片（启动时从模型正面拍一张）。
     //   一棵松树几千个面、146 棵 ≈ 70 万面 + 阴影图里再画一遍，是 MX250 上室外掉帧的主因；夜里远处的树本来就只剩剪影。

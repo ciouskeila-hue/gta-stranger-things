@@ -10,7 +10,7 @@
 //   00G【混合】顺着雨棚灯跑下树坡，钻进公路涵洞；白车的车灯从上面扫过 → 片名 → 日期卡
 //
 // 检查点：试验完成（走廊开始）、越过维修门、越过围栏。被完全发现就从最近的检查点重来。
-// 演出都能跳过（退格），但交给玩家的操作（滑块、布车、支杆、网片、涵洞）必须自己完成。
+// 演出都能跳过（退格 / Enter），但交给玩家的操作（滑块、布车、支杆、网片、涵洞）必须自己完成。
 import * as THREE from './vendor/three.module.min.js';
 import { buildPrologueSet } from './prologue-set.js';
 import { createPost } from './prologue-post.js';
@@ -127,7 +127,7 @@ export function createPrologue(api) {
     el.sub.style.opacity = '1';
   }
   function hideSub() { el.sub.style.opacity = '0'; }
-  function objective(t, tag = '目标') { el.obj.innerHTML = t ? `<i>${tag}</i>${t}` : ''; el.obj.style.opacity = t ? '1' : '0'; }
+  function objective(t, tag = '目标') { if (!t) setWP(null); el.obj.innerHTML = t ? `<i>${tag}</i>${t}` : ''; el.obj.style.opacity = t ? '1' : '0'; }
   function hint(t) { el.hint.textContent = t || ''; el.hint.style.opacity = t ? '1' : '0'; }
   function toast(t) { el.toast.textContent = t; el.toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { el.toast.style.opacity = '0'; }, 2600); }
   function caption(t) {
@@ -446,6 +446,96 @@ export function createPrologue(api) {
     onHold(dt, c) { if (c > 0.25 && !W.flapLatched) { W.flap = Math.min(0.95, W.flap + dt * (0.5 + c)); if (W.flap > 0.62 && Math.random() < dt * 8) au().ev.fence(0.4); } },
     onRelease() { if (!W.flapLatched) au().ev.fence(0.6); },
   });
+  // ---- 任务标记（GTA 式）：目标点黄色光柱 + 屏幕方位标/距离 + 小地图（室内放大显示墙体，绿点 = 目标）
+  var WP = { at: null, t: 0 };
+  function setWP(a) { if (WP) WP.at = a || null; }
+  {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const g = cv.getContext('2d'); const gr = g.createLinearGradient(0, 64, 0, 0);
+    // alphaMap 读的是绿色通道，不是 alpha：渐变要画成不透明的灰度（白 → 黑），光柱往上才会真的淡出去
+    gr.addColorStop(0, 'rgb(255,255,255)'); gr.addColorStop(0.45, 'rgb(90,90,90)'); gr.addColorStop(1, 'rgb(0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    const mat = o => new THREE.MeshBasicMaterial(Object.assign({ color: 0xffd23c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide }, o));
+    const grp = new THREE.Group(); grp.visible = false;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1, 24, 1, true), mat({ alphaMap: tex, opacity: 0.55 }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.47, 40), mat({ opacity: 0.9 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+    grp.add(beam, ring);
+    grp.traverse(m => { m.raycast = () => {}; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 10; });
+    scene.add(grp);
+    const tag = document.createElement('div'); tag.className = 'pwp'; tag.innerHTML = '<i>▲</i><b></b><span></span>'; ui.appendChild(tag);
+    const mm = document.createElement('canvas'); mm.className = 'pmm'; mm.width = mm.height = 180; ui.appendChild(mm);
+    const css = document.createElement('style');
+    css.textContent = '.pwp{position:fixed;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;text-align:center;opacity:0;transition:opacity .3s;z-index:30;font:700 12px/1.2 system-ui,sans-serif;color:#ffd23c;text-shadow:0 1px 3px #000}'
+      + '.pwp b{display:block;width:12px;height:12px;margin:0 auto 4px;background:#ffd23c;transform:rotate(45deg);border:2px solid #2a1f04;box-shadow:0 0 10px rgba(255,210,60,.85)}'
+      + '.pwp i{display:none;font-style:normal;font-size:16px;line-height:16px}.pwp.edge i{display:block}.pwp.edge b{display:none}'
+      + '.pmm{position:fixed;left:18px;bottom:18px;width:150px;height:150px;border-radius:50%;border:2px solid rgba(200,255,240,.35);box-shadow:0 0 12px rgba(0,0,0,.6);pointer-events:none;z-index:30;opacity:0;transition:opacity .4s}'
+      + '@media (pointer:coarse){.pmm{left:auto;bottom:auto;right:12px;top:12px;width:104px;height:104px}}';
+    ui.appendChild(css);
+    Object.assign(WP, { grp, beam, ring, tag, arrow: tag.querySelector('i'), dist: tag.querySelector('span'), mm, mmCtx: mm.getContext('2d') });
+  }
+  const _wpW = new THREE.Vector3(), _wpS = new THREE.Vector3();
+  function updateWaypoint(dt) {
+    WP.t += dt;
+    const p = eleven.pos, indoor = p.z < 11.1, cine = !!P.inCine;
+    const show = !!WP.at && !cine;
+    WP.grp.visible = show;
+    let d = 0;
+    if (show) {
+      if (typeof WP.at === 'function') WP.at(_wpW); else _wpW.set(WP.at[0], 0, WP.at[1]);
+      const gy = groundY(_wpW.x, _wpW.z), h = indoor ? 2.4 : 6;
+      d = Math.hypot(_wpW.x - p.x, _wpW.z - p.z);
+      WP.grp.position.set(_wpW.x, gy, _wpW.z);
+      WP.beam.scale.y = h; WP.beam.position.y = h / 2;
+      // 镜头离光柱越近越透明（镜头贴着光柱时不再糊满半个屏幕）；人走到目标上也变淡
+      const dc = Math.hypot(camera.position.x - _wpW.x, camera.position.z - _wpW.z);
+      const camK = THREE.MathUtils.smoothstep(dc, 1.0, 5.0);
+      WP.beam.material.opacity = (d < 1.6 ? 0.06 : (indoor ? 0.2 : 0.32)) * camK;
+      WP.ring.material.opacity = 0.9 * Math.max(0.25, camK);
+      const k = 1 + Math.sin(WP.t * 3) * 0.1; WP.ring.scale.set(k, k, 1);
+      // 屏幕方位标：在屏幕内就标在目标上；在屏幕外 / 身后就贴边并用箭头指方向
+      _wpS.set(_wpW.x, gy + Math.min(h, 1.5), _wpW.z).project(camera);
+      let sx = _wpS.x, sy = _wpS.y; const behind = _wpS.z > 1;
+      if (behind) { sx = -sx; sy = -sy; if (Math.abs(sx) < 0.05 && Math.abs(sy) < 0.05) sy = -1; }
+      const m = 0.88, off = behind || Math.abs(sx) > m || Math.abs(sy) > m;
+      if (off) { const s = m / Math.max(Math.abs(sx), Math.abs(sy), 1e-3); sx *= s; sy *= s; }
+      WP.tag.style.left = ((sx * 0.5 + 0.5) * innerWidth) + 'px';
+      WP.tag.style.top = ((-sy * 0.5 + 0.5) * innerHeight) + 'px';
+      WP.tag.classList.toggle('edge', off);
+      if (off) WP.arrow.style.transform = 'rotate(' + Math.atan2(sx, sy).toFixed(3) + 'rad)';
+      WP.dist.textContent = Math.round(d) + ' m';
+    }
+    WP.tag.style.opacity = show && d > 2.2 ? '1' : '0';
+    // 小地图：跟随朝向旋转，上方 = 十一面朝的方向
+    WP.mm.style.opacity = cine ? '0' : '1';
+    if (cine) return;
+    const c = WP.mmCtx, S2 = WP.mm.width, R = S2 / 2, sc = indoor ? 9 : 4, yaw = state.yaw;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S2, S2);
+    c.save(); c.beginPath(); c.arc(R, R, R - 1, 0, Math.PI * 2); c.clip();
+    c.fillStyle = indoor ? 'rgba(22,30,32,0.88)' : 'rgba(14,26,18,0.88)'; c.fillRect(0, 0, S2, S2);
+    c.translate(R, R); c.rotate(yaw); c.scale(sc, sc); c.translate(-p.x, -p.z);
+    c.fillStyle = indoor ? 'rgba(205,220,215,0.8)' : 'rgba(170,190,180,0.6)';
+    const lim = R / sc + 2;
+    for (const s of S.solids.concat(dynSolids())) {
+      if (s[2] < p.x - lim || s[0] > p.x + lim || s[3] < p.z - lim || s[1] > p.z + lim) continue;
+      c.fillRect(s[0], s[1], Math.max(s[2] - s[0], 0.1), Math.max(s[3] - s[1], 0.1));
+    }
+    c.restore();
+    if (show) {
+      const dx = _wpW.x - p.x, dz = _wpW.z - p.z, cs = Math.cos(yaw), sn = Math.sin(yaw);
+      let X = (dx * cs - dz * sn) * sc, Y = (dx * sn + dz * cs) * sc;
+      const L = Math.hypot(X, Y), lm = R - 11;
+      if (L > lm) { X *= lm / L; Y *= lm / L; }
+      const pulse = 6 + Math.sin(WP.t * 4) * 1.2;
+      c.fillStyle = '#3dff6e'; c.strokeStyle = '#04380f'; c.lineWidth = 2;
+      c.beginPath(); c.arc(R + X, R + Y, pulse, 0, Math.PI * 2); c.fill(); c.stroke();
+    }
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(R, R - 9); c.lineTo(R + 6, R + 6); c.lineTo(R, R + 3); c.lineTo(R - 6, R + 6); c.closePath(); c.fill();
+    c.font = 'bold 12px system-ui,sans-serif'; c.fillStyle = 'rgba(200,255,240,.75)'; c.textAlign = 'center';
+    c.fillText(indoor ? '室内' : '室外', R, S2 - 14);
+  }
+
   // ---- 任何人都能举（开放玩法）：布伦纳、值班技师、押送员、清运员。
   //   对准人按住左键 = 把他举到半空（越蓄越高，人吓得手乱抓），松开 = 顺着视线扔出去，撞墙 / 摔地；
   //   撑太久透支就会掉下来。在他们面前用出这种力量 = 暴露了：警报、封锁，任务失败，回到最近的检查点。
@@ -960,6 +1050,212 @@ export function createPrologue(api) {
   }
 
   // ---- 白车：沿路径开，车头两盏灯 = 两个聚光灯 + 体积光锥
+  // ---------------------------------------------------------------- 00H 公路伏击：实验室的车队堵住公路，十一用念力把车一辆辆掀飞
+  //   车从公路两头开来，刹在涵洞上方的公路上，车灯照着坡底的她；停一会儿就有车开下路堤冲她来（被开到跟前 = 被抓，回检查点）。
+  //   对准车按住左键：车被慢慢托离地面；蓄力够了松手 → 车翻着跟头被甩出公路；蓄力不够 → 车砸回地上，接着开。
+  var AMB = { active: false, vans: [], flipped: 0, t: 0, caught: false };
+  const AMB_HV = 1.15, AMB_ROADZ = 51.4;
+  const AMB_PLAN = [   // 出发点 x → 停车点 x：两辆从东边来、两辆从西边来
+    { x0: 66, x1: 28, delay: 0.0 },
+    { x0: -30, x1: 13, delay: 0.5 },
+    { x0: 80, x1: 23, delay: 1.1 },
+    { x0: -44, x1: 18, delay: 1.6 },
+  ];
+  const _amV = new THREE.Vector3(), _amV2 = new THREE.Vector3(), _amQ = new THREE.Quaternion(), _amQ2 = new THREE.Quaternion(), _amUp = new THREE.Vector3(0, 1, 0);
+  function makeAmbushVan(i) {
+    const ud = S.van.userData; S.van.userData = {};          // userData 里放着材质，clone 时会被 JSON 化 —— 先拿掉
+    const m = S.van.clone(true);
+    S.van.userData = ud;
+    const lightM = ud.lightM.clone(), tailM = ud.tailM.clone();   // 每辆车自己的车灯材质（撞坏的车灯单独闪）
+    m.traverse(o => { if (o.isMesh) { if (o.material === ud.lightM) o.material = lightM; else if (o.material === ud.tailM) o.material = tailM; } });
+    m.userData = { dyn: true };
+    // 4 辆车都投影会让阴影贴图每帧多画一大堆：伏击车只接收阴影，不投
+    m.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+    m.visible = false; scene.add(m);
+    const a = { i, m, lightM, tailM, mode: 'off', x: 0, z: 0, yaw: 0, base: 0, speed: 0, tx: 0, t: 0, stopT: 0,
+      c: new THREE.Vector3(), v: new THREE.Vector3(), ax: new THREE.Vector3(1, 0, 0), ang: 0, spin: 0, charge: 0, bounces: 0, flung: false };
+    target('van_' + i, {
+      range: 18, cone: 0.2,
+      point: o => o.copy(a.c).add(_amV2.set(0, 0.2, 0)),
+      onStart() { ambLift(a); },
+      onHold(dt, c) { a.charge = c; },
+      onPush() {},
+      onRelease(c, forced) { ambFling(a, forced ? 0 : c); },
+    });
+    return a;
+  }
+  for (let i = 0; i < AMB_PLAN.length; i++) AMB.vans.push(makeAmbushVan(i));
+  function ambushReset() {
+    if (!AMB) return;
+    AMB.active = false; AMB.flipped = 0; AMB.t = 0; AMB.caught = false;
+    for (const a of AMB.vans) { a.mode = 'off'; a.m.visible = false; a.flung = false; if (targets['van_' + a.i]) targets['van_' + a.i].on = false; }
+    W.ambFlipped = 0; W.ambN = AMB.vans.length;
+  }
+  function ambushStart() {
+    ambushReset(); AMB.active = true;
+    AMB_PLAN.forEach((p, i) => {
+      const a = AMB.vans[i];
+      a.base = p.x0 > p.x1 ? -Math.PI / 2 : Math.PI / 2;
+      Object.assign(a, { mode: 'drive', x: p.x0, z: AMB_ROADZ + (p.x0 > p.x1 ? -1.0 : 1.0), yaw: a.base, speed: 13, tx: p.x1, t: -p.delay, stopT: 0, ang: 0, spin: 0, charge: 0, bounces: 0, flung: false });
+      a.m.visible = true; ambPlace(a);
+    });
+    au().ev.engineStart && au().ev.engineStart();
+  }
+  function ambObjective() {
+    objective(`用念力把堵路的车掀翻 <b>${AMB.flipped} / ${AMB.vans.length}</b><br><span style="font-size:12px;color:#9fb0aa">对准车 · 按住左键蓄满再松手 · 别让车开到你跟前</span>`);
+  }
+  // 着地的车：贴着地形，只绕竖轴转
+  function ambPlace(a) {
+    const gy = groundY(a.x, a.z);
+    a.m.position.set(a.x, gy, a.z);
+    a.m.quaternion.setFromAxisAngle(_amUp, a.yaw);
+    a.c.set(a.x, gy + AMB_HV, a.z);
+  }
+  // 离地的车：以车身中心 c 为准，绕 ax 翻转
+  function ambFree(a) {
+    _amQ2.setFromAxisAngle(a.ax, a.ang);
+    _amQ.setFromAxisAngle(_amUp, a.yaw);
+    a.m.quaternion.copy(_amQ2).multiply(_amQ);
+    a.m.position.copy(a.c).sub(_amV.set(0, AMB_HV, 0).applyQuaternion(a.m.quaternion));
+  }
+  function ambLift(a) {
+    if (a.mode === 'off' || a.mode === 'down' || a.mode === 'fly') return;
+    a.x = a.c.x; a.z = a.c.z;
+    a.mode = 'held'; a.t = 0; a.charge = 0; a.ang = 0; a.speed = 0;
+    a.ax.set(Math.cos(a.yaw), 0, -Math.sin(a.yaw));
+    au().ev.sting && au().ev.sting(); au().ev.creak && au().ev.creak(0.8);
+    P.shake = Math.max(P.shake, 0.07);
+  }
+  function ambFling(a, c, dirOverride) {
+    if (a.mode !== 'held') return;
+    const away = _amV.set(a.c.x - eleven.pos.x, 0, a.c.z - eleven.pos.z).normalize().clone();
+    const dir = dirOverride ? dirOverride.clone().setY(0).normalize()
+      : camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize().multiplyScalar(0.6).add(away.multiplyScalar(0.4)).normalize();
+    a.ang = 0; a.t = 0;
+    if (c < 0.4) {   // 蓄力不够：车砸回地上，接着开
+      a.v.set(0, 0, 0); a.spin = 0; a.flung = false; a.bounces = 2; a.mode = 'fly';
+      hintFlash('太重了 — 按住蓄满再松手');
+      return;
+    }
+    // 速度别太大：原来 11.5 m/s 平抛 + 6.5 m/s 上抛，四辆车全飞出 20 m 撞到地形边上（z = 71 的夹边）。
+    // 现在顺着公路方向带一点侧向，落在公路对面的沟里（离路中心 6–12 m），玩家看得见车翻滚落地
+    // 实测：往远离她的方向甩，车会越过路堤落进公路后面的沟里（z 61–66、y −3），坡上根本看不到落地。
+    // 改成主要顺着公路往两边甩、只带一点往后：车翻着跟头落在公路两头的路肩上，还在她视野里
+    const along = Math.sign(a.c.x - eleven.pos.x) || 1;
+    // z 分量只给一点：西边两辆停在 z 52.4（靠路堤外沿），0.35 会把它们甩出路堤（实测落到 z 58、y −3 的沟里）
+    dir.set(along, 0, 0.08).normalize();
+    const sp = 4.2 + c * 3.4;
+    a.v.copy(dir).multiplyScalar(sp); a.v.y = 4.6 + c * 2.0;
+    a.ax.crossVectors(_amUp, dir).normalize();
+    a.spin = 3 + c * 3.5; a.flung = true; a.bounces = 0; a.mode = 'fly';
+    au().ev.clang && au().ev.clang(); P.shake = Math.max(P.shake, 0.12);
+  }
+  function ambCaught() {
+    if (AMB.caught) return;
+    AMB.caught = true; P.caught = true;
+    if (TK.holding) tkRelease(true);
+    P.canMove = false; TK.allowed = false;
+    hint(''); objective('');
+    au().ev.sting && au().ev.sting();
+    sayBg('电台', '截住了！别让她再动手！');
+    const ep = P.epoch;
+    fade(true, 900);
+    setTimeout(() => { if (P.epoch === ep) restartFrom('road'); }, 1600);
+  }
+  function updateAmbush(dt) {
+    if (!AMB.active) return;
+    AMB.t += dt;
+    const ex = eleven.pos.x, ez = eleven.pos.z;
+    for (const a of AMB.vans) {
+      targets['van_' + a.i].on = TK.allowed && !P.inCine && !AMB.caught && (a.mode === 'drive' || a.mode === 'stop' || a.mode === 'creep');
+      a.t += dt;
+      let lit = 1;
+      if (a.mode === 'drive') {
+        if (a.t >= 0) {
+          const d = Math.abs(a.tx - a.x);
+          a.speed += (Math.min(13, d * 1.4 + 0.3) - a.speed) * Math.min(1, dt * 2);
+          a.x += Math.sign(a.tx - a.x) * Math.min(d, a.speed * dt);
+          // 最后 8 m 车头往坡底这边打一点：刹住时车灯斜照着她
+          const k = clamp(1 - d / 8, 0, 1);
+          a.yaw = a.base + Math.sign(a.base) * 0.6 * ease(k);
+          if (d < 0.25) { a.mode = 'stop'; a.stopT = 0; au().ev.carDoor && au().ev.carDoor(); }
+        }
+        ambPlace(a);
+      } else if (a.mode === 'stop' || a.mode === 'creep') {
+        a.stopT += dt;
+        if (a.mode === 'stop') {
+          if (a.stopT > 13 + a.i * 3) { a.mode = 'creep'; a.speed = 0; hintFlash('有车开下路堤冲你来了！'); au().ev.engineStart && au().ev.engineStart(); }
+        } else {
+          const want = Math.atan2(ex - a.x, ez - a.z);
+          let dy = want - a.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+          a.speed = Math.min(2.4, a.speed + dt * 0.9);
+          a.yaw += dy * Math.min(1, dt * 1.4 * Math.min(1, a.speed));
+          a.x += Math.sin(a.yaw) * a.speed * dt; a.z += Math.cos(a.yaw) * a.speed * dt;
+          if (Math.hypot(ex - a.x, ez - a.z) < 4.2) ambCaught();
+        }
+        ambPlace(a);
+      } else if (a.mode === 'held') {
+        // 托离地面：越蓄越高，车身发抖、车灯乱闪
+        const gy = groundY(a.c.x, a.c.z);
+        const ty = gy + AMB_HV + 0.3 + a.charge * 1.7 + Math.sin(a.t * 2.3) * 0.06;
+        a.c.y += (ty - a.c.y) * (1 - Math.exp(-dt * 3));
+        a.ang = Math.sin(a.t * 1.9) * 0.07 * (0.4 + a.charge) + (Math.random() - 0.5) * 0.02 * a.charge;
+        lit = Math.random() < 0.2 ? 0.2 : 1;
+        if (Math.random() < dt * 3) au().ev.scrape && au().ev.scrape(0.3 + a.charge * 0.5);
+        ambFree(a);
+      } else if (a.mode === 'fly') {
+        a.v.y -= 9.8 * dt;
+        a.c.addScaledVector(a.v, dt);
+        // 别飞出地形网格
+        if (a.c.z > 71) { a.c.z = 71; a.v.z = -Math.abs(a.v.z) * 0.2; }
+        a.c.x = clamp(a.c.x, -28, 58);
+        a.ang += a.spin * dt;
+        const gy = groundY(a.c.x, a.c.z);
+        const reach = 0.95 + 0.25 * Math.abs(Math.cos(a.ang));
+        if (a.c.y - reach <= gy && a.v.y <= 0) {
+          const imp = a.v.length();
+          a.c.y = gy + reach;
+          if (imp > 2.5) { au().ev.thud(); P.shake = Math.max(P.shake, Math.min(0.2, 0.04 + imp * 0.012)); }
+          if (a.flung && a.bounces < 2 && imp > 4.5) {
+            a.v.y = Math.abs(a.v.y) * 0.32; a.v.x *= 0.55; a.v.z *= 0.55; a.spin *= 0.55; a.bounces++;
+            au().ev.clang && au().ev.clang();
+          } else if (a.flung) {
+            // 停稳：翻到最近的一面（侧翻 / 四脚朝天 / 正着），车灯坏了
+            a.ang = Math.round(a.ang / (Math.PI / 2)) * (Math.PI / 2);
+            a.c.y = gy + (Math.abs(Math.sin(a.ang)) > 0.5 ? 1.0 : AMB_HV);
+            a.mode = 'down'; a.t = 0;
+            AMB.flipped++; W.ambFlipped = AMB.flipped;
+            if (AMB.flipped < AMB.vans.length) ambObjective();
+          } else {
+            a.mode = 'stop'; a.ang = 0; a.x = a.c.x; a.z = a.c.z; a.stopT = Math.max(0, a.stopT - 3);
+            ambPlace(a); continue;
+          }
+        }
+        ambFree(a);
+      } else if (a.mode === 'down') {
+        lit = a.t < 5 && Math.random() < 0.6 ? 0.35 : 0;   // 撞坏的车灯一闪一闪，几秒后灭
+      } else lit = 0;
+      a.lightM.emissiveIntensity = lit * 7; a.tailM.emissiveIntensity = lit * 4;
+    }
+  }
+  // 自动测试用：直接把第 i 辆车举起来、按满蓄力往远离她的方向甩出去
+  P.ambThrow = (i, c = 1) => {
+    const a = AMB.vans[i];
+    if (!a || a.flung || a.mode === 'off' || a.mode === 'fly' || a.mode === 'down') return false;
+    ambLift(a); a.charge = c; a.c.y += 1.2;
+    ambFling(a, c, _amV2.set(a.c.x - eleven.pos.x, 0, a.c.z - eleven.pos.z));
+    return true;
+  };
+  // 自动测试用：每辆伏击车的状态
+  P.amb = () => AMB.vans.map(a => ({ i: a.i, mode: a.mode, c: a.c.toArray().map(v => +v.toFixed(1)), ang: +a.ang.toFixed(2), flung: a.flung, vis: a.m.visible }));
+  // 自动测试用：镜头转向第 i 辆车（-1 = 涵洞）；state.yaw = π 时镜头朝 +z
+  P.aimAt = i => {
+    const p = i < 0 ? V(S.culvert.x, 0, S.culvert.zMouth) : AMB.vans[i] && AMB.vans[i].c;
+    if (!p) return false;
+    state.yaw = Math.atan2(p.x - eleven.pos.x, p.z - eleven.pos.z) + Math.PI; state.pitch = -0.04;
+    return +state.yaw.toFixed(2);
+  };
+
   function vanGo(points, speed) { W.van.path = points.map(p => V(p[0], 0, p[1])); W.van.pi = 0; W.van.speedT = speed; }
   function updateVan(dt) {
     const v = W.van, van = S.van;
@@ -1028,7 +1324,9 @@ export function createPrologue(api) {
     au().ev.radio();
     P.canMove = false; TK.allowed = false; if (TK.holding) tkRelease(true);
     fade(true, 900);
+    const ep = P.epoch;
     await new Promise(r => setTimeout(r, 1400));
+    if (P.epoch !== ep) return;          // 这 1.4 秒里已经换了检查点：别再重来一次
     hideSub();
     restartFrom(P.cp);
   }
@@ -1040,6 +1338,7 @@ export function createPrologue(api) {
     TK.holding = false; TK.target = null; TK.charge = 0; TK.strain = 0; TK.fatigue = 0;
     if (eleven.motion) { eleven.motion.setOverlay(null); eleven.motion.cancel(); }
     for (const t of Object.values(targets)) t.on = false;
+    ambushReset();
     Object.assign(W, { sliderV: 0, cartV: 0, mDoorV: 0, strutUp: false, red: 0, thud: 0, signSwing: 0.2 });
     const showAll = (...a) => cast.forEach(c => c.show(a.includes(c)));
     const E = eleven;
@@ -1080,6 +1379,13 @@ export function createPrologue(api) {
       W.van = { ...W.van, x: 60, z: 17, yaw: Math.PI / 2, speed: 0, lights: 0, path: null, running: false };
       S.rag.visible = true;
     }
+    if (cp === 'road') {
+      showAll(eleven);
+      E.stand(); E.place(20.0, 36.2, 0);
+      Object.assign(W, { mDoor: 0, flap: 0.8, flapLatched: true });
+      W.van = { ...W.van, x: 60, z: 17, yaw: Math.PI / 2, speed: 0, lights: 0, path: null, running: false };
+      S.rag.visible = true;
+    }
     if (nose) nose.material.opacity = TK.nose > 0 ? 0.9 : 0;
     state.pitch = -0.12;
   }
@@ -1107,7 +1413,11 @@ export function createPrologue(api) {
   async function phaseIntro() {   // 00A
     P.phase = '00A';
     au().fade('hum', 0.5, 1); au().fade('hvac', 0.6, 1); au().fade('rain', 0.15, 1);
-    fade(true, 0); await lmReady; await wait(0.4); fade(false, 1800);      // 光照贴图套好、着色器编完再亮起来（避免开场卡顿）
+    // lmReady 不归检查点中止机制管：等它的时候如果已经跳到别的检查点（epoch 变了），这条旧流程必须自己退出，
+    // 不然开场过场会和新检查点的流程同时跑（镜头被抢走、布伦纳的台词盖在 00H 上）
+    const ep0 = P.epoch;
+    fade(true, 0); await lmReady; if (P.epoch !== ep0) throw ABORT;
+    await wait(0.4); fade(false, 1800);      // 光照贴图套好、着色器编完再亮起来（避免开场卡顿）
     await cine(async () => {
       caption('霍金斯实验室 · 1983 年 11 月 7 日 20:22');
       // 00.1a 85 mm 腕带特写（从她左后方、肘边往下看搭在腿上的左手），移焦到观察玻璃后的值班技师
@@ -1139,6 +1449,7 @@ export function createPrologue(api) {
     P.seated = true; P.camMode = 'seat'; P.seatYaw0 = 0.42; state.yaw = 0.42; state.pitch = -0.36;
     TK.allowed = true; targets.slider.on = true;
     objective('把钢块送过白线（手不碰它）');
+    setWP(o => S.table.localToWorld(o.set(W.sliderX, 0.8, 0)));
     hint('准星对准钢块 · 按住左键蓄力 · 松开推出去');
     await until(() => W.sliderX > 0.16 && W.sliderV === 0 && !TK.holding);
     TK.allowed = false; targets.slider.on = false; hint(''); objective('');
@@ -1219,6 +1530,7 @@ export function createPrologue(api) {
     state.yaw = -0.78; state.pitch = -0.12;
     TK.allowed = true; targets.cart.on = true;
     objective('把空布车推下坡，引开押送员<br><span style="font-size:12px;color:#9fb0aa">躲在布柜凹位里他看不见你</span>');
+    setWP(o => o.set(13.2, 0, W.cartZ));
     hint('准星对准走廊尽头的布车 · 按住左键蓄力 · 松开');
     // 押送员：回电台（背对走廊）→ 转身扫一眼走廊 → 再回电台
     let orderlyMode = 'radio';
@@ -1249,6 +1561,7 @@ export function createPrologue(api) {
     cleaner.walkTo(13.0, 2.6, 1.35).then(() => cleaner.walkTo(13.4, -4.6, 1.35)).then(() => cleaner.face(13.2, -5.5));
     orderly.walkTo(13.0, -5.75, 1.2).then(() => orderly.faceYaw(Math.PI));
     objective('沿亮着灯的洗衣标牌进侧廊，去维修门');
+    setWP([12.8, 5.0]);
     await until(() => eleven.pos.z > 4.5 && eleven.pos.x > 11.8);
     P.stealth = false;
   }
@@ -1256,6 +1569,7 @@ export function createPrologue(api) {
   async function phaseDoor() {   // 00E
     P.phase = '00E';
     objective('用念力把维修门的支杆压进地上的停靠槽，别让门合上');
+    setWP(o => S.strutTip.getWorldPosition(o));
     TK.allowed = true; targets.strut.on = true; targets.mdoor.on = false;
     let hinted = false;
     const ep = P.epoch;
@@ -1263,7 +1577,9 @@ export function createPrologue(api) {
     await until(() => W.strutSeated);
     hint(''); targets.strut.on = false; targets.mdoor.on = false;
     objective('门停住了 — 侧身钻出去');
+    setWP([13.0, 12.3]);
     await until(() => eleven.pos.z > 11.75);
+    setWP(null);
     // 押送员从背后追回来；门在身后回弹
     au().ev.radio();
     sayBg('押送员（背后）', '停下！十一！');
@@ -1278,6 +1594,7 @@ export function createPrologue(api) {
     TK.allowed = true; P.canMove = true; P.camMode = 'tp';
     au().fade('hum', 0.0, 1.5); au().fade('hvac', 0.08, 1.5); au().fade('rain', 0.55, 1.2);
     objective('越过西南围栏 · 别让白车的车灯照到你<br><span style="font-size:12px;color:#9fb0aa">垃圾箱和货板后面可以躲</span>');
+    setWP(o => o.set(18, 0, S.fenceZ - 0.6));
     // 白车：从正门慢慢开过服务车道（车灯朝前，被照到一秒多就会被发现）
     W.van.lights = 1; W.van.running = true; P.vanWatch = true;
     if (W.van.x < 50) W.van.x = 58;
@@ -1288,6 +1605,7 @@ export function createPrologue(api) {
     await until(() => { if (!shown && eleven.pos.z > 24) { shown = true; hint('对准围栏下半截松掉的网片 · 按住左键把它顶到外面的树根上'); } return W.flapLatched; });
     targets.flap.on = false; hint('');
     objective('从网片底下钻过去');
+    setWP(o => o.set(18, 0, S.fenceZ - 0.6));
     await until(() => eleven.pos.z > S.fenceZ - 1.0 && Math.abs(eleven.pos.x - 18) < 1.1);
     // 00.6a 35 mm 围栏低角度平行跟拍：蹲下钻过去；病号服下摆在网片下扯掉一小片
     P.vanWatch = false; P.sus = 0; P.canMove = false; TK.allowed = false;
@@ -1313,9 +1631,46 @@ export function createPrologue(api) {
     P.phase = '00G'; P.cp = 'slope';
     TK.allowed = false; P.canMove = true; P.camMode = 'tp';
     objective('顺着公用电线杆的雨棚灯，跑到公路涵洞');
+    setWP(o => o.set(S.culvert.x, 0, S.culvert.zMouth + 1.0));
     hint('按住 Shift 跑');
     setTimeout(() => hint(''), 3500);
+    // 跑到坡底（还没进涵洞）就被公路上的车队堵住 → 00H
+    // 半坡（z≈36）和公路差不多高：从这里能看清整排车灯；再往下到沟底，端墙和路堤会把公路挡住
+    await until(() => eleven.pos.z > 36);
+    hint('');
+  }
+
+  async function phaseAmbush() {   // 00H 公路伏击：车队从公路两头压过来，用念力把车一辆辆掀飞，再钻进涵洞
+    P.phase = '00H'; P.cp = 'road';
+    TK.allowed = false; P.canMove = false;
+    ambushStart();
+    const ep = P.epoch;
+    au().ev.radio();
+    await cine(async () => {
+      eleven.faceYaw(0);
+      const e = eleven.pos.clone();
+      sayBg('电台', '公路两头都堵上了。四辆车，全压过去！');
+      // 她身后偏上的机位：坡底的小身影，前面公路上一串车灯刹住
+      await shot({ pos: V(e.x + 1.2, e.y + 1.3, e.z - 2.6), pos2: V(e.x + 0.8, e.y + 1.45, e.z - 3.1), look: () => V(20, -0.4, 51.4), mm: 30, dur: 3.6 });
+    });
+    if (P.epoch !== ep) return;
+    P.camMode = 'tp'; P.canMove = true; TK.allowed = true; ply.camCur = null; state.yaw = Math.PI; state.pitch = -0.06;
+    ambObjective();
+    setWP(o => {
+      let best = null, bd = 1e9;
+      for (const a of AMB.vans) if (!a.flung) { const d = Math.hypot(a.c.x - eleven.pos.x, a.c.z - eleven.pos.z); if (d < bd) { bd = d; best = a; } }
+      if (best) o.set(best.c.x, 0, best.c.z); else o.set(S.culvert.x, 0, S.culvert.zMouth + 1.0);
+    });
+    hint('对准车 · 按住左键蓄力 · 蓄满再松手，把车掀出去');
+    setTimeout(() => { if (P.epoch === ep) hint(''); }, 4500);
+    await until(() => AMB.flipped >= AMB.vans.length);
+    hint(''); TK.allowed = false;
+    TK.nose = 1;
+    sayBg('十一', '（鼻子里淌出血，喘着气）……');
+    await wait(1.4);
+    objective('趁乱钻进公路涵洞');
     const C = S.culvert;
+    setWP(o => o.set(C.x, 0, C.zMouth + 1.0));
     await until(() => eleven.pos.z > C.zMouth + 0.5 && Math.abs(eleven.pos.x - C.x) < C.r);
     hint('');
   }
@@ -1356,11 +1711,11 @@ export function createPrologue(api) {
   }
 
   async function runChain(from) {
-    const order = ['intro', 'trial', 'aftermath', 'corridor', 'door', 'fence', 'run', 'end'];
-    const map = { intro: 'intro', trial: 'trial', corridor: 'corridor', outside: 'fence', slope: 'run' };
+    const order = ['intro', 'trial', 'aftermath', 'corridor', 'door', 'fence', 'run', 'ambush', 'end'];
+    const map = { intro: 'intro', trial: 'trial', corridor: 'corridor', outside: 'fence', slope: 'run', road: 'ambush' };
     let i = order.indexOf(map[from] || from);
     const ep = P.epoch;
-    const fns = { intro: phaseIntro, trial: phaseTrial, aftermath: phaseAftermath, corridor: phaseCorridor, door: phaseDoor, fence: phaseFence, run: phaseRun, end: phaseEnd };
+    const fns = { intro: phaseIntro, trial: phaseTrial, aftermath: phaseAftermath, corridor: phaseCorridor, door: phaseDoor, fence: phaseFence, run: phaseRun, ambush: phaseAmbush, end: phaseEnd };
     try {
       // 从检查点直接进（不是开场）：黑场等着色器编好再亮
       if (i > 0 && !lmDoneFlag) { fade(true, 0); await lmReady; if (P.epoch !== ep) return; fade(false, 700); }
@@ -1369,6 +1724,7 @@ export function createPrologue(api) {
         if (order[i] === 'corridor' && P.cp !== 'corridor') { setupFor('corridor'); toast('▸ 检查点 · 试验完成'); }
         if (order[i] === 'fence' && P.cp !== 'outside') { P.cp = 'outside'; toast('▸ 检查点 · 越过维修门'); }
         if (order[i] === 'run' && P.cp !== 'slope') { P.cp = 'slope'; toast('▸ 检查点 · 越过围栏'); }
+        if (order[i] === 'ambush' && P.cp !== 'road') { P.cp = 'road'; toast('▸ 检查点 · 冲下树坡'); }
         await fns[order[i]]();
       }
     } catch (e) { if (!e || !e.abort) console.error('prologue', e); }
@@ -1408,8 +1764,10 @@ export function createPrologue(api) {
 
   // ---------------------------------------------------------------- 输入
   P.onKeyDown = e => {
-    if (e.code === 'Backspace') { e.preventDefault(); if (P.inCine) { P.skipping = true; flushTimersResolve(); } return true; }
-    if (e.code === 'Space' || e.code === 'Enter') { if (subAdvance) { e.preventDefault(); const r = subAdvance; subAdvance = null; r(); } return true; }
+    // 跳过过场：退格或 Enter（小键盘的 Enter 也算）；不在过场里时 Enter 和空格一样，只是翻一句台词
+    const isEnter = e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (e.code === 'Backspace' || (isEnter && P.inCine)) { e.preventDefault(); if (P.inCine && !e.repeat) { P.skipping = true; flushTimersResolve(); } return true; }
+    if (e.code === 'Space' || isEnter) { if (subAdvance) { e.preventDefault(); const r = subAdvance; subAdvance = null; r(); } return true; }
     if ((e.code === 'KeyE' || e.code === 'KeyJ') && !e.repeat) { tkPress(); return true; }
     return true;
   };
@@ -1428,6 +1786,8 @@ export function createPrologue(api) {
   // ---------------------------------------------------------------- 每帧
   P.frame = dt => {
     if (!P.active) return;
+    // 帧率（指数平均，测试脚本读 P.fps）
+    { const now = performance.now(); if (P._fpsT) { const f = 1000 / Math.max(1, now - P._fpsT); P.fps = P.fps ? P.fps + (f - P.fps) * 0.05 : f; } P._fpsT = now; }
     // 计时器 / 条件 / 补间
     for (let i = P.timers.length - 1; i >= 0; i--) { const x = P.timers[i]; x.t -= dt; if (x.t <= 0) { P.timers.splice(i, 1); x.res(); } }
     for (let i = P.tweens.length - 1; i >= 0; i--) { const x = P.tweens[i]; x.t += dt; const k = Math.min(1, x.t / x.dur); x.fn(x.e(k)); if (k >= 1) { P.tweens.splice(i, 1); x.res(); } }
@@ -1452,12 +1812,14 @@ export function createPrologue(api) {
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(''); }
     for (const a of cast) if (a !== eleven) a.update(dt);
     updateLifted(dt);
+    updateAmbush(dt);
     updateExposed(dt);
     updatePlayer(dt);
     // 念力时手抖（透支越多抖得越厉害）
     if (TK.holding && eleven.bones) for (const b of [eleven.bones.forearmL, eleven.bones.forearmR]) if (b) { const k = 0.01 + TK.strain * 0.05; b.rotateX((Math.random() - 0.5) * k); b.rotateZ((Math.random() - 0.5) * k); }
     updateWorld(dt);
     updateCamera(dt);
+    updateWaypoint(dt);
     updateLights(dt);
     updateSuspicion(dt);
     // 准星
@@ -1475,6 +1837,65 @@ export function createPrologue(api) {
     // 着色器还在后台编译（黑场里）：先不画，不然第一帧会同步把几百个着色器全编一遍，卡十几秒
     if (!lmDoneFlag) return;
     post.render(scene, camera, dt);
+  };
+  // 自动测试用：序章角色蒙皮撕裂扫描（同 tools/meshfix/tear-scan.js 的判据：边比绑定姿态长 ≥ 2 cm 且 ≥ 1.8 倍）
+  //   参照 = 新建一份不动的同模型（绑定姿态）；被测 = 序章里这个角色，逐个动作逐帧推进动画再量
+  P.tearScan = (key, clips) => {
+    const a = P.cast[key]; if (!a || !a.ok || !a.motion) return { err: 'no actor ' + key };
+    const s = api.bindScanned(key); if (!s) return { err: 'no bind ' + key };
+    const big = o => { let m = null; o.traverse(x => { if (x.isSkinnedMesh && (!m || x.geometry.attributes.position.count > m.geometry.attributes.position.count)) m = x; }); return m; };
+    const refRoot = new THREE.Group(); refRoot.add(s.model); refRoot.updateMatrixWorld(true);
+    const mR = big(refRoot), mA = big(a.root);
+    if (!mR || !mA) return { err: 'no skinned mesh' };
+    const n = mA.geometry.attributes.position.count, idx = mA.geometry.index ? mA.geometry.index.array : null;
+    if (!idx || mR.geometry.attributes.position.count !== n) return { err: 'mesh mismatch', n, nr: mR.geometry.attributes.position.count };
+    const v = new THREE.Vector3(), inv = new THREE.Matrix4(), M = new THREE.Matrix4();
+    const skin = (m, root, out) => { root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert(); M.multiplyMatrices(inv, m.matrixWorld);
+      for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); v.applyMatrix4(M); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; } return out; };
+    const bp = skin(mR, refRoot, new Float32Array(n * 3));
+    const bl = new Float32Array(idx.length);
+    for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const i = idx[t + e], j = idx[t + (e + 1) % 3]; bl[t + e] = Math.hypot(bp[i*3]-bp[j*3], bp[i*3+1]-bp[j*3+1], bp[i*3+2]-bp[j*3+2]); }
+    const sw = mA.geometry.attributes.skinWeight, si = mA.geometry.attributes.skinIndex, dom = new Int16Array(n);
+    for (let i = 0; i < n; i++) { let bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; dom[i] = si.getComponent(i, k); } } }
+    const bones = mA.skeleton.bones.map(b => b.name.replace('mixamorig', '').replace(':', ''));
+    let y0 = 1e9; for (let i = 1; i < n * 3; i += 3) y0 = Math.min(y0, bp[i]);
+    const sk = new Float32Array(n * 3);
+    const measure = () => {
+      skin(mA, a.root, sk);
+      let over = 0, worst = 0, worstPair = '', worstH = 0; const pairs = {};
+      for (let t = 0; t < idx.length; t += 3) {
+        let ext = 0, r = 0;
+        for (let e = 0; e < 3; e++) { const i = idx[t + e], j = idx[t + (e + 1) % 3]; const L = Math.hypot(sk[i*3]-sk[j*3], sk[i*3+1]-sk[j*3+1], sk[i*3+2]-sk[j*3+2]), d = L - bl[t + e]; if (d > ext) { ext = d; r = L / Math.max(1e-6, bl[t + e]); } }
+        if (ext >= 0.02 && r >= 1.8) {
+          over++;
+          const pr = [...new Set([dom[idx[t]], dom[idx[t+1]], dom[idx[t+2]]].map(b => bones[b]))].sort().join('|');
+          pairs[pr] = (pairs[pr] || 0) + 1;
+          if (ext > worst) { worst = ext; worstPair = pr; worstH = bp[idx[t] * 3 + 1] - y0; }
+        }
+      }
+      return { over, worstCM: +(worst * 100).toFixed(1), worstPair, worstH: +worstH.toFixed(2), pairs };
+    };
+    const mo = a.motion, wasTk = a.tk;
+    const list = clips || [['idle', 0], ['walk', 1.3], ['run', 3.5], 'fear', 'knocked', 'slump', 'push', 'radio', 'opendoor', 'search', 'sit', 'stand_up', 'wave', 'pickup', 'knock'];
+    const out = { verts: n, tris: idx.length / 3, baseline: measure().over, clips: {} };
+    for (const c of list) {
+      const [id, spd] = Array.isArray(c) ? c : [c, 0];
+      mo.cancel(); mo.setOverlay && mo.setOverlay(null);
+      for (let i = 0; i < 30; i++) mo.update(1 / 30, spd);
+      let dur = 2.5;
+      if (!['idle', 'walk', 'run'].includes(id)) { if (!mo.play(id, { instant: true, hold: true })) { out.clips[id] = 'skip'; continue; } dur = mo.durOf(id) || 2.5; }
+      const steps = Math.max(12, Math.round(dur * 8)); let worst = null; const pairs = {};
+      for (let k = 0; k < steps; k++) {
+        mo.update(dur / steps, spd);
+        const m = measure();
+        for (const p in m.pairs) pairs[p] = Math.max(pairs[p] || 0, m.pairs[p]);
+        if (!worst || m.over > worst.over) worst = { over: m.over, cm: m.worstCM, pair: m.worstPair, h: m.worstH, t: +(k * dur / steps).toFixed(2) };
+      }
+      out.clips[id] = { worst, top: Object.entries(pairs).sort((x, y) => y[1] - x[1]).slice(0, 4) };
+    }
+    mo.cancel(); a.tk = wasTk;
+    refRoot.traverse(o => { if (o.isMesh && o.geometry && o.geometry !== mA.geometry) o.geometry.dispose(); });
+    return out;
   };
   P.resize = () => post.resize();
   P.dispose = () => finish(true);

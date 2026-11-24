@@ -654,8 +654,10 @@ export function createLevel(api, cfg) {
   // ---------------------------------------------------------------- 输入
   L.onKeyDown = e => {
     if (cfg.onKey && cfg.onKey(e) === true) return true;
-    if (e.code === 'Backspace') { e.preventDefault(); if (L.inCine) { L.skipping = true; flushResolve(); } return true; }
-    if (e.code === 'Space' || e.code === 'Enter') { if (subAdvance) { e.preventDefault(); const r = subAdvance; subAdvance = null; r(); } return true; }
+    // 跳过过场：退格或 Enter（小键盘的 Enter 也算）；不在过场里时 Enter 和空格一样，只是翻一句台词
+    const isEnter = e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (e.code === 'Backspace' || (isEnter && L.inCine)) { e.preventDefault(); if (L.inCine && !e.repeat) { L.skipping = true; flushResolve(); } return true; }
+    if (e.code === 'Space' || isEnter) { if (subAdvance) { e.preventDefault(); const r = subAdvance; subAdvance = null; r(); } return true; }
     if ((e.code === 'KeyE' || e.code === 'KeyJ') && !e.repeat) { if (L.mode === 'vf') { setVF(false); return true; } L.use(); return true; }
     if (e.code === 'KeyF' && !e.repeat && L.torchAllowed) { L.torchOn = !L.torchOn; au().ev.lockClick(); if (L.player && L.player.motion && L.mode !== 'vf') L.player.motion.setOverlay(L.torchOn ? 'flashlight' : null); return true; }
     if (e.code === 'KeyC' && !e.repeat && L.vfAllowed && L.canMove) { setVF(L.mode !== 'vf'); return true; }

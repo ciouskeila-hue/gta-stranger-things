@@ -138,11 +138,12 @@ addEventListener('keydown', e => {
   // cutscene input comes first: while a scene plays, nothing else may steal
   // Space (jump), E (melee) or Z (map), or the scene becomes unskippable
   if (story.busy) {
-    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyJ') {
+    if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'KeyJ') {
       e.preventDefault();
       if (cineAdvance) cineAdvance();
     }
-    if (e.code === 'Backspace') { e.preventDefault(); skipScene(); }
+    // 跳过整段过场：退格或 Enter（小键盘的 Enter 也算）
+    if ((e.code === 'Backspace' || e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat) { e.preventDefault(); skipScene(); }
     return;
   }
 
