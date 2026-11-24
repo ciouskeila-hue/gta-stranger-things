@@ -388,7 +388,7 @@ export function createPrologue(api) {
   function target(id, o) { targets[id] = { id, on: false, range: 7, ...o }; return targets[id]; }
   function tkPick() {
     const fwd = camera.getWorldDirection(_a);
-    let best = null, bestA = 0.2;
+    let best = null, bestA = 1e9;
     for (const t of Object.values(targets)) {
       if (!t.on) continue;
       const p = t.point(_b);
@@ -397,7 +397,11 @@ export function createPrologue(api) {
       const dir = p.clone().sub(camera.position).normalize();
       const ang = Math.acos(clamp(dir.dot(fwd), -1, 1));
       const lim = t.cone || 0.2;
-      if (ang < lim && ang < bestA + (t.cone ? 0.1 : 0)) { best = t; bestA = ang; }
+      // 选离准星最近的目标。原来的写法是 ang < bestA + 0.1：后注册的目标（人排在物件后面）角度差 0.1 以内就能把前面的顶掉，
+      //   00E 里清运员从维修门那边走过来、站在支杆前面时，对准支杆按左键会把清运员举起来 → 直接任务失败。
+      //   人另外加 0.08 的惩罚：要举人得明确对准他，物件和人挨在一起时优先选物件
+      const score = ang + (t.person ? 0.08 : 0);
+      if (ang < lim && score < bestA) { best = t; bestA = score; }
     }
     return best;
   }
@@ -440,7 +444,8 @@ export function createPrologue(api) {
   target('strut', {
     point: o => S.strutTip.getWorldPosition(o), range: 6, cone: 0.2,
     onHold(dt, c) { if (c > 0.3 && !W.strutSeated) W.strut = Math.max(0, W.strut - dt * 2.2 * c); },
-    onRelease() { if (!W.strutSeated) W.strutUp = true; },
+    // 没压到底就松手：支杆弹回去；压到底（贴地）就停在地上，门往回关到槽口时自己卡进去
+    onRelease() { if (!W.strutSeated && W.strut >= 0.08) W.strutUp = true; },
   });
   // ---- 00E 门：门已经合上时，用念力把它再推开
   target('mdoor', {
@@ -1247,6 +1252,18 @@ export function createPrologue(api) {
     ambFling(a, c, _amV2.set(a.c.x - eleven.pos.x, 0, a.c.z - eleven.pos.z));
     return true;
   };
+  // 自动测试用：镜头转向任意念力目标（slider / cart / strut / flap ...），返回转完后准星选中的目标
+  P.aimTarget = id => {
+    const t = targets[id]; if (!t) return 'no target ' + id;
+    const p = t.point(new THREE.Vector3());
+    for (let i = 0; i < 8; i++) {
+      const c = camera.position, dx = p.x - c.x, dz = p.z - c.z;
+      state.yaw = Math.atan2(dx, dz) + Math.PI;
+      state.pitch = Math.atan2(p.y - c.y, Math.hypot(dx, dz));
+      updateCamera(1 / 60); camera.updateMatrixWorld(true);
+    }
+    return tkPick() ? tkPick().id : null;
+  };
   // 自动测试用：每辆伏击车的状态
   P.amb = () => AMB.vans.map(a => ({ i: a.i, mode: a.mode, c: a.c.toArray().map(v => +v.toFixed(1)), ang: +a.ang.toFixed(2), flung: a.flung, vis: a.m.visible }));
   // 自动测试用：镜头转向第 i 辆车（-1 = 涵洞）；state.yaw = π 时镜头朝 +z
@@ -1324,7 +1341,11 @@ export function createPrologue(api) {
   P.fails = {};
   const SKIP_NEXT = { trial: 'corridor', corridor: 'outside', outside: 'slope', slope: 'road', road: 'end' };
   const FAIL_SKIP_AT = 10;
+  // 十一已经出了维修门（门外的水泥坡），但支杆没卡住
+  const doorEscape = () => eleven.pos.z > 11.75 && !W.strutSeated;
   async function failScreen(reason, cp) {
+    if (P.failOn) return;             // 同一时间只出一个失败画面（比如被发现和撞门同时发生）
+    P.failOn = true; P.caught = true;
     const ep = P.epoch;
     const n = P.fails[cp] = (P.fails[cp] || 0) + 1;
     P.lastFail = { reason, cp, n };
@@ -1434,7 +1455,7 @@ export function createPrologue(api) {
     P.epoch++;
     flushAll(ABORT);
     P.skipping = false; P.inCine = false; subAdvance = null; hideSub(); hint('');
-    P.failUI = null; P.failVis = 0; el.mfail.classList.remove('on');
+    P.failUI = null; P.failVis = 0; P.failOn = false; el.mfail.classList.remove('on');
     setupFor(cp);
     fade(true, 0);
     setTimeout(() => fade(false, 700), 60);
@@ -1589,7 +1610,9 @@ export function createPrologue(api) {
         }
       } catch (e) { }
     })();
-    await until(() => W.cartHit);
+    // 还没把押送员引开就冲出维修门：任务失败（原来会一直等布车，任务卡死）
+    await until(() => W.cartHit || doorEscape());
+    if (!W.cartHit) { failScreen('还没把押送员引开就冲出了维修门 — 被清运员看见了', 'corridor'); throw ABORT; }
     targets.cart.on = false; TK.allowed = false; hint('');
     au().ev.keys(); orderlyMode = 'walk';
     orderly.walkTo(13.0, -4.4, 1.3).then(() => orderly.face(13.2, -5.5));
@@ -1609,13 +1632,15 @@ export function createPrologue(api) {
 
   async function phaseDoor() {   // 00E
     P.phase = '00E';
-    objective('用念力把维修门的支杆压进地上的停靠槽，别让门合上');
+    objective('维修门在慢慢关上：用念力把门下沿的支杆压到地上，门关到槽口时它会卡住');
     setWP(o => S.strutTip.getWorldPosition(o));
     TK.allowed = true; targets.strut.on = true; targets.mdoor.on = false;
     let hinted = false;
     const ep = P.epoch;
     (async () => { try { while (P.epoch === ep) { targets.mdoor.on = W.mDoor < 0.4 && !W.strutSeated; targets.strut.on = W.mDoor > 0.4 && !W.strutSeated; if (!hinted && eleven.pos.z > 7.5) { hinted = true; hint('对准门下沿的支杆 · 按住左键往下压 · 门转到槽口时它会落进去'); } await wait(0.2); } } catch (e) { } })();
-    await until(() => W.strutSeated);
+    // 没卡住支杆就从门缝钻出去了 = 任务没做对：报任务失败（原来会一直等支杆入槽，任务卡死）
+    await until(() => W.strutSeated || doorEscape());
+    if (!W.strutSeated) { failScreen('没用支杆卡住维修门就钻了出去 — 门在身后撞上，押送员听见了', 'corridor'); throw ABORT; }
     hint(''); targets.strut.on = false; targets.mdoor.on = false;
     objective('门停住了 — 侧身钻出去');
     setWP([13.0, 12.3]);
