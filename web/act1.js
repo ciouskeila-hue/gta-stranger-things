@@ -215,6 +215,8 @@ function levelM01(api) {
   // 手腕目标：物体上方 up 米、往这个人那边退 back 米（手指正好落在物体上）
   const grip = (a, getP, up = 0.1, back = 0.07) => () => { const p = getP(); const d = V(a.pos.x - p.x, 0, a.pos.z - p.z); if (d.lengthSq() > 1e-6) d.normalize(); return p.addScaledVector(d, back).add(V(0, up, 0)); };
   const onTable = o => () => tbl(o.position.x, o.position.y, o.position.z);
+  // 城主屏风的三块板（手臂越过屏风时要绕开它们）
+  const dmScreen = S.table.children.filter(m => m.isMesh && m.geometry && m.geometry.parameters && m.geometry.parameters.width === 0.26 && m.geometry.parameters.depth === 0.006);
   // 握拳攥着小东西（骰子）时手指朝向：越过物体往前一点（拳头把它包在里面）
   const ahead = (a, getP, k = 0.06) => () => { const p = getP(); const d = V(p.x - a.pos.x, 0, p.z - a.pos.z); if (d.lengthSq() > 1e-6) d.normalize(); return p.addScaledVector(d, k); };
   // 过肩镜头：机位在 a 的头后面、往一侧偏 side 米，看 b 的脸（四个人围桌坐，哪对都能用）
@@ -248,10 +250,11 @@ function levelM01(api) {
       await L.shot(ots(dustin, lucas, 0.26));
       await L.say('卢卡斯', '别问了，问了它就是真的。我们退回岔路口，现在就退。');
       // 城主从屏风后面拿起怪物棋子，越过屏风“啪”地拍到地图上——手捏着棋子走（原来是挥手动作、棋子自己飞，还穿过屏风）
-      const fig = S.monsterFig, f0 = V(0.0, 0.80, 0.52), f1 = V(0.0, 1.0, 0.44), f2 = V(0.0, 0.97, 0.27), f3 = V(0.0, 0.758, 0.18);
+      const fig = S.monsterFig, f0 = V(0.0, 0.80, 0.52), f1 = V(0.0, 1.08, 0.42), f2 = V(0.0, 1.0, 0.26), f3 = V(0.0, 0.758, 0.2);
       fig.position.copy(f0); fig.visible = true;
       const slamShot = L.shot({ pos: tbl(0.24, 0.93, -0.06), look: tbl(0.0, 0.8, 0.2), mm: 60, dur: 1.9, focus: 0.35, ap: 1.2 });
-      const mh = mike.reach('auto', grip(mike, onTable(fig), 0.13, 0.06), { dur: 0.3, lean: 0.45, aim: () => onTable(fig)().add(V(0, 0.06, 0)) });
+      //   手臂从屏风上方过去：手肘绕开三块板（avoid），够不着时从椅子上欠身（rise），背往前弓（lean）
+      const mh = mike.reach('auto', grip(mike, onTable(fig), 0.13, 0.06), { dur: 0.3, lean: 0.6, rise: 0.1, avoid: dmScreen, aim: () => onTable(fig)().add(V(0, 0.06, 0)) });
       await L.wait(0.3);
       await L.tween(0.4, k => { const a = 1 - k; fig.position.set(0, a * a * f0.y + 2 * a * k * f1.y + k * k * f2.y, a * a * f0.z + 2 * a * k * f1.z + k * k * f2.z); });
       await L.tween(0.14, k => { fig.position.lerpVectors(f2, f3, k); }, k => k * k);
@@ -321,7 +324,7 @@ function levelM01(api) {
       W.monsterMoved = true; au().ev.drag();
       const a = S.monsterFig.position.clone(), b = V(0.07, 0.758, 0.1);
       // 手指按着棋子往前推
-      const mh = mike.reach('auto', grip(mike, onTable(S.monsterFig), 0.11, 0.07), { dur: 0.3, lean: 0.45, aim: () => onTable(S.monsterFig)().add(V(0, 0.05, 0)) });
+      const mh = mike.reach('auto', grip(mike, onTable(S.monsterFig), 0.11, 0.07), { dur: 0.3, lean: 0.6, rise: 0.1, avoid: dmScreen, aim: () => onTable(S.monsterFig)().add(V(0, 0.05, 0)) });
       await L.wait(0.3);
       await L.tween(0.8, k => { S.monsterFig.position.lerpVectors(a, b, k); });
       mike.reach(mh, null, { dur: 0.45 });
