@@ -41,7 +41,7 @@ body.level #hud,body.level #minimap,body.level #log,body.level #quest,body.level
 #lvl .vf::before,#lvl .vf::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:1px solid rgba(255,255,255,.55);border-radius:50%}
 #lvl .vf span{position:absolute;right:10px;bottom:8px;font:12px "Courier New",monospace;color:#fff;letter-spacing:2px}
 #lvl .flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s}
-#lvl .photos{position:absolute;left:3vw;top:20vh;display:flex;flex-direction:column;gap:8px}
+#lvl .photos{position:absolute;left:3vw;top:20vh;display:flex;flex-direction:column;gap:8px;transition:opacity .5s}#lvl.cine .photos{opacity:0}
 #lvl .photos div{width:118px;background:#f2efe6;padding:5px 5px 18px;box-shadow:0 3px 10px rgba(0,0,0,.6);transform:rotate(-2deg);font:11px "Courier New",monospace;color:#333;text-align:center}
 #lvl .photos img{width:108px;height:72px;object-fit:cover;display:block;margin-bottom:3px;filter:sepia(.25) contrast(1.05)}
 #lvl .ovl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;pointer-events:auto;background:rgba(0,0,0,.35)}
@@ -466,7 +466,7 @@ export function createLevel(api, cfg) {
   L.myCar = null;
   L.vehicles = VEH;
   const vehEl = document.createElement('div');
-  vehEl.style.cssText = 'position:absolute;left:50%;bottom:16%;transform:translateX(-50%);padding:6px 16px;background:rgba(8,10,14,.6);color:#f2ead8;font:15px "Microsoft YaHei",sans-serif;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;letter-spacing:1px;z-index:6';
+  vehEl.style.cssText = 'position:absolute;left:50%;bottom:4.5vh;transform:translateX(-50%);padding:6px 16px;background:rgba(8,10,14,.6);color:#f2ead8;font:15px "Microsoft YaHei",sans-serif;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;letter-spacing:1px;z-index:6';
   const carLocal = (c, lx, lz) => ({ x: c.x + lx * Math.cos(c.yaw) + lz * Math.sin(c.yaw), z: c.z - lx * Math.sin(c.yaw) + lz * Math.cos(c.yaw) });
   function carInfo(m) {
     let c = VEH.cars.get(m); if (c) return c;

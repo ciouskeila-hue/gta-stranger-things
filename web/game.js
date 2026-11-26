@@ -1159,6 +1159,9 @@ const SCAN_FILES = {
   will: 'assets/models/people/will_st.glb',
   hopper: 'assets/models/people/hopper_st.glb',
   joyce: 'assets/models/people/joyce_st.glb',
+  // 卢卡斯 / 达斯汀：第一章开场 D&D 的另外两个玩家（模型在做，文件不在时只是警告、角色不显示）
+  lucas: 'assets/models/people/lucas_st.glb',
+  dustin: 'assets/models/people/dustin_st.glb',
 };
 // The player is Mike himself: an AI-reconstructed photoreal body wearing the
 // game's own outfit (brown jacket, red striped tee, jeans, white sneakers).
@@ -1185,7 +1188,7 @@ const MIXAMO_BONE_MAP = {
   thighR: 'mixamorigRightUpLeg', shinR: 'mixamorigRightLeg', footR: 'mixamorigRightFoot',
 };
 // Uthana 导出的南希只有 0.94 m 高（麦克 1.45 m、霍普 1.86 m），按角色身高缩放
-const MIXAMO_HEIGHT = { nancy: 1.62, eleven: 1.52, brenner: 1.85, will: 1.43, hopper: 1.88, joyce: 1.6 };   // 麦克不缩放：身高由 MakeHuman 按 12 岁男孩生成（build_mike.py）
+const MIXAMO_HEIGHT = { nancy: 1.62, eleven: 1.52, brenner: 1.85, will: 1.43, hopper: 1.88, joyce: 1.6, lucas: 1.46, dustin: 1.41 };   // 麦克不缩放：身高由 MakeHuman 按 12 岁男孩生成（build_mike.py）
 const MIXAMO_MEASURE = new Map();
 const SCAN_REST = {};          // filled by alignArms() at bind time
 
