@@ -115,6 +115,8 @@ module.exports = async T => {
       return { a: 'walk' };
     };
     var SPN = {};
+    // 记下脚本自己把主角挪过去的时刻（动画探针据此把这一下归到「通关脚本传送」，不当成游戏里的瞬移）
+    { const st0 = AP.step; AP.step = () => { const P = window.__lvl && window.__lvl.player, x = P && P.pos ? P.pos.x : 0, z = P && P.pos ? P.pos.z : 0; const r = st0(); if (P && P.pos && Math.hypot(P.pos.x - x, P.pos.z - z) > 0.05) AP.tpT = performance.now(); return r; }; }
     try { if (window.__lvl.id === 'm33b') SPN.route = [[0, -36], [0, -80], [40, -80], [40, -120], [40, -160], [-40, -160]]; } catch (e) {}
     return 1;
   })()`);

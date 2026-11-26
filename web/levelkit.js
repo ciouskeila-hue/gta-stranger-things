@@ -124,7 +124,13 @@ export function createLevel(api, cfg) {
   // 对话的身体语言：说话的人看着对方（上一个说话的人优先，否则最近的人），
   // 旁边的人看向说话的人、偶尔点头、换重心（hero-motion / motion-life 里实现）
   function converse(a, dur) {
-    if (!a.ok || !a.motion || !a.motion.listen) return;
+    // 说话的人模型没加载（卢卡斯 / 达斯汀模型还在做）：旁边的人照样看向他的位置（画外音），不要谁都不理
+    if (!a.ok) {
+      if (!a.placed) return;
+      for (const c of L.cast) if (c !== a && c.ok && c.vis && c.motion && c.motion.listen && c.pos.distanceTo(a.pos) < 7) c.motion.listen(o => a.head(o), dur, { busy: c.handBusy() });
+      L.lastSpeaker = a; return;
+    }
+    if (!a.motion || !a.motion.listen) return;
     const near = L.cast.filter(c => c !== a && c.ok && c.vis && c.motion && c.motion.listen && c.pos.distanceTo(a.pos) < 7);
     if (near.length) {
       const prev = L.lastSpeaker && L.lastSpeaker !== a && near.includes(L.lastSpeaker) ? L.lastSpeaker : null;
@@ -194,7 +200,7 @@ export function createLevel(api, cfg) {
       this.findBone = n => { let b = null; this.model.traverse(o => { if (!b && o.isBone && (o.name === n || o.name.replace(/^mixamorig:?/, '') === n)) b = o; }); return b; };
     }
     get pos() { return this.root.position; }
-    place(x, z, yaw) { this.root.position.set(x, groundY(x, z) + (this.yOff || 0), z); if (yaw != null) { this.root.rotation.y = yaw; this.yawT = null; } this.want = null; this.speed = 0; return this; }
+    place(x, z, yaw) { this.root.position.set(x, groundY(x, z) + (this.yOff || 0), z); if (yaw != null) { this.root.rotation.y = yaw; this.yawT = null; } this.want = null; this.speed = 0; this.placed = true; return this; }
     show(v) { this.root.visible = v; this.vis = v; return this; }
     face(x, z) { this.yawT = Math.atan2(x - this.pos.x, z - this.pos.z); return this; }
     faceYaw(y) { this.yawT = y; return this; }
@@ -204,9 +210,11 @@ export function createLevel(api, cfg) {
     }
     async walkPath(pts, speed = 1.3) { for (const [x, z] of pts) await this.walkTo(x, z, speed); }
     play(id, o) { return this.motion && this.motion.play(id, o); }
-    hold(id, o = {}) { return this.play(id, { hold: true, instant: !!o.instant, loop: !!o.loop, rate: o.rate }); }
+    hold(id, o = {}) { return this.play(id, { hold: true, instant: !!o.instant, loop: !!o.loop, rate: o.rate, fade: o.fade }); }
     release() { if (this.motion && this.motion.playing) this.motion.cancel(); return this; }
     overlay(id) { if (this.motion) this.motion.setOverlay(id); return this; }
+    // 手够东西：reach('L' | 'R' | 'auto', 目标手腕位置, { dur, lean, keepRot })，目标 null 放开
+    reach(side, target, o) { return this.motion && this.motion.reach ? this.motion.reach(side, target, o) : false; }
     talk(sec, text = '') { this.talkT = sec; if (this.motion && this.motion.life) { this.lifeTalk = true; this.motion.talk(sec, text, { busy: this.handBusy() }); } }
     // 手里拿着道具的那只手（说话时不让它比划）：'l' | 'r' | 'b' | ''
     handBusy() {
@@ -218,7 +226,8 @@ export function createLevel(api, cfg) {
       return l && r ? 'b' : l ? 'l' : r ? 'r' : '';
     }
     lookAt(target, o) { if (this.motion && this.motion.lookAt) this.motion.lookAt(target, o); return this; }
-    head(out = new THREE.Vector3()) { return this.bones && this.bones.head ? this.bones.head.getWorldPosition(out) : out.copy(this.pos).setY(this.pos.y + 1.5); }
+    // 没模型时按 headY（坐着约 1.1 m）估头的位置
+    head(out = new THREE.Vector3()) { return this.bones && this.bones.head ? this.bones.head.getWorldPosition(out) : out.copy(this.pos).setY(this.pos.y + (this.headY || 1.5)); }
     // 手持道具：挂到手骨上，世界坐标给定姿态（第一次放好就跟着手走）
     attach(boneName, mesh, localPos = V(0, 0, 0), localRot = new THREE.Euler()) {
       const b = this.findBone ? this.findBone(boneName) : null; if (!b) { scene.add(mesh); return mesh; }

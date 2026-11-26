@@ -668,7 +668,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     a.clampWhenFinished = true;
     one[def.id] = a;
   }
-  let cur = null, curId = null, curT = 0, aw = 0, leaving = false, holdCur = false;
+  let cur = null, curId = null, curT = 0, aw = 0, leaving = false, holdCur = false, fadeIn = 9;
   // 动作换动作时，上一个不立刻停：带着当时的权重淡出（原来 cur.stop() 会让姿势一帧跳过去）
   let prev = null, prevW = 0;
   const FADE_OUT = 0.35;
@@ -686,7 +686,10 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     ovActs[def.id] = a;
     ovBones[def.id] = tracks.map(t => model.getObjectByName(t.name.split('.')[0])).filter(Boolean);
   }
-  let ovId = null, ovW = 0, ovTarget = 0;
+  let ovId = null, ovW = 0, ovTarget = 0, ovNext = null;
+  // 停叠加动作：叠加层有自己的 mixer，停掉后 three.js 会把这个 mixer 记下的旧姿势写回骨骼（restoreOriginalState），
+  // 那一帧上半身跳回去。停之前记下当前值、停完写回
+  const ovStop = id => { const a = ovActs[id]; if (!a) return; const bs = ovBones[id], keep = bs.map(b => b.quaternion.clone()); a.stop(); for (let i = 0; i < bs.length; i++) bs[i].quaternion.copy(keep[i]); };
   const ovSaved = [];
   // 体态校正用到的骨（克隆出来的模型里按名字找）
   const T = R.T, RR = T.roles;
@@ -788,16 +791,22 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     durOf(id) { return R[id] ? R[id].dur : 0; },
     get playing() { return leaving ? null : curId; },
     get weights() { return { ...w, action: aw }; },
+    // 手够东西（motion-life 的两段骨 IK）：reach('L' | 'R' | 'auto', 目标, { dur, lean, keepRot })；目标传 null 放开
+    reach(side, target, o) { return life ? life.reach(side, target, o) : false; },
     // hold=true：一直保持（坐着），不会因为播完或走动自动淡出，cancel() 才放开；
     // instant=true：权重直接到 1（开场时人已经坐在椅子上，不要看到“坐下去”的过程）
+    // fade=秒：淡入时间（默认约 0.25 s；拿起电话 / 对讲机这种抬手动作给慢一点）
     play(id, opts = {}) {
       if (!one[id]) return false;
+      // 已经在保持同一个姿势（坐着、拿着电话）：不要 reset 回第一帧（会一帧跳回去）
+      if (cur === one[id] && holdCur && opts.hold && !leaving) { if (opts.rate != null) cur.timeScale = opts.rate; return true; }
       if (cur && cur !== one[id]) {
         if (prev && prev !== one[id]) prev.stop();
         if (aw > 0.02 && !opts.instant) { prev = cur; prevW = aw; aw = 0; } else { cur.stop(); }
       }
       if (prev === one[id]) { prev = null; prevW = 0; }
       cur = one[id]; curId = id; curT = 0; leaving = false; holdCur = !!opts.hold;
+      fadeIn = opts.fade ? 2.5 / opts.fade : 9;
       if (opts.instant) { aw = 1; if (prev) { prev.stop(); prev = null; prevW = 0; } }
       // loop=true：整段循环（骑车蹬踏）；hold 默认来回播（坐着的微动）
       cur.setLoop(holdCur ? (opts.loop ? THREE.LoopRepeat : THREE.LoopPingPong) : THREE.LoopOnce, holdCur ? Infinity : 1);
@@ -811,14 +820,17 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     // 上半身叠加：setOverlay('tk_hold') 淡入，setOverlay(null) 淡出
     setOverlay(id) {
       if (id && !ovActs[id]) return false;
+      // 已经叠着另一个姿态、权重还不小：先淡出再换（原来当场 stop 旧的、新的直接顶上，手臂一帧跳 90°）
+      if (id && ovId && id !== ovId && ovW > 0.05) { ovNext = id; ovTarget = 0; return true; }
+      ovNext = null;
       if (id && id !== ovId) {
-        if (ovId && ovActs[ovId]) ovActs[ovId].stop();
+        if (ovId && ovActs[ovId]) ovStop(ovId);
         ovId = id; ovActs[id].reset().play();
       }
       ovTarget = id ? 1 : 0;
       return true;
     },
-    get overlay() { return ovTarget > 0 ? ovId : null; },
+    get overlay() { return ovNext || (ovTarget > 0 ? ovId : null); },
     get overlayWeight() { return ovW; },
     update(dt, speed) {
       const s = Math.max(0, speed || 0);
@@ -828,11 +840,11 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
         if (s > 0.6 && !holdCur) leaving = true;
         if (!holdCur && curT > R[curId].dur - FADE_OUT) leaving = true;
         const target = leaving ? 0 : 1;
-        aw += (target - aw) * Math.min(1, dt * (leaving ? 7 : 9));
+        aw += (target - aw) * Math.min(1, dt * (leaving ? 7 : fadeIn));
         if (leaving && aw < 0.02) stopAction();
       }
       if (prev) {
-        prevW += (0 - prevW) * Math.min(1, dt * 9);
+        prevW += (0 - prevW) * Math.min(1, dt * Math.min(9, fadeIn));   // 上一个动作淡出和新动作淡入同速（新动作淡入慢时不让待机姿势插进来，蹲着的人不会一下子弹起来）
         if (prevW < 0.02) { prev.stop(); prev = null; prevW = 0; } else prev.setEffectiveWeight(prevW);
       }
       const busy = Math.min(1, aw + prevW);
@@ -873,16 +885,21 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       mixer.update(dt);
       lifeSt.speed = s; lifeSt.phase = phase; lifeSt.aw = aw; lifeSt.ovW = ovW;
       if (life) life.layers(dt, lifeSt);
-      ovW += (ovTarget - ovW) * Math.min(1, dt * (ovTarget > ovW ? 7 : 5));
+      ovW += (ovTarget - ovW) * Math.min(1, dt * (ovTarget > ovW ? 7 : ovNext ? 9 : 5));
+      if (ovNext && ovW < 0.04) {
+        if (ovId && ovActs[ovId]) ovStop(ovId);
+        ovId = ovNext; ovNext = null; ovActs[ovId].reset().play(); ovTarget = 1;
+      }
       if (ovId && ovW > 0.002) {
         const bs = ovBones[ovId];
         for (let i = 0; i < bs.length; i++) (ovSaved[i] || (ovSaved[i] = new THREE.Quaternion())).copy(bs[i].quaternion);
         ovMixer.update(dt);
         if (ovW < 0.999) for (let i = 0; i < bs.length; i++) bs[i].quaternion.slerpQuaternions(ovSaved[i], bs[i].quaternion.clone(), ovW);
-      } else if (ovId && ovTarget === 0) { ovActs[ovId].stop(); ovId = null; ovW = 0; }
+      } else if (ovId && ovTarget === 0) { ovStop(ovId); ovId = null; ovW = 0; }
       // 单次动作（捡东西、拍照……）本身就要弯腰，校正减半；叠加姿态（念力 / 举枪）照常校正
       applyPosture(1 - aw * 0.5);
       if (life) { lifeSt.ovW = ovW; life.post(dt, lifeSt); }
+      if (life && life.hands) life.hands(dt);
     },
   };
 }

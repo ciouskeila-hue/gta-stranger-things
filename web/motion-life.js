@@ -105,23 +105,40 @@ class PoseLayer {
     this.rate = 1; this.t = 0; this.release = 0.45; this.inL = 6; this.outL = 4.5;
   }
   has(id) { return !!this.acts[id]; }
+  // 停掉本层 mixer 里的动作：three.js 在一根骨不再被任何动作使用时会 restoreOriginalState()，
+  // 把这个 mixer 开始用它时记下的旧姿势写回骨骼（那一帧手臂 / 脖子突然跳回几秒前的样子，下一帧又跳回来）。
+  // 所以停之前记下当前值、停完写回去
+  stopAct(id) {
+    const a = this.acts[id], bs = this.bones[id]; if (!a) return;
+    const keep = bs.map(b => b.quaternion.clone());
+    a.stop();
+    for (let i = 0; i < bs.length; i++) bs[i].quaternion.copy(keep[i]);
+  }
+  // 正在播着另一个（或同一个）手势 / 站姿、权重还不小时：不当场换（会一帧跳到新姿势），
+  // 先把当前的快速淡出，淡到几乎为 0 再从头起新的
   start(id, amp = 1, rate = 1, offset = 0) {
     if (!this.acts[id]) return false;
-    if (this.id && this.id !== id) this.acts[this.id].stop();
+    if (this.id && this.w > 0.05) { this.queued = [id, amp, rate, offset]; this.target = 0; return true; }
+    return this.begin(id, amp, rate, offset);
+  }
+  begin(id, amp, rate, offset) {
+    this.queued = null;
+    if (this.id && this.id !== id) this.stopAct(this.id);
     this.id = id; this.target = amp; this.rate = rate; this.t = offset;
     const a = this.acts[id]; a.reset(); a.time = offset; a.timeScale = rate; a.setEffectiveWeight(1); a.play();
     return true;
   }
-  stop() { this.target = 0; }
-  get busy() { return !!this.id && this.w > 0.06; }
+  stop() { this.target = 0; this.queued = null; }
+  get busy() { return (!!this.id && this.w > 0.06) || !!this.queued; }
   // gain：外部压低（走路 / 动作 / 超能力姿态时）
   apply(dt, gain, oneShot) {
+    if (this.queued && (!this.id || this.w < 0.05)) this.begin(...this.queued);
     if (!this.id) return;
     this.t += dt * this.rate;
     if (oneShot && this.t > this.dur[this.id] - this.release * this.rate) this.target = 0;
     const tg = this.target * gain;
-    this.w += (tg - this.w) * dk(tg > this.w ? this.inL : this.outL, dt);
-    if (this.target === 0 && this.w < 0.01) { this.acts[this.id].stop(); this.id = null; this.w = 0; return; }
+    this.w += (tg - this.w) * dk(tg > this.w ? this.inL : (this.queued ? Math.max(this.outL, 9) : this.outL), dt);
+    if (this.target === 0 && this.w < 0.01 && !this.queued) { this.stopAct(this.id); this.id = null; this.w = 0; return; }
     const bs = this.bones[this.id], bw = this.bw[this.id];
     for (let i = 0; i < bs.length; i++) (this.saved[i] || (this.saved[i] = new THREE.Quaternion())).copy(bs[i].quaternion);
     this.mixer.update(dt);
@@ -165,6 +182,14 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       step: null, anim: new THREE.Vector3(), base: new THREE.Vector3(), tgt: new THREE.Vector3(), q: new THREE.Quaternion(), contact: 1 } : null;
   };
   const legs = [leg('L'), leg('R')].filter(Boolean);
+  // 手臂：上臂-前臂-手腕（够东西用的两段骨 IK）
+  const armOf = s => {
+    const up = get(RR['arm' + s]); if (!up) return null;
+    const lo = get(rev['lowerarm_' + s.toLowerCase()]) || up.children.find(c => c.isBone);
+    const hd = lo && (get(rev['hand_' + s.toLowerCase()]) || lo.children.find(c => c.isBone));
+    return lo && hd ? { s, up, lo, hd, tg: null, w: 0, tw: 0, inT: 0.35, outT: 0.35, lean: 0.4, keepRot: 0.7 } : null;
+  };
+  const arms = { L: armOf('L'), R: armOf('R') };
   const clavs = [get(RR.armL), get(RR.armR)].map(a => (a && a.parent && a.parent.isBone && /shoulder|clav/i.test(a.parent.name) ? a.parent : null)).filter(Boolean);
   const ok = !!(hips && head && legs.length === 2);
 
@@ -355,7 +380,9 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     (S.fw || (S.fw = new THREE.Vector3())).copy(_f);
     const kS = model.getWorldScale(_s).y || 1;               // 模型局部长度 → 世界长度
     // 瞬移（place / 切镜头）或刚创建：重置锁脚和平滑量
-    const jumped = !S.init || _p.distanceTo(S.prevPos) > 1.5 || Math.abs(wrap(yaw - S.prevYaw)) > 1.3;
+    //   阈值按这一帧正常能走多远算（原来固定 1.5 m：挪 0.5–1.4 m 的 place() 不算瞬移，锁住的脚被拖着走，小腿一帧拧 60–120°）
+    const jumpD = Math.min(1.5, 0.35 + (st.speed || 0) * 0.15);
+    const jumped = !S.init || _p.distanceTo(S.prevPos) > jumpD || Math.abs(wrap(yaw - S.prevYaw)) > 1.3;
     if (jumped) { for (const l of legs) { l.locked = false; l.lw = 0; l.step = null; } S.yawRate = 0; S.accel = 0; S.acc.set(0, 0, 0); S.init = true; S.prevSpeed = st.speed; }
     S.yawRate += ((jumped ? 0 : wrap(yaw - S.prevYaw) / dt) - S.yawRate) * dk(10, dt);
     S.accel += (((st.speed - S.prevSpeed) / dt) - S.accel) * dk(5, dt);
@@ -687,6 +714,81 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       rotWorld(head, ax, -dPitch * (neck ? 0.6 : 1));
     }
     if (Math.abs(roll) > 1e-4) { head.getWorldQuaternion(_hq); _v2.copy(headFwdLocal).applyQuaternion(_hq); rotWorld(head, _v2, roll); }
+  };
+  // ---------------------------------------------------------------- 7) 手：够东西（拍棋子、敲骰子、掷骰、推杯子……）
+  //   reach('L' | 'R' | 'auto', 目标（Vector3 | Object3D | (out)=>Vector3）, { dur 淡入秒, lean 最多前倾弧度, keepRot 手腕保持原朝向的比例 })
+  //   reach(side, null, { dur }) 放开。目标是手腕的位置（调用方自己按物体加偏移）；够不着时上身往目标那边前倾一点
+  //   在所有程序化层（锁脚 / 看向 / 体态校正）之后做，由 hero-motion 的 update 最后调用 hands()
+  const _rt = new THREE.Vector3(), _rs = new THREE.Vector3(), _rax = new THREE.Vector3(), _rh = new THREE.Vector3(), _rf = new THREE.Vector3();
+  const _rq0 = new THREE.Quaternion(), _rq1 = new THREE.Quaternion(), _leanDir = new THREE.Vector3();
+  api.reach = (side, target, o = {}) => {
+    if (side === 'auto') {
+      const p = target && resolve(target, _rt);
+      if (!p) return false;
+      const dl = arms.L ? arms.L.up.getWorldPosition(_rs).distanceToSquared(p) : 1e9, dr = arms.R ? arms.R.up.getWorldPosition(_rs).distanceToSquared(p) : 1e9;
+      side = dl < dr ? 'L' : 'R';
+    }
+    const A = arms[side]; if (!A) return false;
+    if (target) {
+      // 手已经伸着、换一个目标：从旧目标点平滑移过去（不然手腕一帧跳到新位置）
+      if (A.w > 0.01 && A.tg) { const p0 = resolve(A.tg, new THREE.Vector3()); if (p0) { A.from = p0; A.bt = 0; A.bd = o.dur ?? 0.35; } } else A.from = null;
+      A.tg = target; A.tw = o.weight ?? 1; A.inT = o.dur ?? 0.35; A.lean = o.lean ?? 0.4; A.keepRot = o.keepRot ?? 0.7; A.aim = o.aim || null;
+      // aim：手指朝向这个点（捏棋子、抓骰子）；手指方向取中指（没有就食指 / 第一根子骨）
+      if (A.aim && !A.fing) A.fing = A.hd.children.find(c => c.isBone && /middle/i.test(c.name)) || A.hd.children.find(c => c.isBone && /index/i.test(c.name)) || A.hd.children.find(c => c.isBone);
+    }
+    else { A.tw = 0; A.outT = o.dur ?? 0.35; }
+    return side;
+  };
+  api.reachW = side => (arms[side] ? arms[side].w : 0);
+  api.hands = dt => {
+    if (!ok) return;
+    dt = Math.min(Math.max(dt, 1e-4), 0.1);
+    let act = null;
+    for (const s of ['L', 'R']) {
+      const A = arms[s]; if (!A || (!A.tg && A.w <= 0)) continue;
+      const rate = 1 / Math.max(A.tw > A.w ? A.inT : A.outT, 0.05);
+      A.w = A.tw > A.w ? Math.min(A.tw, A.w + rate * dt) : Math.max(A.tw, A.w - rate * dt);
+      if (A.w <= 0) { A.tg = null; A.w = 0; A.from = null; continue; }
+      const p = resolve(A.tg, A.p || (A.p = new THREE.Vector3())); if (!p) continue;
+      if (A.from) { A.bt += dt; const k = ease(clamp(A.bt / A.bd, 0, 1)); p.lerpVectors(A.from, p.clone(), k); if (k >= 1) A.from = null; }
+      (act || (act = [])).push(A);
+    }
+    if (!act) return;
+    model.updateMatrixWorld(true);
+    // 够不着：整个上身从腰往目标方向前倾（两只手一起够时取最大的那个）
+    let lean = 0;
+    for (const A of act) {
+      const p = A.p;
+      A.up.getWorldPosition(_rs);
+      const len = _rs.distanceTo(A.lo.getWorldPosition(_rh)) + _rh.distanceTo(A.hd.getWorldPosition(_rf));
+      const over = _rs.distanceTo(p) - len * 0.9;
+      if (over > 0 && A.lean > 0) {
+        const a = clamp(over / 0.42, 0, A.lean) * ease(A.w);
+        if (a > lean) { lean = a; _leanDir.subVectors(p, _rs).setY(0); }
+      }
+    }
+    if (lean > 1e-3 && _leanDir.lengthSq() > 1e-6 && spine.length) {
+      _leanDir.normalize();
+      rotWorld(spine[0], _rax.crossVectors(UP, _leanDir).normalize(), lean);
+    }
+    for (const A of act) {
+      const p = A.p;
+      const e = ease(A.w);
+      A.hd.getWorldQuaternion(_rq0);
+      A.hd.getWorldPosition(_rh).lerp(p, e);
+      _rf.copy(S.fw || UP).negate();        // 手臂伸直时的弯曲方向提示：手肘往后
+      solveLeg(A.up, A.lo, A.hd, _rh, _rf);
+      // 手腕：保持动画里的世界朝向（不跟着上臂一起甩），按比例
+      if (A.keepRot > 0) { A.hd.getWorldQuaternion(_rq1); _rq1.slerp(_rq0, A.keepRot * e); setWorldQuat(A.hd, _rq1); }
+      if (A.aim && A.fing) {
+        const ap = resolve(A.aim, _rt);
+        if (ap) {
+          A.hd.getWorldPosition(_rh); A.fing.getWorldPosition(_rs);
+          _rs.sub(_rh); ap.sub(_rh);
+          if (_rs.lengthSq() > 1e-8 && ap.lengthSq() > 1e-8) { _rq1.setFromUnitVectors(_rs.normalize(), ap.normalize()); _rq0.identity().slerp(_rq1, e); rotWorldQ(A.hd, _rq0); }
+        }
+      }
+    }
   };
   return api;
 }
