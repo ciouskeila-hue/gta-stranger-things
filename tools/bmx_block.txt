@@ -1,0 +1,36 @@
+// ---------------------------------------------------------------- BMX（stealth86，CC BY 4.0；tools/blender/import_vehicles.py bmx → assets/models/vehicles/bmx.glb）
+//   节点：frame / fork（转向轴，前轮挂在它下面）/ wheelF / wheelR / crank（牙盘 + 脚踏）；根节点 extras：seat / bar / wheelR
+//   下载失败时退回程序化的单车（makeBikeProc）
+const BMX = {};
+await new GLTFLoader().loadAsync('./assets/models/vehicles/bmx.glb').then(g => { BMX.scene = g.scene; }).catch(e => console.warn('bmx load failed', e));
+function makeBmx(color, opts) {
+  if (!BMX.scene) return null;
+  const g = new THREE.Group(); const b = BMX.scene.clone(true); g.add(b);
+  const mats = new Map();
+  b.traverse(o => { if (!o.isMesh) return; let m = mats.get(o.material); if (!m) { m = o.material.clone(); mats.set(o.material, m); } o.material = m; o.castShadow = true; o.receiveShadow = true; });
+  for (const m of mats.values()) if (/^frameColor/.test(m.name)) { m.map = null; m.color.setHex(color); m.roughness = 0.35; m.metalness = 0.35; m.needsUpdate = true; }
+  const ex = (b.getObjectByName('vehicle') || {}).userData || {};
+  const fork = b.getObjectByName('fork'), wf = b.getObjectByName('wheelF'), wr = b.getObjectByName('wheelR'), crank = b.getObjectByName('crank');
+  g.updateMatrixWorld(true);
+  if (fork && wf) fork.attach(wf);
+  const s = ex.seat || [0, 0.7, -0.22], bar = ex.bar || [0, 0.8, 0.29];
+  const seatPt = new THREE.Object3D(); seatPt.position.set(s[0], s[1], s[2]); g.add(seatPt);
+  const onFork = (x, y, z) => { const p = new THREE.Vector3(x, y, z); if (fork) fork.worldToLocal(p); return p; };
+  // 车头灯（挂在前叉上，跟着车把转）
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.032, 14), new THREE.MeshStandardMaterial({ color: 0, emissive: 0xfff1d0, emissiveIntensity: 0 }));
+  const lampBody = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.3, metalness: 0.8 })); lampBody.rotation.x = Math.PI / 2;
+  lampBody.position.copy(onFork(0, bar[1] - 0.14, bar[2] + 0.05)); lens.position.copy(onFork(0, bar[1] - 0.14, bar[2] + 0.087));
+  (fork || g).add(lampBody); (fork || g).add(lens);
+  // 车铃（威尔的缠着黄胶带）
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.022, 14), opts.tape ? new THREE.MeshStandardMaterial({ color: 0xe7c62a, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: 0xb8bcbc, roughness: 0.25, metalness: 0.9 }));
+  bell.position.copy(onFork(-0.17, bar[1] + 0.02, bar[2] - 0.01)); (fork || g).add(bell);
+  // 车座后面的红色反光片
+  const refl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.01), new THREE.MeshStandardMaterial({ color: 0x700000, emissive: 0xff2200, emissiveIntensity: 0.25, roughness: 0.2 }));
+  refl.position.set(0, s[1] - 0.09, s[2] - 0.17); g.add(refl);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // riderDrop：座位点到人物根节点的高度差（旧单车 0.8 m 座高配 0.8）——BMX 座低，人也跟着低一点，脚还踩得到脚踏
+  g.userData = { glb: true, wheels: [wr, wf].filter(Boolean), crank, fork, seat: seatPt, lens, lampPos: lens, wheelR: ex.wheelR || 0.255, reflector: refl, bell, riderYaw: 0, riderDrop: 0.76 };
+  return g;
+}
+export function makeBike(color = 0xb02a20, opts = {}) { return makeBmx(color, opts) || makeBikeProc(color, opts); }
+

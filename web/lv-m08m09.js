@@ -8,6 +8,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { createLevel, V, clamp, lerp } from './levelkit.js';
 import { buildM08, buildM09, M08, M09, photoTex } from './set-m08m09.js';
+const MV = (c, x, y, z) => V(x * (c && c.userData && c.userData.driverSide === 1 ? -1 : 1), y, z);   // 车内 / 车旁坐标按驾驶侧镜像（旧方块车驾驶座在 -x，K5 在 +x）
 
 const COLORS = { '麦克': '#9fd0ff', '乔伊斯': '#ffb0a6', '霍普': '#e8c878', '值班副手': '#bfe6c8', '州警领队': '#c8d0ff', '州警': '#c8d0ff' };
 const angWrap = d => { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -68,7 +69,10 @@ function guardShots(L, api) {
     const d = look.clone().sub(pos), len = d.length(); if (len < 0.05) return;
     rc.set(pos, d.normalize()); rc.near = 0.02; rc.far = len - 0.18;
     const roots = castRoots();
-    const hits = rc.intersectObjects(L.scene.children, true).filter(h => h.object.isMesh && !ignorable(h.object, roots, subj));
+    // 人（蒙皮网格）本来就不算挡，不要拿射线去逐顶点算骨骼变换（一次 70–90 ms，每切一镜卡一下）
+    const cand = []; const walk = o => { if (roots.has(o) || !o.visible || (o.userData && o.userData.noBlock)) return; if (o.isMesh && !o.isSkinnedMesh) cand.push(o); for (const c of o.children) walk(c); };
+    for (const c of L.scene.children) walk(c);
+    const hits = rc.intersectObjects(cand, false).filter(h => !ignorable(h.object, roots, subj));
     if (hits.length) L.blockedShots.push({ ph: L.phase, tag, pos: pos.toArray().map(v => +v.toFixed(2)), look: look.toArray().map(v => +v.toFixed(2)), by: hits[0].object.name || hits[0].object.material.name || hits[0].object.type, at: +hits[0].distance.toFixed(2) });
   }
   L.shot = o => {
@@ -86,11 +90,13 @@ function overlay(L) {
   L.uiXY = sel => { const e = typeof sel === 'string' ? ov.querySelector(sel) : sel; if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; };
   return { box, close: () => { ov.style.display = 'none'; ov.innerHTML = ''; } };
 }
-const head = a => () => a.head(V());
+// head 骨骼在颅底（下巴 / 后脑勺那一高度），近景直接对着它拍会把眼睛切出画面（chain-014 / 016：只拍到嘴和下巴）——看点抬到眼睛
+const head = a => () => a.head(V()).add(V(0, 0.085, 0));
 const off = (a, x, y, z) => () => a.head(V()).add(V(x, y, z));
 // 第三人称过肩（照 levelkit 的 tp 镜头）：区别是肩位偏移被墙挡住时往人身上收 ——
 // levelkit 里枢轴固定在右肩 0.36 m，人贴墙走时枢轴本身就在墙的判定区里，每一步都“撞墙”，镜头最后落进墙里。
 function makeTpCam(L, api, cfg) {
+  const FR = [1, 0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125];
   const st = { dist: 2.3, cur: null }, pv = new THREE.Vector3(), eu = new THREE.Euler();
   const inBox = (x, z, bl, m) => { for (const s of bl) if (x > s[0] - m && x < s[2] + m && z > s[1] - m && z < s[3] + m) return true; return false; };
   const tp = (dt, camera, post) => {
@@ -98,8 +104,14 @@ function makeTpCam(L, api, cfg) {
     state.pitch = clamp(state.pitch, -0.95, 0.55);
     const p = P.pos, inn = S.indoor(p.x, p.z, p.y + 1);
     st.dist += ((inn ? (cfg.camIn || 2.1) : (cfg.camOut || 2.9)) - st.dist) * Math.min(1, dt * 2);
-    const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw), bl = S.solids.concat(L.dynSolids());
-    const bad = (x, z) => inBox(x, z, bl, 0.16) || inn !== S.indoor(x, z, p.y + 1);
+    const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw), ds = L.dynSolids(), bl = ds.length ? S.solids.concat(ds) : S.solids;
+    // 人正站在开着的门洞 / 卷帘门口（身前身后 0.4 m 一边算室内一边算室外）：只按实体盒子挡镜头，
+    // 不然镜头身后那一侧全被当成“墙另一边”，镜头一下缩到头顶上
+    const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw), hy = p.y + 1;
+    // 除了朝向，再按 x / z 两个轴各探一次：人站在门洞 / 车库口里但侧身顺着墙看时（abuse-m08：车库口 [14.76, 8.07]），
+    // 只看朝向会判成“不在门口”，身后整片都算墙另一边，镜头缩进人脑袋
+    const door = [[fx, fz], [1, 0], [0, 1]].some(([a, b]) => S.indoor(p.x + a * 0.45, p.z + b * 0.45, hy) !== S.indoor(p.x - a * 0.45, p.z - b * 0.45, hy));
+    const bad = (x, z) => inBox(x, z, bl, 0.16) || (!door && inn !== S.indoor(x, z, p.y + 1));
     let side = cfg.camSide ?? 0.36;
     while (side > 0.001 && bad(p.x + rx * side, p.z + rz * side)) side = Math.max(0, side - 0.05);
     pv.set(p.x + rx * side, p.y + P.headH * 0.93, p.z + rz * side);
@@ -107,12 +119,15 @@ function makeTpCam(L, api, cfg) {
     let d = st.dist;
     for (let k = 0; k < 16; k++) {
       let hit = false;
-      for (const f of [1, 0.75, 0.5, 0.25]) { if (bad(pv.x - vx * d * f, pv.z - vz * d * f)) { hit = true; break; } }
+      for (const f of FR) { if (bad(pv.x - vx * d * f, pv.z - vz * d * f)) { hit = true; break; } }
       if (!hit) break; d *= 0.82; if (k === 15) d = 0.05;
     }
     st.cur = st.cur == null ? d : (d < st.cur ? d : st.cur + (d - st.cur) * Math.min(1, dt * 3));
     let cy = pv.y - vy * st.cur;
+    // 身后贴墙、镜头被压到 0.7 m 以内：镜头往上抬到头顶后上方往下看（不钻进人的脑袋里）
+    if (st.cur < 0.7) cy += (0.7 - st.cur) * 0.95;
     if (inn && S.ceilingAt) cy = Math.min(cy, S.ceilingAt(p.x, p.z) - 0.2);
+    if (S.roofAt) { const r1 = S.roofAt(pv.x - vx * st.cur, pv.z - vz * st.cur), r2 = S.roofAt(p.x, p.z); for (const r of [r1, r2]) if (r != null) cy = Math.min(cy, r); }
     cy = Math.max(cy, (S.groundY ? S.groundY(pv.x - vx * st.cur, pv.z - vz * st.cur) : 0) + 0.25);
     camera.position.set(pv.x - vx * st.cur, cy, pv.z - vz * st.cur);
     camera.up.set(0, 1, 0); camera.quaternion.setFromEuler(eu.set(state.pitch, state.yaw, 0, 'YXZ'));
@@ -125,6 +140,85 @@ function makeTpCam(L, api, cfg) {
   return tp;
 }
 function handsFree(L) { L.canMove = true; L.mode = 'walk'; L.customCam = L.tpCam; L.tpCam.reset(); L.camMode = 'custom'; L.ply.camCur = null; }
+// 动态分辨率（替掉 levelkit 自带的那档：它 <26 才降、>46 才升，帧率常年卡在 26–30 之间不动）：
+// 每秒看一次，<31 就降 0.1（最低 0.6 倍），>50 再慢慢升回去。实测办公室 1.0 倍 21 fps、0.6 倍 43 fps，瓶颈是像素填充
+function dynRes(L, api, dt) {
+  const d = L.dynRes; if (!d) return;
+  const m = L._dr || (L._dr = { t: 0, n: 0 });
+  d.t = 0; d.n = 0;
+  m.t += dt; m.n++;
+  if (m.t < 1.0) return;
+  const f = m.n / m.t; m.t = 0; m.n = 0; L.fpsNow = +f.toFixed(1);
+  if (!L.booted) return;
+  let p = d.p;
+  // 过场里允许压到 0.5 倍（景深 + 胶片颗粒下看不出来；实测 m08-4 封袋 24 mm 全景 0.6 倍仍只有 19–25 帧，0.4 倍 49 帧），可玩时最低 0.6 倍
+  const lo = d.base * (L.inCine ? 0.5 : 0.6);
+  if (f < 31 && p > lo + 1e-3) p = Math.max(lo, +(p * Math.max(0.7, Math.min(0.9, Math.sqrt(f / 38)))).toFixed(2));
+  else if (f > 50 && p < d.base - 1e-3) p = Math.min(d.base, +(p + 0.05).toFixed(2));
+  if (p !== d.p) { d.p = p; api.renderer.setPixelRatio(p); L.post.resize(); }
+}
+// 已知很吃像素的广角镜头（m08-4 封袋 24 mm 全景：0.95 倍时 13–22 fps）开拍前先把分辨率压下来，不等每秒一次的降档
+function capRes(L, api, k) {
+  const d = L.dynRes; if (!d) return;
+  const p = Math.max(d.base * 0.5, +(d.base * k).toFixed(2));
+  if (d.p > p + 1e-3) { d.p = p; api.renderer.setPixelRatio(p); L.post.resize(); }
+}
+// 启动黑场里把“第一次用到才编译”的着色器都过一遍：
+//   主光聚光灯的阴影图里每个蒙皮角色的深度着色器（不同骨骼数各一个）——不然过场结束、主光第一次扫到人时卡 4 秒
+//   然后再多画 30 帧（后期链、光照贴图材质第一次真正上屏），才淡入
+// views：[机位, 看点]，在黑场里各画一帧（广角）——ANGLE / D3D11 的着色器是第一次真正画到某个材质时才编译，
+// renderer.compile 管不到；不先画一遍，过场第一次拍到大厅、玩家第一次走进车库时都会卡几秒
+async function prewarm(L, api, views = []) {
+  const ks = L.S.lights.keySpot, r = api.renderer, cam = api.camera;
+  const sv = { p: ks.position.clone(), t: ks.target.position.clone(), i: ks.intensity, a: ks.angle, d: ks.distance, au: ks.shadow.autoUpdate };
+  const cv = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov };
+  try {
+    for (const a of L.cast) {
+      if (!a.ok) continue;
+      const vis = a.root.visible; a.root.visible = true;
+      ks.position.copy(a.pos).add(V(0.01, 3.2, 0.01)); ks.target.position.copy(a.pos); ks.angle = 1.2; ks.intensity = 1; ks.distance = 0;
+      ks.updateMatrixWorld(); ks.target.updateMatrixWorld(); ks.shadow.autoUpdate = true; ks.shadow.needsUpdate = true; r.shadowMap.needsUpdate = true;
+      L.scene.updateMatrixWorld(); r.render(L.scene, cam);
+      a.root.visible = vis;
+    }
+    cam.fov = 100; cam.updateProjectionMatrix();
+    const shown = (L.warmShow || []).filter(o => o && !o.visible); shown.forEach(o => { o.visible = true; });
+    for (const [p, q] of views) {
+      cam.position.copy(p); cam.up.set(0, 1, 0); cam.lookAt(q); cam.updateMatrixWorld();
+      if (L.S.update) L.S.update(0.016, cam.position);
+      r.shadowMap.needsUpdate = true; r.render(L.scene, cam); L.post.render(L.scene, cam, 0.016);
+    }
+    shown.forEach(o => { o.visible = false; });
+  } catch (e) { }
+  ks.position.copy(sv.p); ks.target.position.copy(sv.t); ks.intensity = sv.i; ks.angle = sv.a; ks.distance = sv.d; ks.shadow.autoUpdate = sv.au;
+  // 第二遍：照过场里真实的机位，用真正的每帧循环各画几帧（镜头附近挑灯、主光阴影图、后期景深都按过场时的样子走一遍）。
+  // ANGLE / D3D11 按“这个着色器 + 这套顶点格式 + 这盏主光的阴影图”第一次画到时才编，上面那遍直接 render 覆盖不全：
+  // 实测 m08 开场推镜进办公室、m09 车里电话那一镜各卡 1–2 秒
+  try {
+    const list = typeof L.warmCine === 'function' ? L.warmCine() : (L.warmCine || []);
+    const shown = (L.warmShow || []).filter(o => o && !o.visible); shown.forEach(o => { o.visible = true; });
+    const vis = L.cast.map(a => a.root.visible); L.cast.forEach(a => { if (a.ok) a.root.visible = true; });
+    const ev = x => (typeof x === 'function' ? x() : x).toArray();
+    for (const [p, q, mm] of list) { L.dbgCam = { pos: ev(p), look: ev(q), mm: mm || 35, ap: 0.4 }; let k = 0; await L.until(() => ++k > 4); }
+    L.cast.forEach((a, i) => { a.root.visible = vis[i]; }); shown.forEach(o => { o.visible = false; });
+  } catch (e) { console.info('prewarm cine pass', e && e.message); }
+  L.dbgCam = null;
+  // 机位放回玩家身后（不是进关前大地图上的位置）
+  cam.fov = cv.f; cam.updateProjectionMatrix();
+  if (L.player) { const h = L.player.head(V()); cam.position.copy(h).add(V(0, 0.3, 0)).addScaledVector(V(Math.sin(api.state.yaw), 0, Math.cos(api.state.yaw)), 2.0); cam.lookAt(h); } else { cam.position.copy(cv.p); cam.quaternion.copy(cv.q); }
+  let n = 0; await L.until(() => ++n > 30);
+}
+async function boot(L, api, ms = 1400) {
+  L.fade(true, 0);
+  // 黑场不用完全不透明：实测（agent-b/card-probe.js，cardp/cardp2）黑幕 opacity=1 时 Chrome 把下面的 WebGL 画布当成被遮住，
+  // 预热那几十帧没真正合成上屏，淡入后第 ~1 秒补交一次，卡 1.25–1.45 秒；0.985 肉眼仍是黑场，卡顿消失
+  if (L.el && L.el.fade) L.el.fade.style.opacity = '0.985';
+  await L.lmReady;
+  // 室内烘焙好以后：静态网格的光影已经在光照贴图里，不再画进主光的阴影图（阴影图只画人和会动的东西），GPU 省一大截
+  if (L.baked) { const roots = new Set(L.cast.map(c => c.root)); L.scene.traverse(o => { if (!o.isMesh || !o.castShadow) return; for (let p = o; p; p = p.parent) { if (roots.has(p) || (p.userData && p.userData.dyn)) return; } o.castShadow = false; }); }
+  capRes(L, api, 0.8); await prewarm(L, api, L.warmViews || []); L.booted = true; L.fade(false, ms);
+}
+const views = list => list.map(([a, b, c, d, e, f]) => [V(a, b, c), V(d, e, f)]);
 
 // =====================================================================
 //  m08 · 霍普不信
@@ -136,7 +230,7 @@ function levelM08(api) {
   const E = M08.evid, TOP = 0.76;
   const cfg = {
     id: 'm08', colors: COLORS, build: r => buildM08(r), bakeUrl: './assets/act2/m08', firstCp: 'm08',
-    expoIn: 1.0, expoOut: 2.2, camIn: 2.0, walkSpeed: 1.6,
+    expoIn: 2.0, expoOut: 2.2, camIn: 2.0, walkSpeed: 1.6,
     setup(cp) { stage(cp || 'm08'); },
     async run(cp) {
       let i = Math.max(0, CPS.indexOf(cp || 'm08'));
@@ -146,8 +240,8 @@ function levelM08(api) {
       L.finish({ next: 'm09' });
     },
     update(dt) {
-      L.S.update(dt, api.camera.position);
-      const c = L.S.car.userData; c.door.rotation.y = -W.carDoor * 1.1;
+      dynRes(L, api, dt); L.S.update(dt, api.camera.position);
+      const c = L.S.car.userData; c.door.rotation.y = (c.doorSign || -1) * W.carDoor * 1.1;
       if (L.S.redKey) L.S.redKey.material.emissiveIntensity = W.recOn ? (Math.sin(L.t * 6) > 0 ? 2.2 : 0.6) : 0.15;
       if (W.out) { c.redM.emissiveIntensity = (Math.sin(L.t * 9) > 0 ? 3 : 0.2); c.bluM.emissiveIntensity = (Math.sin(L.t * 9) > 0 ? 0.2 : 3); }
     },
@@ -158,10 +252,27 @@ function levelM08(api) {
   const { state } = api, S = L.S, au = L.au;
   const hopper = L.actor('eric', { player: true, name: '霍普' });
   const joyce = L.actor('carla', { name: '乔伊斯' });
+  // 黑场里预画：办公室、门口、大厅（证物台 / 地图桌 / 接待台）、车库、车库外雨里的停车场
+  L.warmViews = views([[2.4, 1.5, 0.8, 2.6, 1.0, 3.2], [3.6, 1.5, 3.2, 1.5, 1.0, 0.8], [4.2, 1.6, 4.4, 2.5, 1.2, 1.8], [6.6, 1.6, 5.3, 4.0, 1.2, 2.5], [5.4, 1.6, 3.4, 7.0, 0.9, 1.2],
+    [8.0, 1.7, 6.8, 6.0, 1.0, 1.0], [8.0, 1.7, 1.0, 4.0, 1.0, 6.5], [10.5, 1.7, 3.6, 2.0, 1.2, 3.6], [11.4, 1.7, 4.8, 17.0, 1.0, 4.0], [14.0, 1.7, 6.6, 20.5, 1.0, 1.5],
+    [20.5, 1.8, 1.2, 14.0, 1.0, 6.5], [15.6, 1.6, 4.6, 17.4, 1.0, 3.8], [17.5, 1.7, 12.0, 17.5, 1.2, 4.0], [17.4, 1.5, 9.0, 10.0, 0.5, 20.0]]);
   const mike = L.actor('mike', { armDamp: 0.45, name: '麦克' });
   const deputy = L.actor('claudia', { name: '值班副手' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '麦克': mike, '乔伊斯': joyce, '值班副手': deputy };
   const HC = M08.hopperChair;
+  L.warmShow = [S.sticky, S.copyTape];
+  // 过场机位（第二遍预热用，见 prewarm）：开场推镜分四段，其余每镜一个
+  L.warmCine = () => {
+    const a = V(6.6, 1.62, 5.3), b = V(4.18, 1.52, 3.42), la = V(5.0, 1.3, 3.95), hh = hopper.head(V());
+    const out = [0, 0.33, 0.66, 1].map(k => [a.clone().lerp(b, k), la.clone().lerp(hh, k), 32 + 8 * k]);
+    return out.concat([
+      [V(4.62, 0.42, 2.6), V(4.05, 0.06, 1.72), 45], [V(3.2, 1.08, 1.6), S.recorder.position.clone(), 60], [V(2.45, 1.36, 3.38), joyce.head(V()), 45],
+      [V(1.55, 1.35, 1.55), S.towel.position.clone(), 40], [V(3.4, 1.22, 0.72), hh, 50], [V(3.75, 1.5, 3.3), mike.head(V()), 50],
+      [V(E.x + 0.05, 2.35, E.z + 0.1), V(E.x, TOP, E.z - 0.02), 35], [V(E.x + 0.05, 1.7, E.z + 0.12), S.evLedger.position.clone(), 45],
+      [V(3.95, 1.25, 1.7), V(3.1, 0.8, 1.95), 40], [V(2.3, 1.55, 3.3), V(4.6, 1.3, 2.3), 32], [V(2.95, 1.5, 2.55), V(5.0, 1.4, 7.9), 40],
+      [V(0.55, 2.2, 3.35), V(3.0, 0.9, 1.9), 24], [V(3.2, 1.2, 2.6), V(3.45, 0.79, 2.3), 50], [V(5.6, 1.6, 3.55), V(4.4, 1.2, 4.75), 32],
+      [V(4.75, 1.65, 5.4), V(4.3, 1.4, 4.55), 50], [V(13.6, 1.2, 6.6), V(17.4, 1.0, 3.8), 32]]);
+  };
   const DESK_REC = V(3.5, 0.787, 1.95), EV_REC = V(E.x - 0.05, TOP, E.z - 0.05), RET_REC = V(3.38, 0.787, 2.36);
   const PH_OUT = i => V(2.95 + i * 0.13, 0.788 + i * 0.001, 1.97 + (i - 1) * 0.015), PH_IN = i => V(2.27 + i * 0.002, 0.787 + i * 0.0015, 2.52);
   const hips = a => () => a.head(V()).add(V(0, -0.62, 0));
@@ -194,7 +305,7 @@ function levelM08(api) {
       hopper.place(5.55, 3.15, Math.PI); joyce.place(3.75, 1.2, -0.55); joyce.hold('sit', { instant: true }); mike.place(4.25, 1.85, -1.9); deputy.place(9.3, 2.7, -1.7);
       state.yaw = 0; state.pitch = -0.12;
     } else if (at === 3) {
-      hopper.place(2.6, 3.15, Math.PI); joyce.place(3.75, 1.2, -0.55); joyce.hold('sit', { instant: true }); mike.place(4.25, 1.85, -1.9); deputy.place(5.2, 1.0, -Math.PI / 2);
+      hopper.place(2.6, 3.15, Math.PI); joyce.place(3.75, 1.2, -0.55); joyce.hold('sit', { instant: true }); mike.place(4.25, 1.85, -1.9); deputy.place(2.6, 4.1, Math.PI);
       state.yaw = 0; state.pitch = -0.15;
     } else {
       hopper.place(6.0, 4.9, Math.PI / 2); joyce.place(4.3, 4.55, -Math.PI / 2); mike.place(4.95, 4.2, -2.2); deputy.place(10.8, 6.2, Math.PI);
@@ -206,13 +317,13 @@ function levelM08(api) {
   async function beat1() {
     L.phase = 'm08-1'; L.cp = 'm08';
     au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1400);
+    await boot(L, api, 1400);
     await L.cine(async () => {
       L.card('第二幕 · 灯墙', '霍普不信', '霍金斯警局 · 11 月 7 日 19:05');
       await L.shot({ pos: V(6.6, 1.62, 5.3), pos2: V(4.18, 1.52, 3.42), look: V(5.0, 1.3, 3.95), look2: head(hopper), mm: 32, mm2: 40, dur: 4.2, ap: 0.25 });
       L.cardOff();
       // 外套还在往地上滴水
-      await L.shot({ pos: V(4.6, 0.45, 2.2), look: V(4.05, 0.35, 1.5), mm: 50, dur: 1.8, focus: 0.9, ap: 0.6 });
+      await L.shot({ pos: V(4.62, 0.42, 2.6), look: V(4.05, 0.06, 1.72), mm: 45, dur: 1.8, ap: 0.5 });
       // 霍普从照片上抬眼：看到乔伊斯手掌按着红色录音键
       W.recOn = true; au().ev.recorder(true);
       await L.shot({ pos: V(3.2, 1.08, 1.6), pos2: V(3.26, 1.02, 1.64), look: () => S.recorder.position.clone().add(V(0, 0.05, 0)), mm: 60, dur: 2.2, focus: 0.45, ap: 0.9 });
@@ -237,7 +348,7 @@ function levelM08(api) {
   // ---- 2 证物台俯拍转霍普过肩【可玩】：倒带重听、三张记录卡、分栏存档
   async function beat2() {
     L.phase = 'm08-2'; L.cp = 'evidence';
-    if (CPS.indexOf(api.from) === 1 && !beat2.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 900); }
+    if (CPS.indexOf(api.from) === 1 && !beat2.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); await boot(L, api, 900); }
     beat2.entered = true;
     // 从椅子上站起来；乔伊斯、麦克拿着录音机去证物台
     if (hopper.motion && hopper.motion.playing === 'sit') { hopper.play('stand_up'); await L.wait(1.4); }
@@ -355,7 +466,7 @@ function levelM08(api) {
   // ---- 3 乔伊斯眼平近景，横移带进霍普【混合】：照片、翻录一盘、原件还给她、玻璃外的便签
   async function beat3() {
     L.phase = 'm08-3'; L.cp = 'photos';
-    if (CPS.indexOf(api.from) === 2 && !beat3.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 900); }
+    if (CPS.indexOf(api.from) === 2 && !beat3.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); await boot(L, api, 900); }
     beat3.entered = true;
     // 乔伊斯、麦克回办公室，乔伊斯坐回访客椅；录音机跟着她
     if (!(joyce.motion && joyce.motion.playing === 'sit')) {
@@ -380,13 +491,16 @@ function levelM08(api) {
       // 她看见黄色车铃，低头按住照片边缘，等呼吸稳下来
       await L.shot({ pos: () => S.photos[1].position.clone().add(V(0.12, 0.32, -0.22)), look: () => S.photos[1].position, mm: 70, dur: 2.4, focus: 0.4, ap: 0.9 });
       au().ev.tap(0.3);
-      await L.shot({ pos: off(joyce, 0.25, 0.0, 0.55), pos2: off(joyce, 0.4, 0.0, 0.5), look: head(joyce), mm: 60, dur: 2.6, ap: 0.7 });
+      // 机位别往 +x 挪：麦克站在 (4.25, 1.85)，挪过去镜头就钻进他的红外套里（final-014）
+      await L.shot({ pos: off(joyce, 0.25, 0.04, 0.55), pos2: off(joyce, 0.36, 0.04, 0.52), look: head(joyce), mm: 45, dur: 2.6, ap: 0.7 });
       // 才把录音机往前推
       au().ev.drag();
       await Promise.all([L.shot({ pos: V(3.95, 1.2, 1.6), look: () => S.recorder.position, mm: 50, dur: 1.2, ap: 0.6 }), L.tween(0.9, k => { S.recorder.position.z = lerp(DESK_REC.z, 2.18, k); S.recorder.position.x = lerp(DESK_REC.x, 3.42, k); })]);
       // 霍普让值班副手复制一盘留档
       await L.shot({ pos: V(2.3, 1.55, 3.3), look: V(4.6, 1.3, 2.3), mm: 32, dur: 0.1, ap: 0.3 });
     });
+    // 镜头放回霍普身后、朝着桌子（不然沿用进过场前的朝向，常常正对办公室门框的暗角：chain-015）
+    state.yaw = hopper.root.rotation.y - Math.PI; state.pitch = -0.15;
     // 副手进来拿走录音机去证物台翻录
     await L.until(() => !deputy.want);
     deputy.walkPath([[6.4, 2.75], [5.2, 4.0], [4.25, 4.0], [4.25, 2.95]], 1.4).then(() => deputy.face(3.25, 2.2));
@@ -405,25 +519,31 @@ function levelM08(api) {
     await L.until(() => !deputy.want);
     S.recorder.visible = true; S.recorder.position.copy(RET_REC); S.recorder.rotation.set(0, Math.PI, 0); au().ev.papers();
     S.copyTape.position.set(2.7, 0.795, 1.92);
-    deputy.walkPath([[4.25, 4.0], [5.25, 4.0], [5.2, 1.0]], 1.3).then(() => deputy.faceYaw(-Math.PI / 2));
+    // 副手绕到南隔墙玻璃外（大厅那边），隔着玻璃举便签
+    deputy.walkPath([[4.25, 4.05], [2.6, 4.1]], 1.3).then(() => deputy.faceYaw(Math.PI));
     L.addInteract({ pos: () => S.recorder.position, r: 1.6, cone: 1.4, label: '把原件还给乔伊斯', on: () => !W.returned, use: () => { W.returned = 'go'; } });
     await L.until(() => W.returned === 'go');
     L.clearInteract(); L.canMove = false; L.objective('');
     await L.cine(async () => {
+      hopper.place(2.75, 2.95, Math.PI - 0.2);
       au().ev.drag();
       await Promise.all([L.shot({ pos: V(3.95, 1.3, 1.55), look: () => S.recorder.position, mm: 40, dur: 1.4, ap: 0.4 }), L.tween(1.0, k => { S.recorder.position.lerpVectors(RET_REC, DESK_REC, k); S.recorder.rotation.y = lerp(Math.PI, Math.PI + 0.35, k); })]);
       W.returned = true;
       await L.until(() => !deputy.want);
-      // 副手在玻璃另一侧举起便签
-      S.sticky.visible = true; S.sticky.position.set(4.92, 1.55, 1.0); S.sticky.rotation.set(0, -Math.PI / 2, 0);
+      // 副手在玻璃另一侧举起便签（南隔墙玻璃 z = 3.65，便签贴在大厅那一面，字朝办公室）
+      S.sticky.visible = true; S.sticky.position.set(2.6, 1.55, 3.735); S.sticky.rotation.set(0, Math.PI, 0);
       au().ev.tap(0.6); au().ev.tap(0.6);
-      await L.shot({ pos: V(3.3, 1.5, 1.05), look: () => S.sticky.position, mm: 50, dur: 2.4, focus: 1.6, ap: 0.5 });
+      // 原机位 (2.95, 1.5, 2.55) 的视线正好穿过站在 (2.75, 2.95) 的霍普，只拍到他的领带（chain-016 / final-016；人是蒙皮网格，挡镜检测不算它）
+      // 换机位后仍被他挡住（cps3-023），这一镜是隔着玻璃的便签特写：拍的时候先把霍普藏起来
+      hopper.show(false);
+      await L.shot({ pos: V(3.4, 1.45, 2.5), look: () => S.sticky.position, mm: 85, dur: 2.4, focus: 1.45, ap: 0.5, subject: S.sticky });
+      hopper.show(true);
       L.toast('便签：州警 20:15 在州界路口会合');
-      await L.shot({ pos: off(joyce, 0.35, 0.05, 0.5), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: off(joyce, 0.35, 0.05, 0.5), look: head(hopper), mm: 40, dur: 0.1, ap: 0.5 });
       await L.say('霍普', '如果你愿意，我先让人去查屋里那段墙和这条旧回路。今晚在警局等我的电话。');
       await L.shot({ pos: V(2.5, 1.4, 3.3), look: head(joyce), mm: 55, dur: 0.1, ap: 0.6 });
       await L.say('乔伊斯', '可以查。灯别拆。万一他再找我，只认得到那面墙。');
-      await L.shot({ pos: off(joyce, 0.35, 0.05, 0.5), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: off(joyce, 0.35, 0.05, 0.5), look: head(hopper), mm: 40, dur: 0.1, ap: 0.5 });
       await L.say('霍普', '灯留着。让人陪你回去。查出危险前别再靠墙。');
       S.sticky.visible = false;
     });
@@ -433,16 +553,22 @@ function levelM08(api) {
   // ---- 4 办公室全景，随着霍普起身退出到走廊【混合】：翻看记录纸、装袋封档、复写便笺
   async function beat4() {
     L.phase = 'm08-4'; L.cp = 'file';
-    if (CPS.indexOf(api.from) === 3 && !beat4.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 900); }
+    if (CPS.indexOf(api.from) === 3 && !beat4.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); await boot(L, api, 900); }
     beat4.entered = true;
     handsFree(L);
-    deputy.walkPath([[5.25, 4.0], [5.5, 4.85], [8.2, 5.0], [10.8, 5.4], [10.8, 6.2]], 1.2).then(() => deputy.faceYaw(Math.PI)).catch(() => {});
+    deputy.walkPath([[3.2, 4.1], [5.25, 4.05], [5.5, 4.85], [8.2, 5.0], [10.8, 5.4], [10.8, 6.2]], 1.2).then(() => deputy.faceYaw(Math.PI)).catch(() => {});
     L.objective('把照片、口供和翻录磁带装进分格档案袋<br><span style="font-size:12px;color:#9fb0aa">封袋前可以再翻看记录纸</span>');
-    // 记录纸（口供册）和档案袋隔开 0.7 m，对准哪个就是哪个
-    L.addInteract({ pos: () => S.ledger.position, r: 1.7, cone: 0.6, label: '翻看记录纸', on: () => !W.sealed && !W.reading, use: () => { W.reading = true; review().then(() => { W.reading = false; W.reviewed = true; }); } });
-    L.addInteract({ pos: () => S.bag.position, r: 1.7, cone: 0.6, label: '装袋、封好案卷', on: () => !W.sealed && !W.reading, use: () => { W.sealed = 'go'; } });
+    // 记录纸（口供册）和档案袋隔开 0.7 m，对准哪个就是哪个：按镜头视线（不是人到物件的方向）挑离视线更近的那个。
+    // levelkit 按“人到物件的距离 ×(2−cos)”挑，站在桌边正对档案袋时离得近的记录纸总是赢（cps from=file 卡死在这里）；
+    // 只收窄锥角又会因为过肩镜头的视差反过来（对着记录纸却提示装袋）
+    const aimV = V(), aimF = V();
+    const aimed = o => { const c = api.camera; c.getWorldDirection(aimF); return aimV.copy(o.position).sub(c.position).normalize().dot(aimF); };
+    const aimLedger = () => aimed(S.ledger) >= aimed(S.bag);
+    L.addInteract({ pos: () => S.ledger.position, r: 1.8, cone: 1.0, label: '翻看记录纸', on: () => !W.sealed && !W.reading && aimLedger(), use: () => { W.reading = true; review().then(() => { W.reading = false; W.reviewed = true; }); } });
+    L.addInteract({ pos: () => S.bag.position, r: 1.8, cone: 1.0, label: '装袋、封好案卷', on: () => !W.sealed && !W.reading && !aimLedger(), use: () => { W.sealed = 'go'; } });
     await L.until(() => W.sealed === 'go');
     L.clearInteract(); L.canMove = false; L.objective('');
+    capRes(L, api, 0.5);
     await L.cine(async () => {
       hopper.place(2.6, 3.1, Math.PI - 0.15);
       await L.shot({ pos: V(0.55, 2.2, 3.35), pos2: V(0.7, 2.05, 3.3), look: V(3.0, 0.9, 1.9), mm: 24, dur: 2.2, ap: 0.1 });
@@ -492,13 +618,20 @@ function levelM08(api) {
       <b>回拨</b>：最晚 20:30。　<b>会合</b>：州警，州界路口 20:15。</div>
       <div style="margin-top:10px;text-align:right"><button class="ok">放回去</button></div>`;
     au().ev.papers();
-    return new Promise(r => { box.querySelector('.ok').onclick = () => { au().ev.papers(); close(); r(); }; L.reviewClose = () => box.querySelector('.ok').onclick(); });
+    // 除了点“放回去”，按 Esc / E / 空格也能把记录纸放回去（乱按键时不会一直挡着档案袋）
+    return new Promise(r => {
+      const t0 = performance.now();
+      const key = e => { if (performance.now() - t0 < 350) return; if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); shut(); } };
+      const shut = () => { window.removeEventListener('keydown', key, true); au().ev.papers(); close(); L.reviewClose = null; r(); };
+      window.addEventListener('keydown', key, true);
+      box.querySelector('.ok').onclick = shut; L.reviewClose = shut;
+    });
   }
 
   // ---- 走去车库：拉开车门，车门关合切往 m09
   async function garage() {
     L.phase = 'm08-5'; L.cp = 'garage';
-    if (CPS.indexOf(api.from) === 4 && !garage.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 900); }
+    if (CPS.indexOf(api.from) === 4 && !garage.entered) { au().fade('rain', 0.3, 2); au().fade('hum', 0.25, 2); await boot(L, api, 900); }
     garage.entered = true;
     handsFree(L);
     L.objective('去车库，开车去州界路口');
@@ -506,7 +639,7 @@ function levelM08(api) {
     await L.until(() => W.carDoor > 0.9);
     L.clearInteract(); L.objective('');
     await L.cine(async () => {
-      await L.shot({ pos: V(13.6, 1.2, 6.6), look: V(17.4, 1.0, 3.8), mm: 32, dur: 0.6 });
+      await L.shot({ pos: V(13.6, 1.2, 6.6), look: V(17.4, 1.0, 3.8), mm: 32, dur: 0.6, subject: S.car });
       hopper.show(false); au().ev.carDoor(false); await L.tween(0.35, k => { W.carDoor = 1 - k; });
       L.shake = 0.05; au().ev.engineStart();
       const ud = S.car.userData; ud.headM.emissiveIntensity = 5; ud.tailM.emissiveIntensity = 2.5; W.out = true;
@@ -539,16 +672,16 @@ function levelM09(api) {
       L.finish({ next: 'm10' });
     },
     update(dt) {
-      const S = L.S; S.update(dt, api.camera.position);
+      dynRes(L, api, dt); const S = L.S; S.update(dt, api.camera.position);
       // 州警车：红色顶灯转动（两拍一闪），照亮能见度极短的一圈雨
       const sc = S.stateCar, ud = sc.userData;
       const ph = (L.t * 2.6) % 1, on = W.stateGone !== true;
       const k = on ? (ph < 0.18 ? 1 : ph > 0.5 && ph < 0.62 ? 0.8 : 0.06) : 0;
       ud.redM.emissiveIntensity = 0.2 + k * 4; ud.bluM.emissiveIntensity = 0.2 + (on ? (ph > 0.5 && ph < 0.68 ? 4 : 0.06) : 0);
-      sc.updateMatrixWorld(); S.flasher.pos.copy(sc.localToWorld(V(0, 2.15, -0.2))); S.flasher.I = on ? 0.08 + k * 1.6 : 0;
+      sc.updateMatrixWorld(); S.flasher.pos.copy(sc.localToWorld(MV(sc, 0, 2.15, -0.2))); S.flasher.I = on ? 0.08 + k * 1.6 : 0;
       S.rainTint.pos.copy(S.flasher.pos); S.rainTint.k = on ? k : 0;
       ud.headM.emissiveIntensity = W.stateGone === true ? 0 : 4; ud.tailM.emissiveIntensity = 1.6;
-      S.stateHead.pos.copy(sc.localToWorld(V(0, 0.9, 3.2))); S.stateHead.I = W.stateGone === true ? 0 : 2.4;
+      S.stateHead.pos.copy(sc.localToWorld(MV(sc, 0, 0.9, 3.2))); S.stateHead.I = W.stateGone === true ? 0 : 2.4;
       const mc = S.myCar.userData; mc.headM.emissiveIntensity = 4.5; mc.tailM.emissiveIntensity = 1.6;
       mc.door.rotation.y = -W.carDoor * 1.1;
       for (const w of mc.wipers) w.rotation.z = W.inCar ? Math.sin(L.t * 2.6) * 0.9 - 0.2 : -0.2;
@@ -562,14 +695,27 @@ function levelM09(api) {
   const { state } = api, S = L.S, au = L.au;
   const hopper = L.actor('eric', { player: true, name: '霍普' });
   const lead = L.actor('brenner', { name: '州警领队' });
+  // 黑场里预画：远处看界牌和州警车、雨棚里、桌面、往集结棚看、霍普的车边、车里往外、公路两头
+  L.warmViews = views([[-2.5, 1.3, 14, 5.4, 1.6, -6], [12.0, 1.5, -3.6, 9.6, 0.8, -6.6], [8.7, 1.6, -5.2, 10.5, 1.2, -6.5], [9.0, 1.75, -6.1, 5.4, 1.0, -6.0], [9.4, 1.6, -5.0, -8.6, 1.5, 2.0],
+    [7.3, 1.5, -4.7, 5.8, 1.4, -5.9], [8.3, 1.6, 3.6, 6.7, 1.0, 8.6], [7.2, 1.6, 6.2, -8.6, 1.5, 2.0], [0, 1.6, 0, 0, 1.0, -40], [0, 1.6, 0, 0, 1.0, 40], [-5.0, 1.6, 2.0, -9.0, 1.4, 2.0], [9.6, 0.4, -2.2, 6.8, 1.0, -5.4]]);
   const partner = L.actor('claudia', { name: '州警' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '州警领队': lead, '州警': partner };
   const sc = S.stateCar, mc = S.myCar;
-  const seatW = (car, x = -0.42, y = 0.17, z = -0.05) => { car.updateMatrixWorld(); return car.localToWorld(V(x, y, z)); };
+  mc.updateMatrixWorld(); L.warmShow = [S.cockpit]; L.warmViews.push([mc.localToWorld(MV(mc, 0.38, 1.45, -0.75)), S.shedLight.clone()], [mc.localToWorld(MV(mc, 0.55, 1.3, 0.35)), mc.localToWorld(MV(mc, -0.42, 1.2, -0.05))]);
+  // 过场机位（第二遍预热用，见 prewarm）
+  L.warmCine = () => {
+    mc.updateMatrixWorld(); const w = (x, y, z) => mc.localToWorld(MV(mc, x, y, z)), sp = sc.position.clone().add(V(0, 1.6, 0)), hh = hopper.head(V()), lh = lead.head(V());
+    return [[V(-2.5, 1.3, 14), sp, 85], [V(-2.0, 1.27, 12.2), sp, 60], [V(-1.6, 1.25, 10.5), sp, 45], [V(11.0, 1.5, -5.15), S.gridRoll.position.clone(), 45],
+      [V(7.3, 1.5, -4.7), partner.head(V()), 50], [V(11.2, 1.25, -6.2), hh, 45], [V(9.0, 1.75, -6.1), S.brief.position.clone(), 40],
+      [hh.clone().add(V(-0.25, 0.05, -0.45)), lh, 55], [lh.clone().add(V(0.3, 0.05, 0.35)), hh, 55], [V(7.2, 0.35, -2.2), hh, 35], [V(7.7, 0.38, -3.4), hh, 35],
+      [V(9.6, 0.4, -2.2), lh, 32], [w(-2.8, 1.4, 2.2), w(-0.6, 1.1, 0), 35], [w(0.06, 1.52, -1.0), w(-0.7, 1.3, 8), 28], [w(0.55, 1.3, 0.35), w(-0.42, 1.25, -0.05), 40],
+      [w(0.02, 1.5, -0.95), w(-0.7, 1.3, 8), 30], [w(0.02, 1.5, -0.95), w(-3.5, 1.3, 4), 36], [w(0.02, 1.5, -0.95), w(3.0, 1.3, 4), 36]];
+  };
+  const seatW = (car, x = -0.42, y = (car.userData.seatL ? car.userData.seatL.y - 0.48 : 0.17), z = -0.05) => { car.updateMatrixWorld(); return car.localToWorld(MV(car, x, y, z)); };
   const SC0 = { x: M09.stateCar.x, z: M09.stateCar.z };
-  L.testPts = { table: () => V(T.x - 1.2, 0, T.z + 0.6), myDoor: () => mc.localToWorld(V(-2.1, 0, 0.6)), canopy: () => V(C.x, 0, C.z), lead: () => lead.pos.clone() };
+  L.testPts = { table: () => V(T.x - 1.2, 0, T.z + 0.6), myDoor: () => mc.localToWorld(MV(mc, -2.1, 0, 0.6)), canopy: () => V(C.x, 0, C.z), lead: () => lead.pos.clone() };
   // 霍普的车：开门的位置（驾驶座侧，车身左边）
-  const myDoorPos = () => { mc.updateMatrixWorld(); return mc.localToWorld(V(-1.35, 1.0, 0.5)); };
+  const myDoorPos = () => { mc.updateMatrixWorld(); return mc.localToWorld(MV(mc, -1.35, 1.0, 0.5)); };
 
   function seatPartner() {
     const p = seatW(sc); partner.mounted = true; partner.root.position.copy(p); partner.root.rotation.set(0, sc.rotation.y, 0); partner.hold('drive', { instant: true });
@@ -592,12 +738,14 @@ function levelM09(api) {
   for (const s of S.solids) if (Math.abs(s[0] - (SC0.x - 1.05)) < 1e-3 && Math.abs(s[1] - (SC0.z - 2.4)) < 1e-3) s.tag = 'stateCar';
   const myGlass = []; mc.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x0a0e10) myGlass.push(o); });
   function setGlass(v) { for (const g of myGlass) g.visible = v; }
+  // 雨刷一直在摆：过场挡镜检测碰巧在它扫过视线时取样会报“被挡”（abuse-m09 的 2 次 m09-4 都是它）——不算遮挡物
+  for (const w of mc.wipers || []) w.traverse(o => { o.userData.noBlock = true; });
 
   // ---- 1 大雨中长焦拉近，滑入雨棚下中景【演出】
   async function beat1() {
     L.phase = 'm09-1'; L.cp = 'm09';
     au().fade('rain', 0.75, 2); au().fade('wind', 0.12, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1600);
+    await boot(L, api, 1600);
     await L.cine(async () => {
       L.card('第二幕 · 灯墙', '州警', '州界路口 · 11 月 7 日 20:15');
       // 长焦：界牌旁的州警车，红灯只照亮一小圈雨
@@ -627,7 +775,7 @@ function levelM09(api) {
   // ---- 2 纸面俯拍，推近两份文件上相同地点【可玩】
   async function beat2() {
     L.phase = 'm09-2'; L.cp = 'papers';
-    if (CPS.indexOf(api.from) === 1 && !beat2.entered) { L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 900); au().fade('rain', 0.75, 2); }
+    if (CPS.indexOf(api.from) === 1 && !beat2.entered) { await boot(L, api, 900); au().fade('rain', 0.75, 2); }
     beat2.entered = true;
     handsFree(L);
     L.objective('把两份记录并到一起，核对时间和地点');
@@ -693,11 +841,10 @@ function levelM09(api) {
   // ---- 3 低机位沿雨线横移，远处路灯被车挨个挡过【混合】
   async function beat3() {
     L.phase = 'm09-3'; L.cp = 'radio';
-    if (CPS.indexOf(api.from) === 2 && !beat3.entered) { L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 900); au().fade('rain', 0.75, 2); }
+    if (CPS.indexOf(api.from) === 2 && !beat3.entered) { await boot(L, api, 900); au().fade('rain', 0.75, 2); }
     beat3.entered = true;
     handsFree(L);
     L.objective('按下肩上的无线电，接收值班副手的确认');
-    L.hint('E 按下无线电');
     L.addInteract({ pos: () => hopper.pos.clone().add(api.camera.getWorldDirection(V()).setY(0).normalize().multiplyScalar(0.5)).setY(1.4), r: 2.5, cone: 3.2, label: '按下无线电', on: () => !W.radioed, use: () => { W.radioed = 'go'; } });
     await L.until(() => W.radioed === 'go');
     L.clearInteract(); L.hint(''); L.canMove = false; L.objective('');
@@ -746,7 +893,7 @@ function levelM09(api) {
   // ---- 4 警车内双层构图，前玻璃透出集结点亮灯【混合】
   async function beat4() {
     L.phase = 'm09-4'; L.cp = 'car';
-    if (CPS.indexOf(api.from) === 3 && !beat4.entered) { L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 900); au().fade('rain', 0.75, 2); }
+    if (CPS.indexOf(api.from) === 3 && !beat4.entered) { await boot(L, api, 900); au().fade('rain', 0.75, 2); }
     beat4.entered = true;
     handsFree(L);
     L.objective('从雨棚退回车里，接通警局值班电话');
@@ -756,7 +903,7 @@ function levelM09(api) {
     // 坐进驾驶座：车内饰换上，外壳的玻璃藏起来（从里面看会挡住前挡）
     L.canMove = false;
     await L.cine(async () => {
-      await L.shot({ pos: () => mc.localToWorld(V(-2.8, 1.4, 2.2)), look: () => mc.localToWorld(V(-0.6, 1.1, 0)), mm: 35, dur: 0.8, ap: 0.3 });
+      await L.shot({ pos: () => mc.localToWorld(MV(mc, -2.8, 1.4, 2.2)), look: () => mc.localToWorld(MV(mc, -0.6, 1.1, 0)), mm: 35, dur: 0.8, ap: 0.3, subject: mc });
       au().ev.carDoor(false);
       hopper.mounted = true; hopper.root.position.copy(seatW(mc)); hopper.root.rotation.set(0, mc.rotation.y, 0); hopper.hold('drive', { instant: true });
       await L.tween(0.3, k => { W.carDoor = 1 - k; });
@@ -764,10 +911,11 @@ function levelM09(api) {
     });
     // 车里：可以环视，按 E 接通值班电话
     L.mode = 'car'; L.canMove = true; L.camMode = 'custom';
-    const eye = () => mc.localToWorld(V(0.32, 1.42, -0.62));
+    // 后排正中略偏右、比霍普的头高一点：左前景是他的肩和侧脸，中间是前挡和雨痕，远处是集结棚的挂灯
+    const eye = () => mc.localToWorld(MV(mc, 0.02, 1.5, -0.95));
     let yaw0 = null;
     L.customCam = (dt, cam, post) => {
-      if (yaw0 == null) { yaw0 = mc.rotation.y + Math.PI; state.yaw = yaw0 + 0.25; state.pitch = -0.06; }
+      if (yaw0 == null) { yaw0 = mc.rotation.y + Math.PI; state.yaw = yaw0 + 0.12; state.pitch = -0.08; }
       state.yaw = yaw0 + clamp(angWrap(state.yaw - yaw0), -1.3, 1.3); state.pitch = clamp(state.pitch, -0.5, 0.35);
       cam.position.copy(eye()); cam.up.set(0, 1, 0); cam.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
       cam.fov += (36 - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
@@ -782,14 +930,14 @@ function levelM09(api) {
       au().ev.radio(); au().ev.phonePick();
       const shed = S.shedLight;
       // 双层：前景霍普的肩和侧脸，中景前挡的雨痕，远处集结棚的挂灯
-      await L.shot({ pos: () => mc.localToWorld(V(0.38, 1.45, -0.75)), pos2: () => mc.localToWorld(V(0.3, 1.44, -0.7)), look: shed, mm: 32, dur: 3.0, focus: 2.0, ap: 0.25 });
+      await L.shot({ pos: () => mc.localToWorld(MV(mc, 0.06, 1.52, -1.0)), pos2: () => mc.localToWorld(MV(mc, 0.02, 1.5, -0.92)), look: () => mc.localToWorld(MV(mc, -0.7, 1.3, 8)), mm: 28, dur: 3.0, focus: 1.2, ap: 0.2 });
       L.toast('听筒里：乔伊斯的声音，几次书页翻动');
       await L.say('霍普', '州警先回去了。你要继续回放录音就在值班室，副手和你一起听。我的人明早照样找。');
       await L.say('乔伊斯（电话）', '好。麦克说他去集结点取干衣服。我给你找他。');
       au().ev.papers();
-      await L.shot({ pos: () => mc.localToWorld(V(0.55, 1.3, 0.35)), look: () => hopper.head(V()), mm: 40, dur: 0.1, ap: 0.4 });
+      await L.shot({ pos: () => mc.localToWorld(MV(mc, 0.55, 1.3, 0.35)), look: () => hopper.head(V()), mm: 40, dur: 0.1, ap: 0.4 });
       await L.say('霍普', '麦克，换洗衣物和备用手电放在公用路边的亮灯棚。沿路灯走，到那儿等值班员。今晚不要进树林。');
-      await L.shot({ pos: () => mc.localToWorld(V(0.38, 1.45, -0.75)), look: shed, mm: 40, dur: 0.1, focus: 2.0, ap: 0.25 });
+      await L.shot({ pos: () => mc.localToWorld(MV(mc, 0.02, 1.5, -0.95)), look: () => mc.localToWorld(MV(mc, -0.7, 1.3, 8)), mm: 30, dur: 0.1, focus: 1.2, ap: 0.2 });
       await L.say('麦克（电话）', '公路边的亮灯棚。我拿完就回来。');
       // 等他复述位置才挂
       await L.wait(0.6); au().ev.radioEnd();

@@ -98,7 +98,7 @@ function level(api, M) {
     update(dt) { update(dt); },
     onKey(e) { return onKey(e); },
     onKeyUp(e) { onKeyUp(e); },
-    debug: () => ({ W: { ...W, placed: { ...W.placed }, rec: { ...W.rec } }, joyce: joyce.pos.toArray().map(v => +v.toFixed(2)), lm: { main: +S.lm.main.value.toFixed(2), xmas: +S.lm.xmas.value.toFixed(2), K2: S.lm.K2, xmasOk: !!S.lm.tex2.value }, zone: S.lightZone, blocked: L.blockedShots.length }),
+    debug: () => ({ W: { ...W, placed: { ...W.placed }, rec: { ...W.rec } }, joyce: joyce.pos.toArray().map(v => +v.toFixed(2)), lm: { main: +S.lm.main.value.toFixed(2), xmas: +S.lm.xmas.value.toFixed(2), K2: S.lm.K2, xmasOk: !!S.lm.tex2.value, em: L.bake && L.bake.mats ? L.bake.mats.filter(m => m.userData.em0 != null).map(m => m.name + ':' + m.emissiveIntensity.toFixed(2)) : null }, zone: S.lightZone, blocked: L.blockedShots.length }),
   };
   L = createLevel(api, cfg);
   const { state } = api, S = L.S, au = L.au;
@@ -123,43 +123,62 @@ function level(api, M) {
     const check = (p, l, o) => {
       const d = l.clone().sub(p), dist = d.length(); if (dist < 0.2) return;
       rc.set(p, d.normalize()); rc.near = 0.05; rc.far = dist - 0.25;
-      const hits = rc.intersectObjects(S.scene.children, true).filter(h => h.object.visible && !h.object.isSkinnedMesh && !h.object.isInstancedMesh && !h.object.isLineSegments
-        && !(h.object.material && (h.object.material.transparent || h.object.material.isShaderMaterial)) && !/letter:/.test(h.object.name) && !underCast(h.object));
+      // 只对静态的不透明网格做（角色是蒙皮网格，射线要逐顶点蒙皮，很慢）
+      const cands = []; S.scene.traverse(q => { if (q.isMesh && !q.isSkinnedMesh && !q.isInstancedMesh && q.visible && q.material && !q.material.transparent && !q.material.isShaderMaterial && !/letter:/.test(q.name) && !underCast(q)) cands.push(q); });
+      const hits = rc.intersectObjects(cands, false);
       if (hits.length) { const rec = { lvl: M, phase: L.phase, pos: p.toArray().map(v => +v.toFixed(2)), look: l.toArray().map(v => +v.toFixed(2)), hit: hits[0].object.name || hits[0].object.type, at: +hits[0].distance.toFixed(2), mm: o.mm }; L.blockedShots.push(rec); (window.__blockedAll = window.__blockedAll || []).push(rec); }
     };
     const underCast = o => { for (let q = o; q; q = q.parent) if (L.cast.some(c => c.root === q)) return true; return false; };
-    L.shot = o => { const pr = shot0(o); if (!L.skipping) { try { check(val(o.pos), val(o.look), o); if (o.pos2 || o.look2) check(val(o.pos2 || o.pos), val(o.look2 || o.look), o); } catch (e) { } } return pr; };
+    L.shot = o => { const pr = shot0(o); if (!L.skipping) { const T0 = performance.now(); try { check(val(o.pos), val(o.look), o); if (o.pos2 || o.look2) check(val(o.pos2 || o.pos), val(o.look2 || o.look), o); } catch (e) { } const ms = performance.now() - T0; if (ms > 12 && L.m6.evlog) L.m6.evlog('shotcheck ' + ms.toFixed(0) + 'ms'); } return pr; };
   }
 
   // ---------------------------------------------------------------- 寻路（脚本里让人走到某处时用：0.12 m 网格 A*，绕开家具）
   function route(from, to) {
+    const T0 = performance.now(), r = route0(from, to), ms = performance.now() - T0;
+    if (ms > 12 && L.m6.evlog) L.m6.evlog('route ' + ms.toFixed(0) + 'ms');
+    return r;
+  }
+  function route0(from, to) {
     const x0 = -3.2, z0 = -0.4, cs = 0.12, nx = Math.ceil((14.5 - x0) / cs), nz = Math.ceil((9 - z0) / cs);
     const all = S.solids.concat(L.dynSolids()), RR = 0.27;
     const blocked = (x, z) => { for (const s of all) { const cx = clamp(x, s[0], s[2]), cz = clamp(z, s[1], s[3]); if ((x - cx) ** 2 + (z - cz) ** 2 < RR * RR) return true; } return false; };
     const id = (i, j) => j * nx + i, ci = x => clamp(Math.round((x - x0) / cs), 0, nx - 1), cj = z => clamp(Math.round((z - z0) / cs), 0, nz - 1);
     const grid = new Uint8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) grid[id(i, j)] = blocked(x0 + i * cs, z0 + j * cs) ? 1 : 0;
-    const s0 = id(ci(from.x), cj(from.z)), g0 = id(ci(to.x), cj(to.z));
-    const dist = new Float32Array(nx * nz).fill(1e9), prev = new Int32Array(nx * nz).fill(-1);
-    const open = [s0]; dist[s0] = 0; grid[s0] = 0; grid[g0] = 0;
-    const h = k => Math.hypot((k % nx) - (g0 % nx), Math.floor(k / nx) - Math.floor(g0 / nx));
-    let it = 0;
-    while (open.length && it++ < 40000) {
-      let bi = 0; for (let k = 1; k < open.length; k++) if (dist[open[k]] + h(open[k]) < dist[open[bi]] + h(open[bi])) bi = k;
-      const c = open.splice(bi, 1)[0]; if (c === g0) break;
+    let s0 = id(ci(from.x), cj(from.z)), g0 = id(ci(to.x), cj(to.z));
+    // 目标格子被家具占着：换成离它最近的空格
+    const near = k0 => { if (!blocked(x0 + (k0 % nx) * cs, z0 + Math.floor(k0 / nx) * cs)) return k0; let best = k0, bd = 1e9; const i0 = k0 % nx, j0 = Math.floor(k0 / nx);
+      for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= nx || j >= nz || grid[id(i, j)]) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; best = id(i, j); } } return best; };
+    const goalFree = !blocked(to.x, to.z);
+    g0 = near(g0); s0 = near(s0);
+    const dist = new Float32Array(nx * nz).fill(1e9), prev = new Int32Array(nx * nz).fill(-1), done = new Uint8Array(nx * nz);
+    const gi = g0 % nx, gj = Math.floor(g0 / nx);
+    const h = k => { const dx = Math.abs((k % nx) - gi), dz = Math.abs(Math.floor(k / nx) - gj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    // 二叉堆（f = g + h）
+    const hk = [], hf = [];
+    const push = (k, f) => { let i = hk.length; hk.push(k); hf.push(f); while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; [hk[p], hk[i]] = [hk[i], hk[p]]; [hf[p], hf[i]] = [hf[i], hf[p]]; i = p; } };
+    const pop = () => { const top = hk[0], lk = hk.pop(), lf = hf.pop(); if (hk.length) { hk[0] = lk; hf[0] = lf; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < hk.length && hf[l] < hf[m]) m = l; if (r < hk.length && hf[r] < hf[m]) m = r; if (m === i) break; [hk[m], hk[i]] = [hk[i], hk[m]]; [hf[m], hf[i]] = [hf[i], hf[m]]; i = m; } } return top; };
+    dist[s0] = 0; push(s0, h(s0));
+    const NB = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    while (hk.length) {
+      const c = pop(); if (done[c]) continue; done[c] = 1; if (c === g0) break;
       const ci0 = c % nx, cj0 = Math.floor(c / nx);
-      for (const [di, dj, w] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]) {
+      for (const [di, dj, w] of NB) {
         const i = ci0 + di, j = cj0 + dj; if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
-        const k = id(i, j); if (grid[k]) continue;
-        const nd = dist[c] + w; if (nd < dist[k]) { if (dist[k] >= 1e9) open.push(k); dist[k] = nd; prev[k] = c; }
+        const k = id(i, j); if (grid[k] || done[k]) continue;
+        if (di && dj && (grid[id(ci0 + di, cj0)] || grid[id(ci0, cj0 + dj)])) continue;    // 不斜穿墙角
+        const nd = dist[c] + w; if (nd < dist[k]) { dist[k] = nd; prev[k] = c; push(k, nd + h(k)); }
       }
     }
-    if (prev[g0] < 0 && g0 !== s0) return [[to.x, to.z]];
+    if (prev[g0] < 0 && g0 !== s0) { if (window.__m6ev) window.__m6ev.push({ t: performance.now() / 1000, e: 'route fail ' + [from.x, from.z, to.x, to.z].map(v => v.toFixed(2)) }); return [[to.x, to.z]]; }
     const pts = []; for (let k = g0; k >= 0 && k !== s0; k = prev[k]) pts.push([x0 + (k % nx) * cs, z0 + Math.floor(k / nx) * cs]);
     pts.reverse();
     const los = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05); for (let k = 1; k < n; k++) { const t = k / n; if (blocked(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false; } return true; };
     const out = []; let cur = [from.x, from.z];
     for (let k = 0; k < pts.length; k++) { if (k === pts.length - 1 || !los(cur, pts[k + 1])) { out.push(pts[k]); cur = pts[k]; } }
-    out[out.length - 1] = [to.x, to.z];
+    // 终点：目标本身空着、又能直线走到，就走到精确的位置
+    if (goalFree && (!out.length || los(out.length > 1 ? out[out.length - 2] : [from.x, from.z], [to.x, to.z]))) { if (out.length) out[out.length - 1] = [to.x, to.z]; else out.push([to.x, to.z]); }
+    else if (goalFree) out.push([to.x, to.z]);
+    if (!out.length) out.push([to.x, to.z]);
     return out;
   }
   const go = (a, x, z, sp = 1.2) => a.walkPath(route(a.pos, { x, z }), sp);
@@ -247,6 +266,75 @@ function level(api, M) {
   };
   // 厨房里壳子自带的三把椅子也挡人
   S.solids.push([6.0, 3.68, 6.44, 4.12], [7.56, 3.68, 8.0, 4.12], [7.12, 4.44, 7.58, 4.92]);
+  // ---------------------------------------------------------------- 第三人称镜头（levelkit 的过肩镜头 + 认得矮家具：镜头高过沙发 / 桌子时不被它们推近）
+  const tp = { dist: 1.75, cur: null }, solidH = new Map();
+  // 矮家具的高度：壳子里合并掉的家具按占地查表，道具 / JS 家具按包围盒；墙、柜子、冰箱都当整面墙
+  const LOW = [[[1.85, 1.48, 2.95, 2.02], 0.46], [[6.3, 3.4, 7.7, 4.4], 0.8], [[6.0, 3.68, 6.44, 4.12], 0.95], [[7.56, 3.68, 8.0, 4.12], 0.95], [[7.12, 4.44, 7.58, 4.92], 0.95],
+    [[0.48, 3.25, 1.22, 4.05], 1.02], [[-2.98, 3.05, -1.92, 5.08], 0.64], [[-1.55, 5.4, -0.25, 5.95], 0.8], [[-1.5, 3.0, -0.55, 3.5], 1.02],
+    [[10.66, 2.52, 11.14, 3.0], 0.92], [[9.38, 2.43, 9.84, 2.77], 0.3], [[12.7, 0.1, 14.5, 4.3], 1.4]];
+  let propBoxes = null;
+  const heightOf = s => {
+    let h = solidH.get(s); if (h != null) return h;
+    h = 9;
+    const low = LOW.find(([b]) => b.every((v, k) => Math.abs(v - s[k]) < 0.06));
+    if (low) h = low[1];
+    else if (s[2] - s[0] > 0.26 && s[3] - s[1] > 0.26 && s[1] > 0.05) {
+      const propBoxes = S.propBoxes || [];
+      let top = -1;
+      for (const b of propBoxes) if (b.max.x > s[0] + 0.03 && b.min.x < s[2] - 0.03 && b.max.z > s[1] + 0.03 && b.min.z < s[3] - 0.03) top = Math.max(top, b.max.y);
+      if (top > 0 && top < 1.35) h = top + 0.05;
+    }
+    solidH.set(s, h); return h;
+  };
+  const underCastObj = o => { for (let q = o; q; q = q.parent) if (L.cast.some(c => c.root === q)) return true; return false; };
+  L.m6.solidH = () => S.solids.map(s => [s.map(v => +v.toFixed(2)), +heightOf(s).toFixed(2)]);
+  const _pv = new THREE.Vector3();
+  function tpCam(dt, cam, post) {
+    const P = mike;
+    state.pitch = clamp(state.pitch, -0.95, 0.55);
+    const p = P.pos, inn = S.indoor(p.x, p.z, p.y + 1);
+    tp.dist += ((inn ? 1.8 : 2.9) - tp.dist) * Math.min(1, dt * 2);
+    const Hh = P.headH * 0.93, rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
+    let side = 0.36;
+    for (const s of S.solids) { const x = p.x + rx * side, z = p.z + rz * side; if (x > s[0] - 0.16 && x < s[2] + 0.16 && z > s[1] - 0.16 && z < s[3] + 0.16 && p.y + Hh < heightOf(s) + 0.14) { side = 0.05; break; } }
+    tp.side = tp.side == null || side < tp.side ? side : tp.side + (side - tp.side) * Math.min(1, dt * 5);
+    side = tp.side;
+    const pv = _pv.set(p.x + rx * side, p.y + Hh, p.z + rz * side);
+    const cp = Math.cos(state.pitch), vx = -Math.sin(state.yaw) * cp, vy = Math.sin(state.pitch), vz = -Math.cos(state.yaw) * cp;
+    const blockers = S.solids, dyn = L.dynSolids();
+    let d = tp.dist;
+    for (let k = 0; k < 14; k++) {
+      let hit = false;
+      for (const f of [1, 0.66, 0.33]) {
+        const x = pv.x - vx * d * f, z = pv.z - vz * d * f, y = pv.y - vy * d * f;
+        for (const s of blockers) if (x > s[0] - 0.14 && x < s[2] + 0.14 && z > s[1] - 0.14 && z < s[3] + 0.14 && y < heightOf(s) + 0.14) { hit = true; break; }
+        if (!hit) for (const s of dyn) if (x > s[0] - 0.14 && x < s[2] + 0.14 && z > s[1] - 0.14 && z < s[3] + 0.14 && y < (s[2] - s[0] > 0.26 && s[3] - s[1] > 0.26 ? 1.05 : 9)) { hit = true; break; }
+        if (!hit && inn !== S.indoor(x, z, p.y + 1)) hit = true;
+        if (hit) break;
+      }
+      if (!hit) break; d *= 0.82;
+    }
+    tp.cur = tp.cur == null ? d : (d < tp.cur ? d : tp.cur + (d - tp.cur) * Math.min(1, dt * 3));
+    let cy = pv.y - vy * tp.cur;
+    if (inn) cy = Math.min(cy, S.ceilingAt(p.x, p.z) - 0.2);
+    cy = Math.max(cy, 0.3);
+    cam.position.set(pv.x - vx * tp.cur, cy, pv.z - vz * tp.cur);
+    cam.up.set(0, 1, 0);
+    cam.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
+    cam.fov += (fovOf(inn ? 30 : 30) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
+    post.uniforms.uAperture.value += (0.05 - post.uniforms.uAperture.value) * Math.min(1, dt * 3);
+    post.uniforms.uFocus.value = tp.cur + 0.3;
+  }
+  L.m6.tpCam = tpCam;
+  L.m6.inSolid = (x, y, z) => S.solids.find(s => x > s[0] + 0.02 && x < s[2] - 0.02 && z > s[1] + 0.02 && z < s[3] - 0.02 && y < heightOf(s)) || null;
+  // 事件时间线（测试里拿来对照卡顿）
+  window.__m6ev = window.__m6ev || [];
+  const evlog = e => { window.__m6ev.push({ t: +(performance.now() / 1000).toFixed(2), lvl: M, e }); if (window.__m6ev.length > 400) window.__m6ev.shift(); };
+  L.m6.evlog = evlog;
+  { const s0 = L.shot; L.shot = o => { evlog('shot ' + (L.phase || '') + ' mm' + (o.mm || ''));
+    // 景深的弥散圈越大，后期每个像素的 16 点采样越散、越慢（UHD620 上光圈 1.4 的特写掉到 7–12 帧）：光圈封顶 0.32
+    o = { ...o, ap: Math.min(o.ap ?? 0, 0.32) }; if (o.ap2 != null) o.ap2 = Math.min(o.ap2, 0.32);
+    return s0(o); }; }
   // 墙上的开关（分隔墙西面、开口北边）
   {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.12, 0.075), new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.4 }));
@@ -262,8 +350,24 @@ function level(api, M) {
   }
 
   const litFix = S.fixtures.filter(f => f.zone === 'lit');
+  // 乔伊斯手里攥着的一截灯线扣（廊外那一段）
+  const clip = new THREE.Group(); clip.visible = false; clip.userData.dyn = true; S.scene.add(clip);
+  {
+    const gm = new THREE.MeshStandardMaterial({ color: 0x173a20, roughness: 0.45 });
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.01, 0.026, 10), gm); clip.add(sock);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff3a20, roughness: 0.15, transparent: false, emissive: 0x400800, emissiveIntensity: 0.4 })); bulb.scale.y = 1.6; bulb.position.y = -0.03; clip.add(bulb);
+    const wp = [V(0, 0.012, 0), V(0.03, 0.04, 0.01), V(0.07, 0.03, -0.02), V(0.11, -0.04, 0.0), V(0.12, -0.14, 0.03)];
+    clip.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wp), 20, 0.0032, 5, false), gm));
+    clip.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  }
+  function placeClip() {
+    if (!clip.visible) return;
+    const h = handOf(joyce, 'Right'); if (!h) return;
+    h.getWorldPosition(_v); clip.position.set(_v.x, _v.y - 0.02, _v.z); clip.rotation.set(0.3, joyce.root.rotation.y, 0.2 + (clip.userData.rz || 0));
+  }
   let xPhase = 0;
   function update(dt) {
+    { const now = performance.now(); if (W._lf && now - W._lf > 100 && L.warmed && L.m6.evlog) L.m6.evlog('long frame ' + Math.round(now - W._lf) + 'ms ' + L.phase + (L.inCine ? ' cine' : '')); W._lf = now; }
     S.update(dt, L.t);
     S.frontDoor.rotation.y = -W.door * 1.5;
     S.backDoor.rotation.y = -W.sd * 1.9 + (W.rattle > 0 ? Math.sin(L.t * 70) * 0.012 * W.rattle : 0);
@@ -295,11 +399,13 @@ function level(api, M) {
     const mean = sum / N;
     S.lm.xmas.value = mean * 1.55 * S.lm.K2;
     const f0 = X.fix[0];
-    if (best >= 0 && bl > 0.45) { const b = X.bulbs[best]; f0.pos.set(b.p.x, b.p.y - 0.05, 0.55); f0.color = b.col; f0.I = bl * 0.28 + (X.white[best] || 0) * 0.9; } else f0.I = 0;
-    for (let k = 1; k < X.fix.length; k++) X.fix[k].I = mean * 0.7;
+    // 注意：levelkit 里 (f.I || 5) —— 强度写 0 会被当成 5，关灯一律写 1e-4
+    if (best >= 0 && bl > 0.45) { const b = X.bulbs[best]; f0.pos.set(b.p.x, b.p.y - 0.05, 0.55); f0.color = b.col; f0.I = Math.max(1e-4, bl * 0.28 + (X.white[best] || 0) * 0.9); } else f0.I = 1e-4;
+    for (let k = 1; k < X.fix.length; k++) X.fix[k].I = Math.max(1e-4, mean * 0.7);
     fx.hum(clamp(mean * 2.2, 0, 1));
     // ---- 道具
-    placeRecorder(); placeBoxes();
+    placeRecorder(); placeBoxes(); placeClip();
+    cfg.fillIn = lerp(0.17, 0.04, clamp(gm, 0, 1)); cfg.fillOut = 0.22;
     if (S.recLed) { W.led += ((W.recording || W.recAt === 'table' && W.recOn ? 1 : 0) - W.led) * Math.min(1, dt * 12); S.recLed.material.emissiveIntensity = W.led * 6; }
     fx.hiss(W.recAt === 'mike' || W.recording ? 1 : 0);
     waveTick(dt);
@@ -364,11 +470,12 @@ function level(api, M) {
     L.cp = cp || cfg.firstCp; cp = L.cp;
     mike.release(); joyce.release(); mike.overlay(null); joyce.overlay(null);
     mike.show(true); joyce.show(true);
-    L.mode = 'walk'; L.camMode = 'tp'; L.canMove = false; L.ply.camCur = null; L.customCam = null; L.noRun = false;
+    L.mode = 'walk'; L.camMode = 'cine'; L.shots = null; L.ply.camCur = null; L.customCam = null; L.noRun = false; L.canMove = false;
+    api.camera.position.set(2.6, 1.5, 4.3); api.camera.up.set(0, 1, 0); api.camera.lookAt(2.4, 1.3, 0.5);
     S.wallU.uBulge.value.w = 0; S.wallU.uRipple.value.w = 0; S.wallU.uBlot.value.w = 0;
-    X.white.fill(0); W.hl = -1; rhythmOn = false;
+    X.white.fill(0); W.hl = -1; rhythmOn = false; clip.visible = false;
     S.volCar.visible = isM6 && cp === 'door'; S.volCar.position.x = 8.5; S.volCar.userData.tail.emissiveIntensity = 0; S.volCar.userData.head.emissiveIntensity = 0;
-    S.lantern.visible = isM6 && cp === 'door'; S.lantern.position.set(5.5, 0.9, 22.6);
+    S.lantern.visible = isM6 && cp === 'door'; S.lantern.position.set(5.5, 0.9, 17.6);
     S.joyceCar.userData.head.emissiveIntensity = 0; S.joyceCar.userData.tail.emissiveIntensity = 0;
     if (S.toggle) S.toggle.position.y = isM6 ? 1.235 : 1.205;
     rd.classList.remove('on'); rh.classList.remove('on'); waveOn(false, ''); rainx.style.opacity = '0';
@@ -392,9 +499,9 @@ function level(api, M) {
     } else {
       W.boxAt = 'table'; W.placed = { X: true, Y: true, Z: true }; W.looseFixed = true; W.chairAt = 'moved'; looseBulb(false); resetSheets(true);
       lights('dark', 50); W.gm = 0.045; W.recAt = 'table'; W.recOn = true;
-      if (cp === 'ask' || cp === 'run') { mike.place(1.0, 1.25, Math.PI); joyce.place(1.75, 1.42, Math.PI * 1.08); }
+      if (cp === 'ask' || cp === 'run') { mike.place(1.55, 1.34, Math.PI); joyce.place(1.0, 1.33, Math.PI * 0.95); }
       if (cp === 'run') W.rhythmOk = true;
-      if (cp === 'escape') { W.rhythmOk = true; W.quake = true; mike.place(1.15, 1.35, Math.PI * 0.9); joyce.place(1.75, 1.45, Math.PI * 0.8); S.cup.rotation.set(Math.PI / 2, 0.4, 0); S.cup.position.set(0.3, 0.6, 0.62); W.cupDown = true; }
+      if (cp === 'escape') { W.rhythmOk = true; W.quake = true; mike.place(1.55, 1.34, Math.PI * 0.9); joyce.place(1.0, 1.33, Math.PI * 0.8); S.cup.rotation.set(Math.PI / 2, 0.4, 0); S.cup.position.set(0.3, 0.6, 0.62); W.cupDown = true; }
       if (cp === 'porch') { W.sd = 1; W.recAt = 'mike'; W.outside = true; lights('lit', 50); W.gm = 1; mike.place(10.45, 3.25, Math.PI / 2); joyce.place(10.95, 3.95, -Math.PI / 2); }
     }
     placeChair(); placeRecorder(); placeBoxes();
@@ -413,11 +520,23 @@ function level(api, M) {
   }
   async function boot(card) {
     au().fade('rain', 0.22, 2); au().fade('hvac', 0.06, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3);
+    L.m6.evlog('boot ' + L.phase);
+    L.fade(true, 0); await L.lmReady; L.m6.evlog('lmReady'); L.m6.solidH();
+    // 黑场里先把几个主要方向都画一遍：第一次画到的东西（贴图上传、阴影、程序变体）都在黑场里付掉，淡入后不再卡
+    {
+      const cam = api.camera, cm = L.camMode, shots = L.shots; L.camMode = 'cine'; L.shots = null;
+      const views = [[2.35, 1.5, 4.25, 4.4, 1.25, 6.1], [4.3, 1.52, 5.35, 6.8, 1.0, 17.8], [2.55, 1.45, 4.2, 2.55, 1.55, 0], [2.6, 1.3, 0.7, 2.6, 1.0, 5.5],
+        [5.6, 1.6, 1.4, 9.0, 1.0, 4.0], [7.6, 1.5, 4.8, 5.5, 1.0, 0.5], [1.0, 1.5, 3.0, -1.5, 1.0, 4.8], [13.1, 1.32, 5.7, 10.2, 1.35, 3.55]];
+      for (const v of views) { cam.position.set(v[0], v[1], v[2]); cam.up.set(0, 1, 0); cam.lookAt(v[3], v[4], v[5]); cam.fov = fovOf(24); cam.updateProjectionMatrix(); await L.wait(0.2); }
+      L.camMode = cm; L.shots = shots;
+      cam.position.set(2.6, 1.5, 4.3); cam.lookAt(2.4, 1.3, 0.5);
+    }
+    // 再画一秒多，阴影图 / 后期都稳定下来
+    await L.wait(1.0); L.m6.evlog('prerender');
     if (card) { L.card(...card); setTimeout(() => L.cardOff(), 4200); }
-    L.fade(false, 1400);
+    L.fade(false, 1400); L.m6.evlog('fade in');
   }
-  const ctrl = (yaw) => { L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null; L.customCam = null; if (yaw != null) state.yaw = yaw; state.pitch = -0.12; };
+  const ctrl = (yaw) => { L.canMove = true; L.mode = 'walk'; L.camMode = 'custom'; L.customCam = tpCam; tp.cur = null; if (yaw != null) state.yaw = yaw; state.pitch = -0.12; };
   const yawTo = (a, x, z) => Math.atan2(-(x - a.pos.x), -(z - a.pos.z));
 
   // ---- 1. 玄关（混合）
@@ -436,17 +555,17 @@ function level(api, M) {
       await mike.walkTo(4.47, 6.6, 1.15);
       L.captionOff();
       // 门闭合前：街对面最后一队志愿者把灯收进车
-      await L.shot({ pos: V(4.3, 1.52, 5.35), look: V(6.8, 1.0, 22.5), mm: 45, dur: 0.1, ap: 0.4, focus: 17 });
+      await L.shot({ pos: V(5.25, 1.62, 7.95), look: V(7.2, 1.0, 18.0), mm: 40, dur: 0.1, ap: 0.3, focus: 10.5 });
       S.volCar.userData.tail.emissiveIntensity = 2.5; S.volCar.userData.head.emissiveIntensity = 3;
-      await L.tween(2.2, k => { S.lantern.position.set(lerp(5.5, 7.6, k), 0.9 + Math.sin(k * 14) * 0.05, lerp(22.6, 23.2, k)); });
+      await L.tween(2.2, k => { S.lantern.position.set(lerp(5.5, 7.6, k), 0.9 + Math.sin(k * 14) * 0.05, lerp(17.6, 18.2, k)); });
       S.lantern.visible = false; au().ev.carDoor(); await L.wait(0.5); au().ev.engineStart && au().ev.engineStart();
       bg(L.tween(3.5, k => { S.volCar.position.x = lerp(8.5, 30, k * k); }, x => x));
       await mike.walkTo(4.47, 5.35, 1.1);
       // 落到肩后
-      await L.shot({ pos: off(mike, 0.32, 0.12, 0.75), look: head(joyce), mm: 40, dur: 0.1, ap: 0.4 });
+      await L.shot({ pos: V(2.75, 1.5, 3.75), look: () => mike.head(V()).lerp(joyce.head(V()), 0.5), mm: 38, dur: 0.1, ap: 0.3 });
       au().ev.doorShut(); bg(L.tween(0.7, k => { W.door = 1 - k; }));
       await L.say('麦克', '白天他们沿小溪找出两公里。回来的人都说没见着他。');
-      await L.shot({ pos: off(joyce, 0.4, 0.06, -0.62), look: head(mike), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: () => joyce.head(V()).add(V(-0.3, 0.28, -0.42)), look: head(mike), mm: 45, dur: 0.1, ap: 0.5 });
       await L.say('乔伊斯', '回来的人没见着。下午两点十六，我在这面墙听见他说‘妈’。');
     });
     S.volCar.visible = false;
@@ -466,9 +585,9 @@ function level(api, M) {
       await L.shot({ pos: V(6.75, 0.8, 3.05), pos2: V(1.25, 0.62, 1.55), look: V(6.22, 0.48, 3.9), look2: V(0.92, 0.07, 0.26), mm: 28, mm2: 40, dur: 5.0, ap: 0.3, ap2: 0.9, focus: 1.4, focus2: 1.35 });
       await L.shot({ pos: V(1.35, 0.32, 0.95), look: V(0.92, 0.07, 0.26), mm: 60, dur: 1.4, ap: 1.4, focus: 0.82 });
       mike.place(mike.pos.x, mike.pos.z); mike.face(joyce.pos.x, joyce.pos.z);
-      await L.shot({ pos: off(mike, 0.36, 0.08, 0.6), look: head(joyce), mm: 45, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: V(6.0, 1.42, 2.15), look: head(mike), mm: 45, dur: 0.1, ap: 0.5 });
       await L.say('麦克', '我们昨晚给警局打电话之前也听到过。有可能是电话线。');
-      await L.shot({ pos: off(joyce, -0.4, 0.05, 0.6), look: head(mike), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: V(7.05, 1.42, 2.2), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
       await L.say('乔伊斯', '所以我想再听一次。你站过来。');
     });
     go(joyce, 1.55, 1.55, 1.2).then(() => joyce.face(0.6, 0.2));
@@ -503,11 +622,12 @@ function level(api, M) {
     L.clearInteract(); L.objective(''); await L.wait(0.6);
     await L.cine(async () => {
       // 横移贴墙中景 → 录音机特写；乔伊斯伸手摸墙
-      mike.place(1.0, 1.25); mike.faceYaw(Math.PI);
-      joyce.place(0.7, 1.55); joyce.face(0.62, 0.0);
+      mike.place(1.12, 1.38); mike.faceYaw(Math.PI);
+      joyce.place(0.72, 1.3); joyce.face(0.4, 0.1);
       await L.shot({ pos: V(2.35, 1.35, 1.75), pos2: V(1.95, 1.3, 1.55), look: V(0.75, 1.25, 0.2), mm: 35, dur: 2.0, ap: 0.4 });
       joyce.play('opendoor'); await L.wait(1.1);
-      await L.shot({ pos: () => mike.head(V()).add(V(0.35, -0.35, -0.25)), look: () => S.recorder.getWorldPosition(V()), mm: 70, dur: 0.1, ap: 1.4 });
+      // 录音机特写：拿在麦克手里，红键 + 转着的磁带
+      await L.shot({ pos: V(1.62, 1.22, 0.95), look: () => S.recorder.getWorldPosition(V()).add(V(0, 0.05, 0)), mm: 35, dur: 0.1, ap: 0.45 });
       fx.scrape(0.6); sig = 0.7;
       await L.say('麦克', '就在这儿。离开这块墙就听不见。');
       await L.shot({ pos: V(1.6, 1.45, 2.0), look: () => joyce.head(V()), mm: 50, dur: 0.1, ap: 0.6 });
@@ -530,9 +650,9 @@ function level(api, M) {
       // 桌面俯拍：乔伊斯把一叠手写字母依次摊开，镜头升到两人同框
       const shs = ['X', 'Y', 'Z'].map(c => S.letters[c]);
       shs.forEach(m => { m.position.set(2.4, 0.432, 1.75); });
-      await L.shot({ pos: V(2.4, 1.72, 2.08), look: V(2.4, 0.42, 1.74), mm: 30, dur: 0.6, ap: 0.2 });
+      await L.shot({ pos: V(2.4, 1.95, 2.18), look: V(2.4, 0.42, 1.74), mm: 30, dur: 0.6, ap: 0.2 });
       for (let k = 0; k < 3; k++) { fx.slide(); const m = shs[k], tx = 2.08 + k * 0.32; await L.tween(0.45, e => { m.position.x = lerp(2.4, tx, e); m.position.z = lerp(1.75, 1.74 + (k - 1) * 0.04, e); m.position.y = 0.432 + k * 0.002; m.rotation.z = 0.12 * (k - 1) * e; }); }
-      await L.shot({ pos: V(2.4, 1.72, 2.08), pos2: V(3.55, 1.55, 3.35), look: V(2.4, 0.42, 1.74), look2: () => mike.head(V()).lerp(joyce.head(V()), 0.5), mm: 30, dur: 2.4, ap: 0.3 });
+      await L.shot({ pos: V(2.4, 1.95, 2.18), pos2: V(3.55, 1.55, 3.35), look: V(2.4, 0.42, 1.74), look2: () => mike.head(V()).lerp(joyce.head(V()), 0.5), mm: 30, dur: 2.4, ap: 0.3 });
     });
     ctrl(yawTo(mike, 4.0, 0.2));
     const obj = () => L.objective(`贴好最后三张字母（R–Z 那一行的空位）${['X', 'Y', 'Z'].map(c => (W.placed[c] ? '✓' : '·') + c).join(' ')}<br>${W.looseFixed ? '✓' : '·'} 把松脱的那颗灯扣回金属环`);
@@ -562,7 +682,7 @@ function level(api, M) {
       if (!W.looseFixed) { const b = X.bulbs[X.loose], d = Math.hypot(mike.pos.x - b.p.x, mike.pos.z); if (d < bd) { bd = d; hi = X.loose; } }
       W.hl = hi;
     };
-    go(joyce, 1.75, 1.45, 1.0).then(() => joyce.face(2.6, 0.0));
+    go(joyce, 1.62, 1.36, 1.0).then(() => joyce.face(2.6, 0.0));
     await L.until(() => W.placed.X && W.placed.Y && W.placed.Z && W.looseFixed);
     L.m6.updateExtra = null; W.hl = -1;
     L.clearInteract(); L.objective('');
@@ -570,19 +690,19 @@ function level(api, M) {
     // 椅子
     L.objective('帮乔伊斯挪开堵着侧门的椅子（厨房）');
     go(joyce, 8.05, 3.35, 1.25).then(() => { joyce.face(8.55, 3.98); joyce.play('opendoor'); });
-    L.addInteract({ pos: V(8.55, 0.6, 3.98), r: 1.45, cone: 1.2, label: '扶住椅子另一头', on: () => W.chairAt === 'door' && joyce.pos.distanceTo(V(8.05, 0, 3.35)) < 0.5, use: () => { W.chairAt = 'moving'; } });
+    L.addInteract({ pos: V(8.55, 0.6, 3.98), r: 1.45, cone: 1.2, label: '扶住椅子另一头', on: () => W.chairAt === 'door', use: () => { W.chairAt = 'moving'; } });
     await L.until(() => W.chairAt === 'moving');
     L.clearInteract(); L.objective('');
     await L.cine(async () => {
       mike.place(8.75, 4.36); mike.face(8.55, 3.98); joyce.place(8.05, 3.35); joyce.face(8.55, 3.98);
-      await L.shot({ pos: V(6.3, 1.6, 2.4), look: V(8.5, 0.7, 4.2), mm: 30, dur: 0.1, ap: 0.3 });
+      await L.shot({ pos: V(7.6, 1.7, 2.7), look: V(8.4, 0.65, 4.25), mm: 30, dur: 0.1, ap: 0.3 });
       au().ev.drag(); fx.slide();
       const c = S.sideChair;
       const mv = L.tween(1.8, e => { c.position.set(lerp(8.55, 8.12, e), 0, lerp(3.98, 5.06, e)); c.rotation.y = lerp(-2.2, -0.3, e); });
-      joyce.walkTo(8.15, 4.5, 0.62);
+      joyce.walkPath([[8.3, 3.5], [8.3, 4.2]], 0.62);
       await L.say('乔伊斯', '好。椅子往里推。要出去，走侧门近。');
       await mv; W.chairAt = 'moved';
-      await L.shot({ pos: off(mike, -0.35, 0.05, 0.7), pos2: off(mike, -0.4, 0.05, 0.85), look: head(mike), mm: 45, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: V(7.45, 1.5, 3.15), look: head(mike), mm: 45, dur: 0.1, ap: 0.5 });
       mike.face(joyce.pos.x, joyce.pos.z);
       await L.say('麦克', '昨晚打地下城，他跟我约了一个信号。我想用那个。');
     });
@@ -609,16 +729,16 @@ function level(api, M) {
       // 乔伊斯摁下录音，红灯亮起，放到窗边侧桌上
       await joyce.walkPath(route(joyce.pos, { x: 0.82, z: 1.2 }), 1.0);
       joyce.face(0.36, 0.74);
-      await L.shot({ pos: V(1.25, 1.05, 1.7), look: V(0.38, 0.62, 0.78), mm: 45, dur: 0.1, ap: 0.8 });
+      await L.shot({ pos: V(1.16, 0.98, 0.5), look: V(0.38, 0.62, 0.8), mm: 40, dur: 0.1, ap: 0.6 });
       au().ev.recorder(true); W.recOn = true; W.recording = 'table';
       joyce.play('pickup'); await L.wait(0.9); W.recAt = 'table'; W.recording = null;
       await L.wait(0.6);
-      mike.walkPath(route(mike.pos, { x: 1.0, z: 1.25 }), 1.1).then(() => mike.faceYaw(Math.PI));
-      joyce.walkTo(1.75, 1.42, 0.8).then(() => joyce.faceYaw(Math.PI * 1.08));
-      await L.shot({ pos: V(2.6, 1.3, 3.2), look: V(1.4, 1.3, 1.0), mm: 32, dur: 2.6, ap: 0.3 });
-      // 她要开口，又把话咽了回去，等麦克准备好
+      mike.walkPath(route(mike.pos, { x: 1.55, z: 1.34 }), 1.1).then(() => mike.faceYaw(Math.PI));
+      joyce.walkPath(route(joyce.pos, { x: 1.0, z: 1.33 }), 0.8).then(() => joyce.faceYaw(Math.PI * 0.95));
+      await L.shot({ pos: V(2.6, 1.3, 3.2), look: V(1.3, 1.3, 1.0), mm: 32, dur: 2.6, ap: 0.3 });
+      // 她要开口，又把话咽了回去，等麦克准备好；两人各挪半步，给侧门让出直路 —— 缓推至两人侧脸
       await L.until(() => !mike.want && !joyce.want);
-      await L.shot({ pos: V(2.4, 1.42, 2.6), pos2: V(2.15, 1.42, 2.3), look: () => joyce.head(V()).lerp(mike.head(V()), 0.5), mm: 40, mm2: 50, dur: 0.1, ap: 0.6 });
+      bg(L.shot({ pos: V(2.62, 1.36, 1.28), pos2: V(2.3, 1.36, 1.28), look: () => joyce.head(V()).lerp(mike.head(V()), 0.45), mm: 40, mm2: 50, dur: 6.5, ap: 0.5, ap2: 0.8 }));
       await L.wait(1.0);
       await L.say('乔伊斯', '好。你问。别先告诉我他该怎么答。');
       await L.say('麦克', '他知道。那是他想出来的。');
@@ -656,22 +776,24 @@ function level(api, M) {
   // ---- 1. 问暗号（混合）
   async function m7ask() {
     L.phase = 'm07-1';
-    mike.faceYaw(Math.PI); joyce.faceYaw(Math.PI * 1.08);
+    mike.faceYaw(Math.PI); joyce.faceYaw(Math.PI * 0.95);
     await boot(['第二幕 · 灯墙', 'RUN', '拜尔斯家 · 11 月 7 日（一）18:35']);
     waveOn(true, '录音中 · 侧桌');
+    const nb = X.bulbs[bulbOf(nearCh())].p;
     await L.cine(async () => {
-      await L.shot({ pos: off(mike, 0.42, -0.02, 0.18), pos2: off(mike, 0.5, 0.0, 0.3), look: head(mike), look2: V(HOT.x, HOT.y + 0.15, 0), mm: 45, mm2: 32, dur: 3.2, ap: 0.6, ap2: 0.2, focus2: 1.6 });
+      // 麦克右侧近景，沿他的视线滑到灯墙
+      await L.shot({ pos: off(mike, 0.46, 0.0, -0.04), pos2: off(mike, 0.42, 0.06, 0.3), look: head(mike), look2: nb.clone().add(V(0, -0.05, 0)), mm: 45, mm2: 35, dur: 3.2, ap: 0.6, ap2: 0.25, focus2: 1.5 });
       await L.say('麦克', '威尔？轮到你守门的时候，我怎么知道门后是你？');
       // 乔伊斯抬到半途的手停住；整排灯先灭
       joyce.play('opendoor'); await L.wait(0.35); joyce.release();
       W.xprog = 'off'; W.gmT = 0.03; fx.tick(0.4); await L.wait(0.9);
       lights('manual');
-      await L.shot({ pos: V(1.45, 1.42, 1.65), look: V(HOT.x, HOT.y + 0.12, 0), mm: 50, dur: 0.1, ap: 0.5, focus: 1.75 });
+      await L.shot({ pos: V(2.1, 1.34, 1.22), look: nb.clone().add(V(0, -0.08, 0)), mm: 50, dur: 0.1, ap: 0.5, focus: 1.35 });
       await rhythmFlash();
       await L.say('乔伊斯（极轻）', '他在回答吗？');
     });
     // 玩家确认三次闪光的长短（跟着节奏按）
-    custom(() => mike.head(V()).add(V(0.36, 0.06, 0.42)), yawTo({ pos: V(1.4, 0, 1.6) }, HOT.x, 0.0), -0.12, { mm: 34, yr: 0.5, pr: 0.25, focus: 1.8 });
+    custom(() => mike.head(V()).add(V(0.3, 0.1, 0.45)), yawTo({ pos: V(1.85, 0, 1.79) }, nb.x, 0.0), -0.05, { mm: 34, yr: 0.5, pr: 0.25, focus: 1.7 });
     L.mode = 'seated';
     L.objective('跟着灯的节奏在掌心按一遍<br><span style="font-size:12px;color:#9fb0aa">按住 E：短、短、长</span>');
     L.hint('E 短按 = 短闪 · E 按住 = 长闪');
@@ -691,13 +813,15 @@ function level(api, M) {
     await L.wait(0.6); rh.classList.remove('on');
     W.rhythmOk = true;
     await L.cine(async () => {
-      await L.shot({ pos: off(mike, 0.36, 0.0, -0.55), look: head(mike), mm: 50, dur: 0.1, ap: 0.6 });
+      await L.shot({ pos: off(mike, 0.25, 0.08, -0.72), look: head(mike), mm: 40, dur: 0.1, ap: 0.5 });
       await L.say('麦克', '两短一长。我没把它教给别人。真的是他。');
     });
   }
+  // 离麦克最近的那颗字母灯
+  function nearCh() { const h = mike.head(V()); let best = 'R', bd = 1e9; for (const ch of Object.keys(X.letterBulb)) { const p = X.bulbs[X.letterBulb[ch]].p, d = (p.x - h.x) ** 2 + (p.y - h.y) ** 2; if (d < bd) { bd = d; best = ch; } } return best; }
   async function rhythmFlash() {
-    // 最靠近麦克的那颗（R 上面）：快闪两次，第三次亮得更久；录音预览同步标三个声纹
-    const i = bulbOf('R');
+    // 最靠近麦克的那颗：快闪两次，第三次亮得更久；录音预览同步标三个声纹
+    const i = bulbOf(nearCh());
     await L.wait(0.5);
     for (const d of [0.16, 0.16, 0.62]) { X.target[i] = 1; W.mark = 1; sig = 0.85; fx.tick(1.2); await L.wait(d); X.target[i] = 0; W.mark = 0; await L.wait(0.28); }
   }
@@ -706,11 +830,10 @@ function level(api, M) {
   async function m7run() {
     L.phase = 'm07-2';
     if (L.cp === 'run') { await boot(null); waveOn(true, '录音中 · 侧桌'); lights('manual'); }
-    W.xprog = 'off'; W.gmT = 0.03;
-    // 灯墙正拍 → 手持感中景
+    lights('manual'); X.target.fill(0); W.gmT = 0.03;
     await L.cine(async () => {
       await L.shot({ pos: V(2.55, 1.6, 3.9), look: V(2.55, 1.6, 0), mm: 28, dur: 1.4, ap: 0.1 });
-      joyce.walkTo(1.56, 1.37, 0.6).then(() => { joyce.face(1.4, 0.0); joyce.play('opendoor'); });
+      joyce.walkTo(0.88, 1.2, 0.6).then(() => { joyce.face(0.6, 0.0); joyce.play('opendoor'); });
       await L.wait(0.6);
     });
     rd.classList.add('on'); const slots = rd.querySelectorAll('i');
@@ -759,18 +882,19 @@ function level(api, M) {
       S.wallU.uRipple.value.w = 0;
       await L.wait(0.5);
       W.quake = true;
-      await L.shot({ pos: off(joyce, 0.45, 0.05, 0.62), look: () => mike.head(V()), mm: 45, dur: 0.1, ap: 0.5 });
+      mike.face(joyce.pos.x, joyce.pos.z); joyce.face(mike.pos.x, mike.pos.z);
+      await L.shot({ pos: () => joyce.head(V()).add(V(-0.45, 0.1, 0.2)), look: () => mike.head(V()), mm: 45, dur: 0.1, ap: 0.5 });
       await L.say('麦克', 'R、U、N。跑！');
-      await L.shot({ pos: off(mike, -0.35, 0.05, 0.6), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: () => mike.head(V()).add(V(0.45, 0.1, 0.15)), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
       await L.say('乔伊斯', '他还在那边！');
-      await L.shot({ pos: off(joyce, 0.45, 0.05, 0.62), look: head(mike), mm: 45, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: () => joyce.head(V()).add(V(-0.45, 0.1, 0.2)), look: head(mike), mm: 45, dur: 0.1, ap: 0.5 });
       await L.say('麦克', '他要我们先出去！');
     });
     rd.classList.remove('on');
   }
   function bulge() {
     const u = SLOT.U, b = S.wallU.uBulge.value;
-    bg(L.tween(2.2, e => { const k = e < 0.25 ? e / 0.25 : 1 - (e - 0.25) / 0.75; b.set(u.x + 0.1 + Math.sin(e * 9) * 0.03, u.y + 0.16, 0.45, 0.1 * Math.max(0, k) * (1 + Math.sin(e * 23) * 0.12)); L.shake = Math.max(L.shake, 0.012 * k); }, x => x).then(() => { b.w = 0; }));
+    bg(L.tween(2.2, e => { const k = e < 0.25 ? e / 0.25 : 1 - (e - 0.25) / 0.75; b.set(u.x + 0.1 + Math.sin(e * 9) * 0.03, u.y + 0.16, 0.42, 0.14 * Math.max(0, k) * (1 + Math.sin(e * 23) * 0.12)); L.shake = Math.max(L.shake, 0.012 * k); }, x => x).then(() => { b.w = 0; }));
   }
 
   // ---- 3. 撤离（可玩）
@@ -805,7 +929,7 @@ function level(api, M) {
       if (W.recAt === 'table' && !warned && (mike.pos.x > 3.6 || L.t - t0 > 6)) { warned = true; L.sayBg('乔伊斯', '录音机！在桌上！'); setTimeout(() => { if (L.phase === 'm07-3') L.sayBg('麦克', '拿它就走，别回灯墙那边！'); }, 2300); }
       if (W.recAt === 'table' && mike.pos.x > 5.4 && !grabbed && joyceState !== 'out') {
         grabbed = true; joyceState = 'fetch';
-        go(joyce, 0.85, 1.25, 1.7).then(async () => { joyce.face(0.36, 0.74); joyce.play('pickup'); await L.wait(0.7); W.recAt = 'joyce'; W.recOn = false; return go(joyce, 8.45, 3.6, 1.7); }).then(() => { joyceState = 'atDoor'; joyce.face(mike.pos.x, mike.pos.z); }).catch(() => {});
+        go(joyce, 0.85, 1.25, 1.7).then(async () => { joyce.face(0.36, 0.74); joyce.play('pickup'); await L.wait(0.7); if (W.recAt === 'table') { W.recAt = 'joyce'; W.recOn = false; } return go(joyce, 8.45, 3.6, 1.7); }).then(() => { joyceState = 'atDoor'; joyce.face(mike.pos.x, mike.pos.z); }).catch(() => {});
       }
       // 别回灯墙那边
       if (mike.pos.z < 0.85 && mike.pos.x < 5 && mike.pos.x > 1.3 && !W.said.wall) { W.said.wall = true; L.sayBg('乔伊斯', '别靠墙！'); }
@@ -845,12 +969,17 @@ function level(api, M) {
     await L.cine(async () => {
       if (W.recAt !== 'mike') { W.recAt = 'mike'; }
       mike.place(10.45, 3.25); mike.face(10.95, 3.95); joyce.place(10.95, 3.95); joyce.face(10.45, 3.25);
+      S.scene.updateMatrixWorld(); placeRecorder();
       // 廊外两人中景，固定位置看屋里灯
       await L.shot({ pos: V(13.1, 1.32, 5.7), look: V(10.2, 1.35, 3.55), mm: 32, dur: 3.0, ap: 0.25 });
       au().fade('rain', 0.4, 1.5);
       await L.wait(0.6);
       // 乔伊斯抖了一下沾雨的电线扣，攥住让手停下来
-      await L.shot({ pos: off(joyce, -0.5, -0.3, 0.55), look: () => joyce.head(V()).add(V(0, -0.45, 0)), mm: 50, dur: 1.6, ap: 0.8 });
+      clip.visible = true; placeClip();
+      joyce.lookAt(() => clip.getWorldPosition(V()), { hold: 2.2 });
+      await L.shot({ pos: V(12.3, 1.35, 4.6), look: () => clip.getWorldPosition(V()).add(V(0, 0.15, 0)), mm: 45, dur: 1.2, ap: 0.3 });
+      L.tween(0.5, e => { clip.userData.rz = Math.sin(e * 30) * 0.25 * (1 - e); }).catch(() => {});
+      await L.wait(0.9);
       // 麦克把录音机倒回一小截，放出一组能数清长短的杂响
       await L.shot({ pos: off(mike, 0.45, -0.1, 0.4), look: () => S.recorder.getWorldPosition(V()), mm: 60, dur: 0.1, ap: 1.2 });
       waveOn(true, '回放');
@@ -860,15 +989,15 @@ function level(api, M) {
       await L.shot({ pos: V(12.4, 1.45, 4.6), look: () => mike.head(V()).lerp(joyce.head(V()), 0.5), mm: 40, dur: 0.1, ap: 0.4 });
       await L.wait(0.9);
       await L.say('麦克', '他刚才有话只能说一次。他用那一次叫我们出去。');
-      await L.shot({ pos: off(mike, 0.35, 0.05, 0.65), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: V(10.33, 1.45, 2.72), look: head(joyce), mm: 45, dur: 0.1, ap: 0.4 });
       await L.say('乔伊斯', '我现在去找霍普。我想听他对着这段录音说，那是风。');
-      await L.shot({ pos: off(joyce, -0.35, 0.05, 0.65), look: head(mike), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot({ pos: V(11.1, 1.6, 4.5), look: head(mike), mm: 45, dur: 0.1, ap: 0.4 });
       await L.say('麦克', '我和你去。');
       waveOn(false);
       // 乔伊斯走向外面停着的车，手在兜里握紧钥匙
       joyce.walkPath([[11.2, 3.5], [11.8, 3.5], [12.4, 2.6]], 1.25);
       setTimeout(() => { if (L.phase === 'm07-4') mike.walkPath([[11.1, 3.5], [11.8, 3.5], [12.2, 4.6]], 1.15); }, 700);
-      await L.shot({ pos: V(10.0, 1.55, 3.3), look: V(13.4, 1.0, 2.6), mm: 30, dur: 3.2, ap: 0.2 });
+      await L.shot({ pos: V(10.0, 1.55, 3.3), look: V(12.55, 1.1, 2.95), mm: 30, dur: 3.2, ap: 0.2 });
       au().ev.keys(0.6); au().ev.carDoor();
       S.joyceCar.userData.head.emissiveIntensity = 3; S.joyceCar.userData.tail.emissiveIntensity = 2;
       await L.wait(0.6);

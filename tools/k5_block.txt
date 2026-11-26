@@ -1,0 +1,41 @@
+// ---------------------------------------------------------------- 1978 K5 Blazer（Blender 建模：tools/blender/build_police_car.py → assets/models/vehicles/k5_*.glb）
+//   模块载入时把两个版本（霍金斯警局 / 州警）下载好，makePoliceCar() 同步克隆；下载失败时退回程序化的方块车（makePoliceCarProc）
+//   节点：body / door（铰链在前）/ doorGlass（挂到 door 下，摇车窗 = 藏它）/ wheelFD wheelFP wheelRD wheelRP / wiperA wiperB
+const K5 = {};
+await Promise.all([['hawkins', './assets/models/vehicles/k5_police.glb'], ['state', './assets/models/vehicles/k5_state.glb']].map(([k, url]) =>
+  new GLTFLoader().loadAsync(url).then(g => { K5[k] = g.scene; }).catch(e => console.warn('k5 load failed', url, e))));
+const K5_GLASS = 0x0a0e10;   // 关卡脚本按这个颜色找车窗（m08 / m09 的 setGlass、hollowCar）
+function makeK5(variant) {
+  const src = K5[variant] || K5.hawkins; if (!src) return null;
+  const g = new THREE.Group(); const car = src.clone(true); g.add(car);
+  const mats = new Map();
+  const glass = new THREE.MeshStandardMaterial({ color: K5_GLASS, roughness: 0.03, metalness: 0.5, envMapIntensity: 1.8, transparent: true, opacity: 0.55, depthWrite: false });
+  car.traverse(o => {
+    if (!o.isMesh) return;
+    const m0 = o.material, n = (m0 && m0.name) || '';
+    if (n.startsWith('glass')) { o.material = glass; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; return; }
+    let m = mats.get(m0); if (!m) { m = m0.clone(); mats.set(m0, m); }
+    o.material = m; o.castShadow = true; o.receiveShadow = true;
+  });
+  const byName = n => { for (const m of mats.values()) if (m.name === n || m.name.startsWith(n + '.')) return m; return null; };
+  const em = (n, hex, I) => { const m = byName(n); if (m) { m.emissive = new THREE.Color(hex); m.emissiveIntensity = I; return m; } return new THREE.MeshStandardMaterial({ emissive: hex, emissiveIntensity: I }); };
+  const headM = em('head', 0xfff1d6, 0), tailM = em('tail', 0xff1a0a, 0);
+  const redM = em('lbRed', 0xff1010, 0.15), bluM = em('lbBlue', variant === 'state' ? 0xff1010 : 0x1030ff, 0.15);
+  em('amber', 0xff8a10, 0);
+  g.updateMatrixWorld(true);
+  const door = car.getObjectByName('door'), dg = car.getObjectByName('doorGlass');
+  if (door && dg) door.attach(dg);
+  // 雨刮：关卡脚本写 w.rotation.z 让它摆 —— 套一层转轴沿挡风玻璃法线的支点（玻璃后仰约 34°），rotation.z = -0.2 是停放位置
+  const tilt = -Math.atan2(0.56, 0.83);
+  const wipers = ['wiperA', 'wiperB'].map(n => {
+    const w = car.getObjectByName(n), piv = new THREE.Group(); if (!w) return piv;
+    piv.position.copy(w.position); piv.rotation.set(tilt, 0, -0.2); car.add(piv); piv.updateMatrixWorld(true); piv.attach(w);
+    return piv;
+  });
+  const heads = [-0.76, 0.76].map(x => { const o = new THREE.Object3D(); o.position.set(x, 0.85, 2.38); g.add(o); return o; });
+  g.userData = { glb: true, variant, headM, tailM, heads, redM, bluM, door, wipers, winL: dg ? [dg] : [], doorSign: 1,
+    seatL: V3(-0.42, 0.88, -0.05), front: V3(0, 0.9, 2.45) };
+  return g;
+}
+export function makePoliceCar(opts = {}) { return makeK5(opts.variant || 'hawkins') || makePoliceCarProc(); }
+

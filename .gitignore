@@ -17,3 +17,17 @@ tools/blender/*_bake_in/
 web/assets/_cmp/
 
 __pycache__/
+
+# test run artifacts (screenshots, logs, probe dirs)
+web/_amb/
+web/_chase/
+web/_fail/
+web/_run/
+web/_tk/
+web/_door_log.txt
+web/_run_log.txt
+/base_*.png
+/inf_*.png
+/phone_shot*.png
+/wp_*.png
+*.bak

@@ -1,0 +1,20 @@
+载具模型来源与授权（本项目开源、非商用）
+
+k5_police.glb / k5_state.glb
+  原模型："1978 Chevrolet Blazer K5 Cheyenne" by ddiaz-design
+  https://sketchfab.com/3d-models/1978-chevrolet-blazer-k5-cheyenne-419524234c7043679abbb9bf6eb0f869
+  授权：CC BY-NC-SA 4.0  http://creativecommons.org/licenses/by-nc-sa/4.0/
+  改动：重新涂装（霍金斯警局 / 州警）、加车顶警灯、门上警徽和字样、拆出驾驶门 / 车窗 / 车轮（tools/blender/import_vehicles.py）
+  按 SA 条款，这两个改动后的模型同样以 CC BY-NC-SA 4.0 发布。
+
+bmx.glb
+  原模型："BMX" by stealth86
+  https://sketchfab.com/3d-models/bmx-c11f877c565e487b8213b4a49708f727
+  授权：CC BY 4.0  http://creativecommons.org/licenses/by/4.0/
+  改动：缩放到 20 寸、减面、拆出前叉 / 车轮 / 曲柄、车架改色、加车灯和车铃
+
+vandura.glb
+  原模型："GMC Vandura1976 Van" by bunnyuwuj
+  https://sketchfab.com/3d-models/gmc-vandura1976-van-40cf97bc0f7d4bdb8135c4e9d2264923
+  授权：CC BY 4.0  http://creativecommons.org/licenses/by/4.0/
+  改动：减面（43 万 → 10.5 万三角形）、拆出车轮、车头灯 / 尾灯分开

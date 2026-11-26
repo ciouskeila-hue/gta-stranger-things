@@ -48,7 +48,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(700); s = await st();
   console.log('fail', JSON.stringify({ why: s.why, key: s.key, uFail: s.uFail, last: s.last }));
   await shot('任务失败（第 1 次）');
-  const passFail = !!seenFail && /截住/.test(s.why || '') && !s.key && s.uFail > 0.5;
+  const passFail = !!seenFail && /撞倒|截住|堵/.test(s.why || '') && !s.key && s.uFail > 0.5;
   // 等它自己回到检查点（不按键）
   let back = false; for (let i = 0; i < 20; i++) { await sleep(500); s = await st(); if (!/on/.test(s.fail || '') && s.phase === '00H') { back = true; break; } }
   console.log('auto retry', back, JSON.stringify({ phase: s.phase, uFail: s.uFail, fails: s.fails }));

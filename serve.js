@@ -7,6 +7,8 @@ const path = require('path');
 const PORT = parseInt(process.argv[2] || '8080', 10);
 const ROOT = path.resolve(process.argv[3] || path.join(__dirname, 'web'));
 
+const HOST = process.env.HOST || '0.0.0.0';
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -48,6 +50,6 @@ http.createServer((req, res) => {
     });
     res.end(buf);
   });
-}).listen(PORT, '127.0.0.1', () => {
-  console.log(`HAWKINS serving ${ROOT} at http://127.0.0.1:${PORT}/`);
+}).listen(PORT, HOST, () => {
+  console.log(`HAWKINS serving ${ROOT} at http://${HOST}:${PORT}/`);
 });

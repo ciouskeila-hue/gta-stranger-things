@@ -130,8 +130,10 @@ for (let i = 0; i < nH; i++) {
     const on = [raw(nrmH, i, 0), raw(nrmH, i, 1), raw(nrmH, i, 2)];
     const nw = nrm(on.map((v, c) => v * (1 - kn) + nn[c] * kn)); for (let c = 0; c < 3; c++) wraw(nrmH, i, c, nw[c]); nb++;
   }
-  const kw = 1 - smooth(0.004, 0.025, d);
-  if (kw > 1e-3) {
+  // 正面（喉咙到下巴底下很短）只过渡 1 cm，不然低头时喉咙那一截被身体拽住、折进下巴里
+  const front = Math.abs(GH[i].ang) < Math.PI / 3;
+  const kw = 1 - smooth(front ? 0.002 : 0.004, front ? 0.01 : 0.02, d);
+  if (kw > 1e-3 && process.env.NOWEIGHT !== '1') {
     const m = new Map();
     for (let c = 0; c < 4; c++) { const w = nrmd(WH, i, c); if (w > 0) m.set(raw(JH, i, c), (m.get(raw(JH, i, c)) || 0) + w * (1 - kw)); }
     let ws = 0; const bw = new Map();

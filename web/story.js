@@ -569,8 +569,10 @@ export function missionById(id) {
 // A mission unlocks when everything it requires is done. Missions with no
 // requirements are open from the start, which is what makes the early game a
 // choice between three heroes' threads rather than a single corridor.
+// 暂时不限制解锁：每个任务都能直接选（ALL_UNLOCKED = false 恢复按 requires 解锁）
+export const ALL_UNLOCKED = true;
 export function missionUnlocked(m, done) {
-  return m.requires.every(id => done.has(id));
+  return ALL_UNLOCKED || m.requires.every(id => done.has(id));
 }
 
 // The next thing to do: the first unlocked, unfinished mission.

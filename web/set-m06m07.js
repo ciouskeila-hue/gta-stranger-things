@@ -223,7 +223,7 @@ export function buildByersM06(renderer, opt = {}) {
     bulb.position.set(9.34, 2.12, 4.62); bulb.userData.dyn = true; scene.add(bulb);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.08, 14), new THREE.MeshStandardMaterial({ color: 0x5a4422, roughness: 0.35, metalness: 0.8 })); cap.position.set(9.34, 2.2, 4.62); scene.add(cap);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.03), cap.material); arm.position.set(9.27, 2.24, 4.62); scene.add(arm);
-    S.sidePorchLight = { pos: V3(9.36, 2.1, 4.6), color: 0xffc27a, I: 1.6, lens: null, r: 0.06, bulb };
+    S.sidePorchLight = { pos: V3(9.36, 2.1, 4.6), color: 0xffc27a, I: 3.4, lens: null, r: 0.06, bulb, dir: V3(1.3, -1.35, -1.0), angle: 1.15, penumbra: 0.8, spotUp: 0.02 };
     S.outdoorFix.push(S.sidePorchLight);
   }
   // ---- 东边的院子（侧廊外）+ 乔伊斯的车；街对面志愿者的车
@@ -235,14 +235,17 @@ export function buildByersM06(renderer, opt = {}) {
     const drive = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 16).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a3630, roughness: 0.95 })); drive.position.set(13.6, -0.012, 4); drive.receiveShadow = true; scene.add(drive);
     const car = makeCar(0x5c4a30); car.position.set(13.6, 0, 2.2); car.rotation.y = Math.PI; scene.add(car); S.joyceCar = car;
     S.solids.push([12.7, 0.1, 14.5, 4.3]);
-    const vcar = makeCar(0x40464e, { wagon: true, len: 4.8 }); vcar.position.set(8.5, 0, 23.5); vcar.rotation.y = -Math.PI / 2; scene.add(vcar); S.volCar = vcar;
+    const vcar = makeCar(0x40464e, { wagon: true, len: 4.8 }); vcar.position.set(8.5, 0, 18.5); vcar.rotation.y = -Math.PI / 2; scene.add(vcar); S.volCar = vcar;
     // 街对面的路灯（暗黄）
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5.2, 8), new THREE.MeshStandardMaterial({ color: 0x2a2a28, roughness: 0.7 })); pole.position.set(3.5, 2.6, 25.5); scene.add(pole);
     const sl = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshStandardMaterial({ color: 0x222, emissive: 0xffc070, emissiveIntensity: 5 })); sl.position.set(3.5, 5.1, 25.2); sl.userData.dyn = true; scene.add(sl);
     S.outdoorFix.push({ pos: V3(3.5, 5.0, 25.0), color: 0xffb860, I: 9, r: 0.1 });
     // 志愿者手里的提灯
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: 0x111, emissive: 0xffd8a0, emissiveIntensity: 8 }));
-    lantern.position.set(5.5, 0.9, 22.6); lantern.userData.dyn = true; scene.add(lantern); S.lantern = lantern;
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: 0x111, emissive: 0xffd8a0, emissiveIntensity: 14 }));
+    lantern.position.set(5.5, 0.9, 17.6); lantern.userData.dyn = true; scene.add(lantern); S.lantern = lantern;
+    // 提灯的光晕（夜里远处只看得清一团光）
+    const lg = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), color: 0xffc890, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 }));
+    lg.scale.set(0.9, 0.9, 1); lantern.add(lg);
   }
   // ---- 雨（户外：避开房子和两处门廊顶）
   {
@@ -374,12 +377,12 @@ export function buildByersM06(renderer, opt = {}) {
   }
   // 彩灯给角色的实时光（暗场时进灯池；烘焙不用）
   X.fix = [
-    { pos: V3(HOT.x, HOT.y + 0.1, 0.25), color: 0xff7040, I: 0, power: 1, zone: 'dark', r: 0.05, spotUp: 0.02, angle: 1.3, dir: V3(0.4, -1.2, 1.8), keyGain: 1 },
-    { pos: V3(2.6, 1.9, 0.35), color: 0xffb070, I: 0, power: 1, zone: 'dark', r: 0.05, angle: 1.3, dir: V3(0, -1.0, 2.0) },
-    { pos: V3(0.3, 2.2, 3.0), color: 0xc07090, I: 0, power: 1, zone: 'dark', r: 0.05 },
-    { pos: V3(2.6, 2.2, 3.0), color: 0x90a060, I: 0, power: 1, zone: 'dark', r: 0.05 },
-    { pos: V3(4.6, 2.2, 1.0), color: 0x6080ff, I: 0, power: 1, zone: 'dark', r: 0.05 },
-    { pos: V3(8.6, 2.1, 4.0), color: 0xff8050, I: 0, power: 1, zone: 'dark', r: 0.05 },
+    { pos: V3(HOT.x, HOT.y + 0.1, 0.25), color: 0xff7040, I: 1e-4, power: 1, zone: 'dark', r: 0.05, spotUp: 0.02, angle: 1.3, dir: V3(0.4, -1.2, 1.8), keyGain: 1 },
+    { pos: V3(2.6, 1.9, 0.35), color: 0xffb070, I: 1e-4, power: 1, zone: 'dark', r: 0.05, angle: 1.3, dir: V3(0, -1.0, 2.0) },
+    { pos: V3(0.3, 2.2, 3.0), color: 0xc07090, I: 1e-4, power: 1, zone: 'dark', r: 0.05 },
+    { pos: V3(2.6, 2.2, 3.0), color: 0x90a060, I: 1e-4, power: 1, zone: 'dark', r: 0.05 },
+    { pos: V3(4.6, 2.2, 1.0), color: 0x6080ff, I: 1e-4, power: 1, zone: 'dark', r: 0.05 },
+    { pos: V3(8.6, 2.1, 4.0), color: 0xff8050, I: 1e-4, power: 1, zone: 'dark', r: 0.05 },
   ];
   S.fixtures.push(...X.fix);
   // 每帧：灯泡亮度 → 颜色（关着时也看得见玻璃本色）、墙上光晕
@@ -428,6 +431,9 @@ export function buildByersM06(renderer, opt = {}) {
 
   S.propsReady = Promise.all([shellReady, resolveProps(S)]).then(() => {
     S.recorder = S.propNodes.recorder; S.sideChair = S.propNodes.sideChair;
+    // 道具的包围盒（烘焙合批之前记下来：镜头按家具高度判断能不能从上面越过）
+    S.propBoxes = []; scene.updateMatrixWorld(true);
+    scene.traverse(o => { if (o.name && o.name.startsWith('prop:') && !o.userData.dyn && o.parent === scene) S.propBoxes.push(new THREE.Box3().setFromObject(o)); });
     if (S.recorder) S.recorder.traverse(m => { if (m.isMesh) { m.castShadow = true; } });
     // 录音键上的红灯
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0xff1a0a, emissiveIntensity: 0 }));

@@ -97,6 +97,50 @@ function kraftMat() { return new THREE.MeshStandardMaterial({ map: ctex(256, 256
 function towelMat() { return new THREE.MeshStandardMaterial({ map: ctex(128, 128, (g, w, h) => { g.fillStyle = '#c9bfa6'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 4) { g.fillStyle = `rgba(90,80,60,${0.15 + (y % 16 === 0 ? 0.2 : 0)})`; g.fillRect(0, y, w, 1); } g.fillStyle = 'rgba(40,70,120,.6)'; g.fillRect(0, 18, w, 6); g.fillRect(0, h - 24, w, 6); speckle(g, w, h, 1200, 0.15, '60,50,40'); }), roughness: 1 }); }
 
 // 一盏可烘焙的灯（灯罩发光 + 灯位）：鹅颈台灯 / 挂灯泡 / 马灯
+// 把 act1-set 的整块警车（实心车身盒 + 实心驾驶舱盒）改成空心的：引擎盖 / 后备箱 / 地板 / 侧板 + 车顶板 + 立柱 + 半透明玻璃，
+// 里面摆仪表台、方向盘、前后长条座椅、顶棚、车载电台 —— 从车窗外看得见车里坐着的人，坐进车里也看得见自己的肩膀
+function hollowCar(c, { glassOpacity = 0.4 } = {}) {
+  // Blender 做的 K5（glb）本来就是空心车身 + 完整内饰：只调车窗透明度、补一个电台话筒
+  if (c.userData.glb) {
+    const glass = []; c.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x0a0e10) { o.material.opacity = glassOpacity; glass.push(o); } });
+    const cab = new THREE.Group(); c.add(cab);
+    const mic = new THREE.Mesh(roundedBox(0.05, 0.08, 0.03, 0.01), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 })); mic.position.set(0.16, 1.0, 0.36); cab.add(mic);
+    return { cab, glass, mic };
+  }
+  const body = c.children.find(o => o.isMesh && Math.abs(o.position.y - 0.82) < 0.01 && Math.abs(o.position.z) < 0.01);
+  const cabin = c.children.find(o => o.isMesh && Math.abs(o.position.y - 1.5) < 0.01 && Math.abs(o.position.z + 0.55) < 0.01);
+  const bodyM = body.material, roofM = cabin.material;
+  body.visible = false; cabin.visible = false;
+  const add = (geo, m, x, y, z, rx = 0, parent = c) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
+  add(roundedBox(1.98, 0.78, 1.7, 0.08), bodyM, 0, 0.82, 1.45);            // 引擎盖段
+  add(roundedBox(1.98, 0.78, 0.46, 0.08), bodyM, 0, 0.82, -2.07);          // 尾段
+  add(new THREE.BoxGeometry(1.9, 0.1, 2.46), bodyM, 0, 0.48, -0.62);        // 地板
+  add(new THREE.BoxGeometry(0.06, 0.78, 2.46), bodyM, 0.96, 0.82, -0.62);   // 右侧板（全长）
+  add(new THREE.BoxGeometry(0.06, 0.78, 1.27), bodyM, -0.96, 0.82, -1.22);  // 左侧板（车门后面那段，前面是车门）
+  add(roundedBox(1.92, 0.07, 2.62, 0.03), roofM, 0, 1.79, -0.55);          // 车顶板
+  for (const sx of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.06, 0.6, 0.07), roofM, sx * 0.93, 1.5, 0.7, -0.32);    // A 柱
+    add(new THREE.BoxGeometry(0.06, 0.58, 0.1), roofM, sx * 0.94, 1.5, -0.2);          // B 柱
+    add(new THREE.BoxGeometry(0.08, 0.58, 0.14), roofM, sx * 0.93, 1.5, -1.8);         // C 柱
+  }
+  // 玻璃：半透明、不写深度
+  const gl = new THREE.MeshStandardMaterial({ color: 0x0a0e10, roughness: 0.05, metalness: 0.5, envMapIntensity: 1.6, transparent: true, opacity: glassOpacity, depthWrite: false });
+  const glass = []; c.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x0a0e10 && o.material !== gl) { o.material = gl; o.renderOrder = 2; o.castShadow = false; glass.push(o); } });
+  // 内饰
+  const cab = new THREE.Group(); c.add(cab);
+  const trimM = new THREE.MeshStandardMaterial({ color: 0x3a2c20, roughness: 0.7 }), vinyl = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.55 }), headM = new THREE.MeshStandardMaterial({ color: 0x8a7e68, roughness: 0.95 }), dark = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5 });
+  add(roundedBox(1.84, 0.24, 0.44, 0.05), trimM, 0, 1.1, 0.5, 0, cab);                     // 仪表台
+  add(new THREE.BoxGeometry(1.72, 0.04, 0.3), dark, 0, 1.23, 0.6, -0.1, cab);
+  const gauges = add(new THREE.PlaneGeometry(0.36, 0.11), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, emissive: 0x6a8a62, emissiveIntensity: 0.06, roughness: 0.4 }), -0.42, 1.12, 0.275, 0, cab); gauges.rotation.y = Math.PI; gauges.castShadow = false;
+  add(new THREE.TorusGeometry(0.19, 0.016, 8, 28), dark, -0.42, 1.12, 0.3, -1.15, cab);   // 方向盘
+  const col = add(new THREE.CylinderGeometry(0.02, 0.025, 0.32, 8), dark, -0.42, 1.04, 0.42, 1.0, cab);
+  for (const z of [-0.1, -1.25]) { add(roundedBox(1.74, 0.14, 0.56, 0.05), vinyl, 0, 0.62, z, 0, cab); add(roundedBox(1.74, 0.6, 0.14, 0.05), vinyl, 0, 0.96, z - 0.33, -0.12, cab); }
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.04, 0.36, 2.3), trimM, sx * 0.91, 1.02, -0.55, 0, cab);   // 车门内衬
+  const liner = add(new THREE.PlaneGeometry(1.84, 2.55), headM, 0, 1.75, -0.55, Math.PI / 2, cab); liner.castShadow = false;
+  add(roundedBox(0.24, 0.07, 0.16, 0.01), dark, 0.1, 0.99, 0.5, 0, cab);                   // 车载电台
+  const mic = add(roundedBox(0.05, 0.08, 0.03, 0.01), dark, 0.16, 1.02, 0.4, 0, cab);
+  return { cab, glass, mic };
+}
 function fixture(S, pos, o = {}) {
   const lensM = new THREE.MeshStandardMaterial({ color: o.shadeCol || 0x1a1a14, emissive: o.color || 0xffd8a0, emissiveIntensity: 1, roughness: 0.6, side: THREE.DoubleSide });
   const lens = new THREE.Mesh(o.geo || new THREE.SphereGeometry(0.045, 12, 8), lensM); lens.position.copy(pos); lens.castShadow = false; (o.parent || S.scene).add(lens);
@@ -165,6 +209,10 @@ export function buildM08(renderer) {
   const towel = dyn(new THREE.Mesh(roundedBox(0.3, 0.04, 0.22, 0.015), towelMat())); towel.position.set(2.36, 0.805, 2.38); S.towel = towel;
   // 霍普桌上原来的咖啡杯 / 口供册挪个位置，给录音机、照片、档案袋让地方（打字机在 (2.55, 2.3)）
   S.coffee.position.set(3.72, 0.835, 2.24); S.ledger.position.set(3.0, 0.8, 2.38);
+  // 正门的双扇玻璃门在警局壳里是关着的：补一块碰撞（不然人能直接穿过玻璃门走到雨里）；要出去走车库的卷帘门
+  S.solids.push([5.8, 7.95, 7.4, 8.25]);
+  // 霍普桌上的台灯：烘焙后灯罩自发光太亮（整块发白），压下来
+  for (const f of S.fixtures) if (f.lens && Math.hypot(f.pos.x - 3.6, f.pos.z - 2.45) < 0.05) { f.lensE = 0.75; f.lensGain = 1; }
   // 照片（霍普铺在乔伊斯面前）：桌面上先收在档案袋旁边
   S.photos = ['wide', 'bell', 'tree'].map((k, i) => { const m = dyn(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.125), new THREE.MeshStandardMaterial({ map: photoTex(k), roughness: 0.5 }))); m.rotation.set(-Math.PI / 2, 0, 0); m.position.set(2.27 + i * 0.002, 0.787 + i * 0.0015, 2.52); return m; });
   // 分格档案袋（牛皮纸风琴夹）
@@ -173,7 +221,9 @@ export function buildM08(renderer) {
   const flap = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.004, 0.12), kraft); flap.position.set(0, 0.035, -0.12); flap.rotation.x = -1.2; bag.add(flap); S.bagFlap = flap;
   // 复写便笺（州界会合）+ 副手隔着玻璃举起的便签
   const pad = dyn(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.008, 0.14), new THREE.MeshStandardMaterial({ map: noteTex(['STATE LINE', 'JCT. 20:15', 'call by 20:30']), roughness: 0.9 }))); pad.position.set(3.45, 0.79, 2.3); S.pad = pad;
-  const sticky = dyn(new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshStandardMaterial({ map: noteTex(['STATE PD', 'meet: line', 'jct.  20:15']), roughness: 0.9, side: THREE.DoubleSide }))); sticky.visible = false; S.sticky = sticky;
+  // 便签在大厅那一侧、隔着玻璃，没有灯直接照到：自发光一点（像被大厅的灯照亮），不然过场插入镜头里是一团黑（cps4-005）
+  const stickyT = noteTex(['STATE PD', 'meet: line', 'jct.  20:15']);
+  const sticky = dyn(new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshStandardMaterial({ map: stickyT, emissive: 0xffffff, emissiveMap: stickyT, emissiveIntensity: 0.5, roughness: 0.9, side: THREE.DoubleSide }))); sticky.visible = false; S.sticky = sticky;
   // 翻录的磁带（副手递回来）
   const cass = dyn(new THREE.Mesh(roundedBox(0.1, 0.012, 0.064, 0.003), new THREE.MeshStandardMaterial({ color: 0xd8d2c2, roughness: 0.5 }))); cass.visible = false; S.copyTape = cass;
   // 尺子
@@ -343,14 +393,13 @@ export function buildM09(renderer) {
   }
   // ---------------------------------------------------------------- 州警车（深蓝车身、白顶、红顶灯）
   {
-    const c = makePoliceCar(); const ud = c.userData;
-    c.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.color && m.color.getHex() === 0xcfc3a0) { o.material = m.clone(); o.material.color.setHex(0x1c2a48); } else if (m.color && m.color.getHex() === 0xe8e3d4) { o.material = m.clone(); o.material.color.setHex(0xdedbd2); } else if (m.color && m.color.getHex() === 0x4a2e1a) { o.material = m.clone(); o.material.color.setHex(0xb8a050); } });
+    const c = makePoliceCar({ variant: 'state' }); const ud = c.userData;
+    if (!ud.glb) c.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.color && m.color.getHex() === 0xcfc3a0) { o.material = m.clone(); o.material.color.setHex(0x1c2a48); } else if (m.color && m.color.getHex() === 0xe8e3d4) { o.material = m.clone(); o.material.color.setHex(0xdedbd2); } else if (m.color && m.color.getHex() === 0x4a2e1a) { o.material = m.clone(); o.material.color.setHex(0xb8a050); } });
     const decal = signTexture([{ text: 'STATE', font: 'bold 64px Arial' }, { text: 'POLICE', font: 'bold 54px Arial' }], { w: 512, h: 220, bg: '#1c2a48', fg: '#e8d890', border: '#e8d890' });
     c.traverse(o => { if (o.isMesh && o.material.map && o.geometry.parameters && o.geometry.parameters.width === 0.9) { o.material = o.material.clone(); o.material.map = decal; } });
     ud.bluM.emissive.setHex(0xff1010); ud.bluM.color.setHex(0x400000);    // 两盏都是红灯
-    // 州警车的车窗：半透明（雨棚这边要看得见车里拿着电话筒的同伴）
-    const sg = new THREE.MeshStandardMaterial({ color: 0x0a0e10, roughness: 0.05, metalness: 0.5, envMapIntensity: 1.6, transparent: true, opacity: 0.42, depthWrite: false });
-    c.traverse(o => { if (o.isMesh && o.material && o.material.color && o.material.color.getHex() === 0x0a0e10) { o.material = sg; o.renderOrder = 2; o.castShadow = false; } });
+    // 空心车身 + 内饰 + 半透明车窗（雨棚这边看得见车里拿着电话筒的同伴）
+    hollowCar(c);
     const P = M09.stateCar; c.position.set(P.x, 0, P.z); c.rotation.y = P.yaw; c.userData.dyn = true; scene.add(c); S.stateCar = c;
     S.solids.push([P.x - 1.05, P.z - 2.4, P.x + 1.05, P.z + 2.4]);
     c.updateMatrixWorld(true);
@@ -365,21 +414,11 @@ export function buildM09(renderer) {
       for (const lz of [-1.5, 0, 1.5]) { const cx = P.x + lz * sa, cz = P.z + lz * ca; S.solids.push([cx - hx, cz - hz, cx + hx, cz + hz]); } }   // 斜停：沿车身三段小盒子
     c.updateMatrixWorld(true);
     S.myHead = { pos: c.localToWorld(V3(0, 0.9, 3.4)), color: 0xfff1d6, I: 2.2 }; S.outdoorFix.push(S.myHead);
-    // 驾驶舱（车身外壳是单面的，从里面看不见；这里补内饰）
+    // 空心车身 + 内饰（坐进去看得见自己的肩膀、方向盘、仪表台）；cockpit 组只放坐进车里才显示的前挡雨痕层
+    const H = hollowCar(c); S.myGlass = H.glass; S.mic = H.mic;
     const cab = new THREE.Group(); c.add(cab); cab.visible = false; S.cockpit = cab;
-    const trimM = new THREE.MeshStandardMaterial({ color: 0x3a2c20, roughness: 0.7 }), vinyl = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.55 }), head = new THREE.MeshStandardMaterial({ color: 0x8a7e68, roughness: 0.95, side: THREE.BackSide });
-    const add = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = false; o.receiveShadow = true; cab.add(o); return o; };
-    add(new THREE.BoxGeometry(1.86, 0.6, 2.56), head, 0, 1.5, -0.55);                         // 顶棚 / 侧板（从里面看）
-    add(roundedBox(1.84, 0.26, 0.5, 0.05), trimM, 0, 1.07, 0.62);                              // 仪表台
-    add(new THREE.BoxGeometry(1.7, 0.05, 0.42), trimM, 0, 1.22, 0.7, -0.15);
-    const wheel = add(new THREE.TorusGeometry(0.19, 0.016, 8, 28), M.dark, -0.42, 1.12, 0.3, -1.15);
-    add(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 8), M.dark, -0.42, 1.05, 0.42, 0.45);
-    for (const [x, w] of [[-0.42, 0.62], [0.42, 0.62]]) { add(roundedBox(w, 0.14, 0.55, 0.05), vinyl, x, 0.62, -0.08); add(roundedBox(w, 0.6, 0.14, 0.05), vinyl, x, 0.95, -0.42, -0.12); }
-    for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.06, 0.55, 0.06), trimM, sx * 0.9, 1.5, 0.72, -0.32); add(new THREE.BoxGeometry(0.06, 0.6, 0.1), trimM, sx * 0.92, 1.5, -0.7); add(roundedBox(0.06, 0.5, 1.2, 0.02), trimM, sx * 0.93, 0.95, 0.05); }
-    // 车载电台 + 盘绕的话筒线
-    add(roundedBox(0.24, 0.07, 0.18, 0.01), M.dark, 0.05, 0.98, 0.5);
-    const mic = add(roundedBox(0.05, 0.08, 0.03, 0.01), M.dark, 0.1, 1.0, 0.4); S.mic = mic;
-    // 前挡风玻璃（里侧能看见的一层：淡淡的雨痕 + 一点反光）
+    const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = false; cab.add(o); return o; };
+    // 前挡风玻璃（里侧能看见的一层：雨痕往下流 + 一点反光）
     const rainT = ctex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 140; i++) { const x = rnd() * w, y = rnd() * h, l = 4 + rnd() * 26; const gr = g.createLinearGradient(x, y, x, y + l); gr.addColorStop(0, 'rgba(220,230,240,.0)'); gr.addColorStop(0.7, 'rgba(220,230,240,.35)'); gr.addColorStop(1, 'rgba(255,255,255,.6)'); g.fillStyle = gr; g.fillRect(x, y, 1.6, l); } }, true);
     const wsM = new THREE.MeshStandardMaterial({ map: rainT, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
     const ws = add(new THREE.PlaneGeometry(1.78, 0.48), wsM, 0, 1.52, 0.74, -0.32 - Math.PI / 2 + Math.PI / 2); ws.rotation.set(-0.32, Math.PI, 0); ws.renderOrder = 3; S.windshield = ws; S.rainTex = rainT;
@@ -477,6 +516,13 @@ export function buildM09(renderer) {
   // ---------------------------------------------------------------- 灯组 / 区域
   S.lights = makeLightRig(scene, { shadowSize: 1024 });
   S.indoor = () => false; S.zoneOf = () => 'out'; S.ceilingAt = () => 9;
+  // 室外的“顶”：雨棚、集结棚底下第三人称镜头不往防水布 / 铁皮里钻
+  S.roofAt = (x, z) => {
+    const C = M09.canopy, Sh = M09.shed;
+    if (Math.abs(x - C.x) < 1.75 && Math.abs(z - C.z) < 1.75) return 2.22;
+    if (Math.abs(x - Sh.x) < 1.75 && Math.abs(z - Sh.z) < 2.75) return 2.2;
+    return null;
+  };
   S.bounds = [-13.5, -24, 17, 22];
   S.bakeRegion = null;
   S.ambIn = { hemi: 0.1, sky: 0x4a5868, gnd: 0x15171a, moon: 0.05, fog: [0x0d1318, 0.05] };

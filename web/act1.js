@@ -9,6 +9,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { createLevel, V, clamp, lerp, ease, fovOf } from './levelkit.js';
 import { buildTown, buildByers, buildStation, makeBike, makePoliceCar, TOWN } from './act1-set.js';
 import { addProp, resolveProps } from './props.js';
+const MV = (c, x, y, z) => V(x * (c && c.userData && c.userData.driverSide === 1 ? -1 : 1), y, z);   // 车内 / 车旁坐标按驾驶侧镜像（旧方块车驾驶座在 -x，K5 在 +x）
 
 const COLORS = { '麦克': '#9fd0ff', '威尔': '#ffd08a', '乔伊斯': '#ffb0a6', '霍普': '#e8c878', '值班副手': '#bfe6c8', '警局接线员': '#bfe6c8', '惠勒太太': '#e6d0f0' };
 const MISSION_LEVEL = { m01: 'm01', m02: 'm02', m03: 'm03', m04: 'm04', m05: 'm04' };
@@ -107,6 +108,7 @@ function mapTask(L, o) {
       o.onPick(p, api2); draw();
     };
     L.mapApi = api2; L.mapPick = (id) => { const n = MAPN[id]; o.onPick({ node: id }, api2); draw(); };
+    L.mapSolve = o.solve ? () => { L.mapSolve = null; for (const st of o.solve) { if (st.startsWith('zone:')) L.mapZone(st.slice(5)); else L.mapPick(st); } } : null;
     // 测试用：节点 / 区域在屏幕上的位置（真实鼠标点击）
     L.mapXY = id => { const r = cv.getBoundingClientRect(), n = MAPN[id]; return [r.left + X(n.x) * r.width / cv.width, r.top + Y(n.z) * r.height / cv.height]; };
     L.zoneXY = zid => { const zn = (o.zones || []).find(z => z.id === zid), r = cv.getBoundingClientRect(); const c = zn.poly.reduce((a, [x, z]) => [a[0] + x / zn.poly.length, a[1] + z / zn.poly.length], [0, 0]); return [r.left + X(c[0]) * r.width / cv.width, r.top + Y(c[1]) * r.height / cv.height]; };
@@ -187,10 +189,8 @@ function levelM01(api) {
   L = createLevel(api, cfg); addCss(L);
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
-  const will = L.actor('mike', { name: '威尔' });
-  // 威尔（临时）：同一具少年扫描，压暗、偏绿的外套色，个子矮一点
-  will.root.scale.setScalar(0.96);
-  will.model && will.model.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.color = (o.material.color || new THREE.Color(1, 1, 1)).clone().multiply(new THREE.Color(0.78, 0.86, 0.8)); } });
+  // 威尔：Sketchfab 上 ygsmoke69 的成品模型（will_st.glb）
+  const will = L.actor('will', { name: '威尔' });
   L.setPlayer(mike); L.speakers = { '麦克': mike, '威尔': will };
   const head = a => () => a.head(V());
   const off = (a, x, y, z) => () => a.head(V()).add(V(x, y, z));
@@ -217,17 +217,21 @@ function levelM01(api) {
       await Promise.all([L.tween(1.0, k => { S.d20.position.lerpVectors(d0, d1, k); S.d20.rotation.x += 0.05; }),
         L.shot({ pos: tbl(0.62, 0.95, 0.85), look: () => S.d20.getWorldPosition(V()), mm: 85, dur: 1.0, focus: 0.45, ap: 1.4 })]);
       // 威尔把自己的棋子藏到纸门后
+      will.overlay('wave_up');
       await L.tween(0.8, k => { S.willFig.position.set(lerp(0.06, 0.13, k), 0.758, lerp(0.04, 0.0, k)); });
+      will.overlay(null);
       await L.shot({ pos: off(will, -0.55, -0.05, 1.1), look: head(will), mm: 50, dur: 0.1, ap: 0.6 });
       await L.say('麦克', '门后那位，你是不是又走错了？');
       await L.say('威尔', '别开。万一先回来的是那东西呢？');
       // 两短一长：桌面近景
       await L.shot({ pos: tbl(-0.1, 0.95, -0.2), look: tbl(0.0, 0.74, -0.32), mm: 60, dur: 0.6, focus: 0.3, ap: 1.0 });
-      rhythm(L); await L.wait(1.4);
+      will.overlay('wave_up'); rhythm(L); await L.wait(1.4); will.overlay(null);
       await L.shot({ pos: off(mike, 0.35, 0.05, -0.55), look: head(will), mm: 60, dur: 0.1, ap: 0.5 });
       await L.say('威尔', '两短一长。听见这个，就是我。');
       await L.shot({ pos: off(will, -0.3, 0.02, 0.6), look: head(mike), mm: 60, dur: 0.1, ap: 0.5 });
+      mike.overlay('wave_up');
       await L.say('麦克', '行。别人来敲我也不开。');
+      mike.overlay(null);
     });
   }
   // ---- 2. 同轴过肩落到手部（混合）：掷骰、掀纸门、推棋子
@@ -313,6 +317,9 @@ function levelM01(api) {
     will.mounted = true; will.hold('cycle', { instant: true, loop: true });
     W.willS = 0; W.willState = 'ride';
     const lights = S.streetLights.map(p => route.project(p.x, p.z).s).sort((a, b) => a - b);
+    // 测试用：自动通关把骑车当开车处理，沿路线往前 8 m 的点对准方向骑（L.__drv / L.__markT 是 autoplay 认的接口）
+    L.__drv = () => { const b = L.myBike; return b && L.mode === 'bike' ? { on: true, x: b.x, z: b.z, yaw: b.yaw } : null; };
+    L.__markT = () => { const b = L.myBike; if (!b) return null; const p = route.project(b.x, b.z); const q = route.at(Math.min(route.len, p.s + 8)); return { x: q.x, z: q.z }; };
     rig.ai = (dt, b) => {
       const pb = L.myBike, pp = pb ? route.project(pb.x, pb.z) : { s: 0, d: 99 };
       let vT;
@@ -446,7 +453,7 @@ function levelM02(api) {
   L = createLevel(api, cfg); addCss(L);
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
-  const joyce = L.actor('carla', { name: '乔伊斯' });
+  const joyce = L.actor('joyce', { name: '乔伊斯' });
   L.setPlayer(mike); L.speakers = { '麦克': mike, '乔伊斯': joyce };
   const head = a => () => a.head(V());
   const off = (a, x, y, z) => () => a.head(V()).add(V(x, y, z));
@@ -459,16 +466,18 @@ function levelM02(api) {
     setTimeout(() => L.cardOff(), 3800);
     L.canMove = true; L.camMode = 'tp';
     L.objective('敲门 — 屋里的灯亮着');
-    L.addInteract({ pos: V(4.5, 1, 6.2), r: 1.7, label: '敲门', on: () => !W.knocked, use: () => { W.knocked = true; au().ev.knock(); } });
+    L.addInteract({ pos: V(4.5, 1, 6.2), r: 1.7, label: '敲门', on: () => !W.knocked, use: async () => { W.knocked = true; L.canMove = false; mike.face(4.5, 5.0); await L.wait(0.25); mike.play('knock'); await L.wait(0.45); au().ev.knock(); await L.wait(1.6); } });
     await L.until(() => W.knocked);
     L.clearInteract(); L.objective('');
     await L.cine(async () => {
       // 透过门上的玻璃：乔伊斯夹着话筒，食指在电话簿上来回走
+      joyce.hold('radio', { instant: true, loop: true });
       await L.shot({ pos: V(6.9, 1.55, 5.2), look: head(joyce), mm: 50, dur: 0.2, ap: 0.6 });
       await L.say('乔伊斯（对电话）', '哦，他不在你们那儿。好，谢谢。要是他过去了，不管几点，都给我打电话。');
-      au().ev.phonePick();
+      au().ev.phonePick(); joyce.release();
       joyce.walkTo(4.5, 5.3, 1.3);
       await L.wait(1.4);
+      joyce.face(4.5, 6.4); joyce.play('opendoor'); await L.wait(0.5);
       au().ev.doorOpen(); await L.tween(0.8, k => { W.door = k; });
       joyce.face(4.5, 12);
       await L.shot({ pos: off(mike, 0.35, 0.02, 0.55), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
@@ -482,14 +491,14 @@ function levelM02(api) {
     L.phase = 'm02-2';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('进屋 — 看看厨房');
-    L.addInteract({ pos: V(3.4, 1.4, 5.7), r: 1.8, label: '威尔的书包', on: () => !W.sawBag, use: async () => { W.sawBag = true; L.sayBg('', '书包挂在门后。鞋垫边上是干的 — 他没回来过。'); } });
+    L.addInteract({ pos: V(3.4, 1.4, 5.7), r: 1.8, label: '威尔的书包', on: () => !W.sawBag, use: async () => { W.sawBag = true; mike.face(3.4, 5.7); mike.play('pickup'); L.sayBg('', '书包挂在门后。鞋垫边上是干的 — 他没回来过。'); } });
     L.addInteract({ pos: () => S.routeMap.getWorldPosition(V()), r: 1.8, label: '电话簿里的送货路线图', on: () => !W.mapped, use: () => { W.mapped = 'open'; } });
     await L.until(() => W.mapped === 'open');
     L.clearInteract(); L.canMove = false; L.objective('');
     // 描路线：从惠勒家开始，沿实际骑过的路描到威尔拐弯的那个路口
     const correct = ['W', 'S1', 'S2', 'C', 'N1', 'F'];
     await mapTask(L, {
-      title: '送货路线图 · 沿你们骑过的路描到威尔拐弯的路口', start: 'W', prompt: '点路口，一段一段描。',
+      title: '送货路线图 · 沿你们骑过的路描到威尔拐弯的路口', start: 'W', solve: ['S1', 'S2', 'C', 'N1', 'F'], prompt: '点路口，一段一段描。',
       onPick: (p, m) => {
         if (!p.node) return;
         const next = correct[m.chosen.length];
@@ -516,10 +525,10 @@ function levelM02(api) {
     await L.cine(async () => {
       au().ev.phoneRing(1);
       await L.shot({ pos: V(6.6, 1.45, 3.6), look: () => joyce.head(V()).add(V(-0.3, 0, 0.3)), mm: 45, dur: 1.6, ap: 0.6 });
-      au().fade('crickets', 0.05, 0.5); au().ev.phonePick();
+      au().fade('crickets', 0.05, 0.5); au().ev.phonePick(); joyce.hold('radio', { loop: true });
       await L.say('乔伊斯', '威尔？你先别挂。你在哪儿？');
       au().ev.breath(); await L.wait(1.2); au().ev.static_(0.8); au().ev.tap(0.2); await L.wait(0.3); au().ev.tap(0.15);
-      W.flick = true; setTimeout(() => { W.flick = false; }, 900);
+      W.flick = true; setTimeout(() => { W.flick = false; }, 900); mike.play('fear');
       await L.shot({ pos: V(4.6, 0.7, 4.2), look: () => S.nightLight.position, mm: 50, dur: 1.2, ap: 1.0 });
       await L.shot({ pos: off(joyce, 0.5, 0.05, 0.6), look: head(mike), mm: 50, dur: 0.1, ap: 0.5 });
       await L.say('麦克', '他说话了吗？');
@@ -527,21 +536,26 @@ function levelM02(api) {
       await L.shot({ pos: off(mike, 0.35, 0, 0.6), look: head(joyce), mm: 55, dur: 0.1, ap: 0.5 });
       await L.say('乔伊斯', '我只听见有人喘气。');
     });
+    mike.release();
   }
   async function report() {
     L.phase = 'm02-4';
     await L.cine(async () => {
       await L.shot({ pos: V(6.9, 1.2, 5.3), look: () => joyce.head(V()).lerp(mike.head(V()), 0.5), mm: 35, dur: 0.1, ap: 0.4 });
+      joyce.hold('radio', { instant: true, loop: true });
       await L.say('乔伊斯', '我姓拜尔斯。报我儿子失踪。他骑单车在北边林道上失联。');
+      joyce.release(); mike.face(joyce.pos.x, joyce.pos.z); mike.hold('radio', { loop: true });
       await L.shot({ pos: off(mike, -0.35, -0.2, 0.55), pos2: off(mike, -0.4, -0.25, 0.75), look: head(mike), mm: 50, dur: 0.1, ap: 0.6 });
       await L.say('麦克（接话筒）', '从我这里看，是他自己往北拐。我最后看见的是他车后的红反光片。');
       au().ev.radio();
       await L.say('警局接线员（电话）', '我叫警长出来。带上你们刚刚看的图，他当面问。');
     });
+    mike.release();
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('跟乔伊斯出门 — 门廊灯留着，威尔回来能认路');
+    L.__markT = () => V(4.5, 0, 7.4);
     joyce.walkTo(4.5, 5.2, 1.2).then(() => joyce.walkTo(4.5, 7.3, 1.2));
-    await L.until(() => mike.pos.z > 6.6);
+    await L.until(() => mike.pos.z > 6.6); L.__markT = null;
     await L.cine(async () => {
       await L.shot({ pos: V(5.8, 1.3, 8.6), look: V(4.5, 1.2, 6), mm: 35, dur: 1.4 });
       await L.tween(1.0, k => { W.door = 1 - k * 0.5; });
@@ -568,16 +582,16 @@ function levelM03(api) {
     async run() { await interview(); await mapping(); await ledger(); await garage(); L.finish({ next: 'm04' }); },
     update(dt) {
       L.S.update(dt, api.camera.position);
-      const c = L.S.car.userData; c.door.rotation.y = -W.carDoor * 1.1;
+      const c = L.S.car.userData; c.door.rotation.y = (c.doorSign || -1) * W.carDoor * 1.1;
       if (W.out) { c.redM.emissiveIntensity = (Math.sin(L.t * 9) > 0 ? 3 : 0.2); c.bluM.emissiveIntensity = (Math.sin(L.t * 9) > 0 ? 0.2 : 3); }
     },
     debug: () => ({ W }),
   };
   L = createLevel(api, cfg); addCss(L);
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const mike = L.actor('mike', { armDamp: 0.45, name: '麦克' });
-  const joyce = L.actor('carla', { name: '乔伊斯' });
+  const joyce = L.actor('joyce', { name: '乔伊斯' });
   const deputy = L.actor('claudia', { name: '值班副手' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '麦克': mike, '乔伊斯': joyce, '值班副手': deputy };
   const head = a => () => a.head(V());
@@ -591,8 +605,10 @@ function levelM03(api) {
       L.card('第一幕 · 失踪', '警长', '霍金斯警局 · 11 月 6 日 21:35');
       await L.shot({ pos: V(0.6, 1.6, 5.0), pos2: V(1.2, 1.55, 4.2), look: V(0.1, 1.45, 5.05), look2: head(hopper), mm: 35, dur: 3.6, ap: 0.3 });
       L.cardOff();
-      // 挪开咖啡杯
+      // 挪开咖啡杯（霍普伸手推开）
+      hopper.overlay('wave_up');
       await L.tween(0.6, k => { S.coffee.position.x = lerp(3.55, 3.85, k); });
+      hopper.overlay(null);
       await L.shot({ pos: off(mike, 0.4, 0.1, -0.6), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
       await L.say('霍普', '从转弯那个地方说。你是看见他进去了，还是他告诉你要进去？');
       await L.shot({ pos: off(hopper, -0.35, -0.05, 0.6), look: head(mike), mm: 55, dur: 0.1, ap: 0.5 });
@@ -608,13 +624,13 @@ function levelM03(api) {
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('去大桌那边，把口供标到地图上');
     deputy.walkTo(8.4, 5.0, 1.2).then(() => deputy.face(7.6, 3.8));
-    L.addInteract({ pos: V(7.6, 1, 3.8), r: 2.0, cone: 1.5, label: '地图', on: () => !W.mapped, use: () => { W.mapped = 'open'; } });
+    L.addInteract({ pos: V(7.6, 1, 3.8), r: 2.0, cone: 1.5, label: '地图', on: () => !W.mapped, use: async () => { hopper.face(7.6, 3.8); hopper.play('search'); await L.wait(0.9); W.mapped = 'open'; } });
     await L.until(() => W.mapped === 'open');
     L.clearInteract(); L.canMove = false; L.objective('');
     const route = ['F', 'M1', 'M2', 'BY'];
     let stage = 0;
     await mapTask(L, {
-      title: '霍金斯 · 口供落图', start: null, ink: '#1a3a8a', prompt: '先标岔口（白牌）。',
+      title: '霍金斯 · 口供落图', start: null, solve: ['F', 'M1', 'M2', 'BY', 'zone:town', 'zone:ditch'], ink: '#1a3a8a', prompt: '先标岔口（白牌）。',
       zones: [
         { id: 'town', label: '居民区', poly: [[-40, -8], [120, -8], [120, 58], [-40, 58]] },
         { id: 'ditch', label: '林道外侧沟沿', poly: [[118, -64], [128, -64], [128, -200], [118, -200]] },
@@ -636,13 +652,14 @@ function levelM03(api) {
       await L.shot({ pos: off(deputy, -0.4, 0, 0.5), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
       await L.say('霍普', '你照样去问。林道我现在去。有孩子会出走，也有孩子连一段路都没走完。');
     });
+    deputy.play('radio');
   }
   async function ledger() {
     L.phase = 'm03-3';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('合上口供册之前，逐项核对');
     deputy.walkTo(10.8, 6.2, 1.2);
-    L.addInteract({ pos: () => S.ledger.getWorldPosition(V()), r: 1.8, cone: 1.4, label: '口供册', on: () => !W.checked, use: () => { W.checked = 'open'; } });
+    L.addInteract({ pos: () => S.ledger.getWorldPosition(V()), r: 1.8, cone: 1.4, label: '口供册', on: () => !W.checked, use: async () => { const p = S.ledger.getWorldPosition(V()); hopper.face(p.x, p.z); hopper.play('pickup'); await L.wait(1.0); W.checked = 'open'; } });
     await L.until(() => W.checked === 'open');
     L.clearInteract(); L.canMove = false; L.objective('');
     await checklist(L, '口供 · 威尔·拜尔斯（12）', [
@@ -655,7 +672,9 @@ function levelM03(api) {
       await L.say('麦克', '他车铃有胶带。黄的。他缠了好几圈，因为车铃一直响。');
       await L.shot({ pos: off(mike, 0.4, 0.1, -0.55), look: head(hopper), mm: 55, dur: 0.1, ap: 0.6 });
       await L.say('霍普', '好。我要是看见这个颜色，会打电话。');
+      joyce.overlay('wave_up');
       await L.say('乔伊斯', '打我家里。留一个电话给他。');
+      joyce.overlay(null);
       await L.say('霍普', '你回去守。我找得到你，威尔也找得到你。');
     });
   }
@@ -663,13 +682,14 @@ function levelM03(api) {
     L.phase = 'm03-4';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('去车库：挂架上取手电和防雨衣，上车');
-    L.addInteract({ pos: V(21.4, 1.3, 1.9), r: 1.8, cone: 1.4, label: '防雨衣', on: () => !W.coat, use: () => { W.coat = true; S.coat.visible = false; au().ev.papers(); } });
-    L.addInteract({ pos: V(21.4, 1.5, 2.55), r: 1.8, cone: 1.4, label: '手电', on: () => !W.torch, use: () => { W.torch = true; S.torch.visible = false; au().ev.lockClick(); } });
+    L.addInteract({ pos: V(21.4, 1.3, 1.9), r: 1.8, cone: 1.4, label: '防雨衣', on: () => !W.coat, use: async () => { W.coat = true; L.canMove = false; hopper.face(21.7, 1.9); hopper.play('opendoor'); await L.wait(0.7); S.coat.visible = false; au().ev.papers(); await L.wait(0.9); L.canMove = true; } });
+    L.addInteract({ pos: V(21.4, 1.5, 2.55), r: 1.8, cone: 1.4, label: '手电', on: () => !W.torch, use: async () => { W.torch = true; L.canMove = false; hopper.face(21.7, 2.55); hopper.play('opendoor'); await L.wait(0.7); S.torch.visible = false; au().ev.lockClick(); await L.wait(0.9); L.canMove = true; } });
     L.addInteract({ pos: V(16.5, 1.1, 4.2), r: 1.7, cone: 1.4, label: () => W.coat && W.torch ? '拉开驾驶座车门' : '拉开驾驶座车门（先拿手电和雨衣）', on: () => W.carDoor < 0.5, use: async () => { if (!(W.coat && W.torch)) { L.hintFlash('挂架上的手电和防雨衣还没拿'); return; } au().ev.carDoor(true); await L.tween(0.6, k => { W.carDoor = k; }); } });
     await L.until(() => W.carDoor > 0.9);
     L.clearInteract(); L.objective('');
     await L.cine(async () => {
       await L.shot({ pos: V(13.6, 1.2, 6.6), look: V(17.4, 1.0, 3.8), mm: 32, dur: 0.1 });
+      hopper.play('radio');
       await L.say('霍普（无线电）', '我从白牌进。灯照过的路边也算搜过，离路两步的沟底不算。每次转换路段都报位置。');
       hopper.show(false); au().ev.carDoor(false); W.carDoor = 0; au().ev.engineStart();
       await L.say('值班副手（无线电）', '收到。居民区先问有没有孩子借电话。');
@@ -717,8 +737,9 @@ function levelM04(api, from) {
   };
   L = createLevel(api, cfg); addCss(L);
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper };
+  const act = (fx, fz, id, sec) => { L.canMove = false; hopper.face(fx, fz); hopper.play(id); L.wait(sec).then(() => { L.canMove = true; }).catch(() => {}); };
   // 警车（停在白牌背风处，车头朝北）
   const head = a => () => a.head(V());
   const ty = (x, z) => S.terrainY(x, z);
@@ -773,7 +794,7 @@ function levelM04(api, from) {
       // 车内低位，沿雨刮节拍向外拉开
       L.engineGain = 0.18; L.engineSpeed = 0.5;
       // 车头前低位：隔着雨刮和挡风玻璃看驾驶座，慢慢拉开到路肩那片倒伏的野草
-      await L.shot({ pos: () => car.localToWorld(V(-0.9, 1.15, 3.6)), pos2: () => car.localToWorld(V(-2.6, 1.3, 4.6)), look: () => car.localToWorld(V(-0.35, 1.45, 0.2)), look2: () => car.localToWorld(V(1.5, 0.4, 9)), mm: 40, mm2: 30, dur: 4.2, focus: 3.2, ap: 0.6, ap2: 0.2 });
+      await L.shot({ pos: () => car.localToWorld(MV(car, -0.9, 1.15, 3.6)), pos2: () => car.localToWorld(MV(car, -2.6, 1.3, 4.6)), look: () => car.localToWorld(MV(car, -0.35, 1.45, 0.2)), look2: () => car.localToWorld(MV(car, 1.5, 0.4, 9)), mm: 40, mm2: 30, dur: 4.2, focus: 3.2, ap: 0.6, ap2: 0.2 });
       L.cardOff();
       await L.say('值班副手（无线电）', '屋前屋后都问过了。没有人见到孩子。');
       L.engineGain = 0;
@@ -781,11 +802,12 @@ function levelM04(api, from) {
     });
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null; L.torchOn = true; hopper.overlay('flashlight');
     L.objective('沿灯斑找 — 白牌往北的路肩和沟沿');
+    L.__markT = () => reflector.getWorldPosition(V());
     L.hint('F 开关手电');
     setTimeout(() => L.hint(''), 4000);
     // 反光片：手电照到它（光锥内、10 m 内）它才会亮起来 —— 距离按人（手电）算，方向按镜头算
     await L.until(() => { const p = reflector.getWorldPosition(V()), d = p.distanceTo(api.camera.position), dp = p.distanceTo(hopper.root.position); const dir = p.clone().sub(api.camera.position).normalize(); const lit = L.torchOn && d < 13 && dir.dot(api.camera.getWorldDirection(V())) > 0.93; reflector.material.emissiveIntensity = lit ? 3.5 : 0.05; return lit && dp < 7.5; });
-    au().ev.sting();
+    L.__markT = null; au().ev.sting();
     await L.say('霍普', '我看见反光片了。先别叫人过来，泥里有东西。');
   }
   async function photos() {
@@ -804,7 +826,7 @@ function levelM04(api, from) {
   async function tracks() {
     L.phase = 'm04-3';
     L.objective('沿车把方向走到泥地的断点，看看那串鞋印往哪去');
-    L.addInteract({ pos: printPts[2], r: 1.8, cone: 1.4, label: '用录音机记下位置', on: () => !W.recorded, use: () => { W.recorded = true; au().ev.recorder(true); } });
+    L.addInteract({ pos: printPts[2], r: 1.8, cone: 1.4, label: '用录音机记下位置', on: () => !W.recorded, use: () => { W.recorded = true; act(printPts[2].x, printPts[2].z, 'search', 2.6); au().ev.recorder(true); } });
     await L.until(() => W.recorded);
     L.clearInteract();
     await L.say('霍普（低声记述）', '车是滑下去的。人下了车，有一串脚印离开路。');
@@ -815,15 +837,16 @@ function levelM04(api, from) {
   async function markers() {
     L.phase = 'm04-4';
     L.objective('在靠路的低枝上夹搜救标识，沟沿放一盏备用灯');
-    L.addInteract({ pos: V(bx + 1.8, 1.4, bz - 1.2), r: 1.8, cone: 1.4, label: '夹上搜救标识', on: () => !W.tag, use: () => { W.tag = true; tag.position.set(bx + 1.8, ty(bx + 1.8, bz - 1.2) + 1.45, bz - 1.2); tag.visible = true; au().ev.papers(); } });
+    L.addInteract({ pos: V(bx + 1.8, 1.4, bz - 1.2), r: 1.8, cone: 1.4, label: '夹上搜救标识', on: () => !W.tag, use: () => { W.tag = true; act(bx + 1.8, bz - 1.2, 'opendoor', 1.8); tag.position.set(bx + 1.8, ty(bx + 1.8, bz - 1.2) + 1.45, bz - 1.2); tag.visible = true; au().ev.papers(); } });
     L.addInteract({ pos: V(bx - 1.1, ty(bx - 1.1, bz + 0.6) + 0.3, bz + 0.6), r: 1.8, cone: 1.4, label: '放下备用灯', on: () => !W.lamp, use: () => {
-      W.lamp = true; const p = V(bx - 1.1, ty(bx - 1.1, bz + 0.6) + 0.15, bz + 0.6); spare.visible = true;
+      W.lamp = true; act(bx - 1.1, bz + 0.6, 'pickup', 2.2); const p = V(bx - 1.1, ty(bx - 1.1, bz + 0.6) + 0.15, bz + 0.6); spare.visible = true;
       S.outdoorFix.push({ pos: p.clone().add(V(0, 0.25, 0)), color: 0xffd8a0, I: 3, dist: 0 }); au().ev.lockClick();
     } });
     await L.until(() => W.tag && W.lamp);
     L.clearInteract();
     await L.cine(async () => {
       await L.shot({ pos: V(bx - 3.2, ty(bx, bz) + 0.4, bz + 3), look: () => willBike.position, mm: 40, dur: 2.4, focus: 4, ap: 0.6 });
+      hopper.play('radio');
       await L.say('霍普（无线电）', '备用灯留在林道口。鞋印拐进去了，我往里面走一段。');
       await L.say('值班副手（无线电）', '我让下一车的人在白牌等你。别让天线离公路太远。');
     });
@@ -837,9 +860,10 @@ function levelM04(api, from) {
     L.card('第一幕 · 失踪', '两米高的刮痕', '米尔克伍德林深处 · 22:20'); setTimeout(() => L.cardOff(), 3800);
     au().fade('rain', 0.4, 2); au().fade('wind', 0.16, 2);
     L.objective('比对三处鞋印：大小、鞋底花纹');
-    cmpIdx.forEach((ix, n) => L.addInteract({ pos: printPts[ix], r: 1.6, cone: 1.5, label: `比对鞋印（${n + 1} / 3）`, on: () => !W.prints[n] && (n === 0 || W.prints[n - 1]), use: () => { W.prints[n] = true; au().ev.recorder(true); if (n === 2) L.toast('第三个印子朝树根急转，鞋跟像猛蹬过一样掀起一片湿土'); else L.toast('同一双鞋：一样大，一样的横纹鞋底'); } }));
+    cmpIdx.forEach((ix, n) => L.addInteract({ pos: printPts[ix], r: 1.6, cone: 1.5, label: `比对鞋印（${n + 1} / 3）`, on: () => !W.prints[n] && (n === 0 || W.prints[n - 1]), use: () => { W.prints[n] = true; act(printPts[ix].x, printPts[ix].z, 'search', 2.6); au().ev.recorder(true); if (n === 2) L.toast('第三个印子朝树根急转，鞋跟像猛蹬过一样掀起一片湿土'); else L.toast('同一双鞋：一样大，一样的横纹鞋底'); } }));
     await L.until(() => W.prints[2]);
     L.clearInteract();
+    hopper.play('radio');
     await L.say('霍普（无线电）', '鞋印从走变成了跑。林道口再加一个人，留神听见什么。');
     await L.say('值班副手（无线电）', '有人去了。你现在离白牌多远？');
     await L.say('霍普', '不到一百米。能看见车灯。');
@@ -850,7 +874,7 @@ function levelM04(api, from) {
     const tr = T.treeAt;
     L.vfAllowed = true;
     L.photoTargets.push({ id: 'scar', label: '树上的四道刮痕（带标尺）', pos: () => S.scar.getWorldPosition(V()), maxD: 3.4, minD: 0.6, frame: 0.35, need: () => L.torchOn, onShot: () => { W.scar = true; } });
-    await L.until(() => Math.hypot(hopper.pos.x - tr.x, hopper.pos.z - tr.z) < 4.5);
+    L.__markT = () => V(tr.x - 2.5, 0, tr.z); await L.until(() => Math.hypot(hopper.pos.x - tr.x, hopper.pos.z - tr.z) < 4.5); L.__markT = null;
     L.objective('用手电掠照刮痕，连同树身上的标尺拍下来');
     L.hint('右键 / C 举相机 · 左键拍');
     await L.until(() => W.scar);
@@ -868,30 +892,32 @@ function levelM04(api, from) {
     L.phase = 'm05-3';
     L.objective('最后一个鞋印 — 再往前看看');
     const e = T.printsEnd;
-    await L.until(() => Math.hypot(hopper.pos.x - e.x, hopper.pos.z - e.z) < 2.2);
+    L.__markT = () => V(e.x, 0, e.z); await L.until(() => Math.hypot(hopper.pos.x - e.x, hopper.pos.z - e.z) < 2.2); L.__markT = null;
     L.canMove = false;
     await L.cine(async () => {
       await L.shot({ pos: V(e.x - 1.4, ty(e.x, e.z) + 0.35, e.z + 0.8), pos2: V(e.x + 0.6, ty(e.x, e.z) + 0.3, e.z + 0.5), look: V(e.x + 0.2, ty(e.x, e.z), e.z), look2: V(e.x + 2.5, ty(e.x, e.z), e.z - 0.5), mm: 35, dur: 3.6, ap: 0.4 });
+      hopper.overlay('wave_up');
       await L.say('霍普', '威尔？我叫吉姆·霍普。你听得见，就让手边什么东西响一下。');
       au().fade('wind', 0, 0.6); await L.wait(3.0); au().ev.static_(0.5);
       await L.wait(0.6);
+      hopper.overlay(L.torchOn ? 'flashlight' : null);
       await L.say('霍普', '鞋印断了。林子再往里今晚看不清，得从外侧沿线来。');
       au().fade('wind', 0.16, 2);
     });
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('标出踪迹中断的位置');
-    L.addInteract({ pos: V(e.x, 0.3, e.z), r: 1.8, cone: 1.6, label: '插下标记旗', on: () => !W.endMark, use: () => { W.endMark = true; const f = tag.clone(); f.position.set(e.x, ty(e.x, e.z) + 0.35, e.z); f.visible = true; L.scene.add(f); au().ev.papers(); } });
+    L.addInteract({ pos: V(e.x, 0.3, e.z), r: 1.8, cone: 1.6, label: '插下标记旗', on: () => !W.endMark, use: () => { W.endMark = true; act(e.x, e.z, 'pickup', 2.2); const f = tag.clone(); f.position.set(e.x, ty(e.x, e.z) + 0.35, e.z); f.visible = true; L.scene.add(f); au().ev.papers(); } });
     await L.until(() => W.endMark);
     L.clearInteract();
   }
   async function back() {
     L.phase = 'm05-4';
     L.objective('沿回程标识退到灯下，回车上');
-    await L.until(() => Math.hypot(hopper.pos.x - T.carAt.x, hopper.pos.z - T.carAt.z) < 4.5);
+    L.__markT = () => V(T.carAt.x + 2.2, 0, T.carAt.z + 1.5); await L.until(() => Math.hypot(hopper.pos.x - T.carAt.x, hopper.pos.z - T.carAt.z) < 4.5); L.__markT = null;
     L.canMove = false;
     await L.cine(async () => {
       await L.shot({ pos: V(T.carAt.x + 2.6, 1.2, T.carAt.z + 3.2), look: V(T.carAt.x - 0.4, 1.0, T.carAt.z + 1.6), mm: 32, dur: 2.2, ap: 0.3 });
-      au().ev.radio();
+      au().ev.radio(); hopper.play('radio');
       await L.say('霍普', '先给拜尔斯家回个电话。让她知道我们在找，还没找到威尔。');
       await L.say('值班副手', '你还要出队？');
       await L.say('霍普', '第一缕光的时候。谁愿意来，让他们带灯，到白牌报到。');

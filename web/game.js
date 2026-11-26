@@ -1145,7 +1145,9 @@ function rigGeometry(palette) {
 //  rotating the upper arms down; after that the same walk cycle applies.
 // -------------------------------------------------------------------------
 const SCAN_FILES = {
-  mike: 'assets/models/people/mike_real.glb',
+  // 麦克：和十一同一做法 —— MakeHuman 男孩身体 + Mixamo 骨架和权重（MPFB 插件），只用 Tripo v4 的头（tools/blender/build_mike.py）
+  //   旧的 Tripo 整身模型留在 mike_real.glb
+  mike: 'assets/models/people/mike_mh.glb',
   eric: 'assets/models/people/eric.glb',
   claudia: 'assets/models/people/claudia.glb',
   carla: 'assets/models/people/carla.glb',
@@ -1153,6 +1155,10 @@ const SCAN_FILES = {
   // 十一和布伦纳：Uthana 自动绑骨（和南希同一套 Mixamo 52 骨）
   eleven: 'assets/models/people/eleven.glb',
   brenner: 'assets/models/people/brenner.glb',
+  // 《怪奇物语》角色（ygsmoke69，Sketchfab，CC BY 4.0；骨骼改名成 Mixamo 名：tools/blender/import_rpm_char.py）
+  will: 'assets/models/people/will_st.glb',
+  hopper: 'assets/models/people/hopper_st.glb',
+  joyce: 'assets/models/people/joyce_st.glb',
 };
 // The player is Mike himself: an AI-reconstructed photoreal body wearing the
 // game's own outfit (brown jacket, red striped tee, jeans, white sneakers).
@@ -1179,7 +1185,7 @@ const MIXAMO_BONE_MAP = {
   thighR: 'mixamorigRightUpLeg', shinR: 'mixamorigRightLeg', footR: 'mixamorigRightFoot',
 };
 // Uthana 导出的南希只有 0.94 m 高（麦克 1.45 m、霍普 1.86 m），按角色身高缩放
-const MIXAMO_HEIGHT = { nancy: 1.62, eleven: 1.52, brenner: 1.85 };
+const MIXAMO_HEIGHT = { nancy: 1.62, eleven: 1.52, brenner: 1.85, will: 1.43, hopper: 1.88, joyce: 1.6 };   // 麦克不缩放：身高由 MakeHuman 按 12 岁男孩生成（build_mike.py）
 const MIXAMO_MEASURE = new Map();
 const SCAN_REST = {};          // filled by alignArms() at bind time
 
@@ -4125,8 +4131,8 @@ function cineCam(origin) {
 // the mapping is explicit rather than random: a scene captioned 「威尔」 with a
 // woman's body on screen breaks the shot faster than any camera choice can fix.
 const SPEAKER_SCAN = {
-  '威尔': 'eric', '麦克': 'eric', '霍普': 'eric',
-  '乔伊斯': 'carla', '南希': 'claudia', '十一': 'eleven', '布伦纳': 'brenner',
+  '威尔': 'will', '麦克': 'eric', '霍普': 'hopper',
+  '乔伊斯': 'joyce', '南希': 'claudia', '十一': 'eleven', '布伦纳': 'brenner',
 };
 
 // A body for the other half of the conversation. Drawn from the crowd scans so
@@ -5138,12 +5144,12 @@ function renderChapterList() {
     chapterListEl.appendChild(h);
     for (const c of list) {
       const done = story.done.has(c.id);
-      const open = !done && missionUnlocked(c, story.done);
+      const open = missionUnlocked(c, story.done);   // 解锁限制暂时关掉（story.js ALL_UNLOCKED），已完成的也能重玩
       const row = document.createElement('div');
       row.className = 'row' + (done ? ' done' : '') + (open ? ' open' : '');
       row.innerHTML = `<span class="num">${c.id.slice(1)}</span>`
         + `<span class="ttl">${c.title}</span>`
-        + `<span class="meta">${done ? '已完成'
+        + `<span class="meta">${done ? '已完成 · 重玩'
             : open ? `主角 ${HEROES[c.hero] ? HEROES[c.hero].name : '—'}`
             : '未解锁'}</span>`;
       if (c.prologue) {
@@ -5154,6 +5160,8 @@ function renderChapterList() {
       } else if (open) {
         row.addEventListener('click', () => {
           closeChapters();
+          // 有独立关卡的任务直接进关卡（不用再走到地图标记处）
+          if (hasLevel(c.id)) { if (!started) { started = true; startEl.classList.add('hidden'); state.running = true; } startAct1(c.id); return; }
           switchHero(c.hero);
           story.marker = { x: c.marker.x, z: c.marker.z, label: c.marker.label, missionId: c.id };
           refreshObjective();

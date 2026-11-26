@@ -249,6 +249,7 @@ export function createLevel(api, cfg) {
     }
   }
   L.Actor = Actor;
+  if (!L.api) L.api = api;   // 自动通关 / 测试脚本从 L.api 拿 state、camera（m11 以后的关卡自己挂，第一幕和 m06–m10 靠这里）
   L.actor = (key, opts) => { const a = new Actor(key, opts); L.cast.push(a); return a; };
 
   // ---------------------------------------------------------------- 烘焙光照（室内）
@@ -432,6 +433,11 @@ export function createLevel(api, cfg) {
     if (hit > 0.02) { b.speed *= 0.6; if (hit > 0.08 && b.speed > 2) { au().ev.doorShut(); L.shake = Math.max(L.shake, 0.06); } }
     b.x = p.x; b.z = p.z;
     b.dt = dt; bikePose(b);
+    { const u = b.mesh.userData; if (u.lens) {
+      if (!L.bikeLamp) { L.bikeLamp = new THREE.SpotLight(0xfff1d6, 0, 22, 0.5, 0.55, 1.6); scene.add(L.bikeLamp, L.bikeLamp.target); }
+      const night = !S.indoor(b.x, b.z, 1);
+      u.lens.getWorldPosition(L.bikeLamp.position); L.bikeLamp.target.position.set(b.x + Math.sin(b.yaw) * 9, groundY(b.x, b.z), b.z + Math.cos(b.yaw) * 9);
+      L.bikeLamp.intensity = night ? 38 : 0; u.lens.material.emissiveIntensity = night ? 3 : 0; } }
     const moved = Math.hypot(b.x - ox, b.z - oz);
     if (b.speed > 0.5 && Math.random() < dt * b.speed * 0.6) au().ev.keys(0.15);
     if (L.player) { L.player.speed = 0; if (L.player.motion) L.player.motion.update(dt, 0); }
@@ -445,10 +451,257 @@ export function createLevel(api, cfg) {
   L.dismountPlayer = (x, z, yaw) => {
     const b = L.myBike; if (!b) return;
     const r = L.player; r.mounted = false; r.release(); b.rider = null;
-    L.myBike = null; L.mode = 'walk'; L.camMode = 'tp'; ply.camCur = null;
+    L.myBike = null; L.mode = 'walk'; L.camMode = 'tp'; ply.camCur = null; if (L.bikeLamp) L.bikeLamp.intensity = 0;
     r.place(x ?? (b.x + Math.cos(b.yaw) * 0.6), z ?? (b.z - Math.sin(b.yaw) * 0.6), yaw ?? b.yaw);
     b.speed = 0;
   };
+
+  // ---------------------------------------------------------------- 载具：按 F 上车 / 下车（谁是玩家谁就能上：麦克、霍普、十一……）
+  //   流程照 re3（GTA3 源码重建）里行人上车的几步：走到车门（PED_SEEK_CAR）→ 对准车门（CAR_ALIGN）→ 开门（CAR_OPEN）
+  //   → 坐进去（CAR_GETIN）→ 关门（CAR_CLOSEDOOR）→ 开车；下车：停稳 → 开门 → 出来（CAR_GETOUT）→ 关门。
+  //   车：场景里 userData 带 seatL + door 的车（makePoliceCar、以后的 k5_police.glb）自动登记；
+  //   单车：L.bikes 里没人骑、没在跑 AI 的，以及场景里摆着的单车（userData 带 crank + seat）。
+  //   剧情里骑上的单车也能按 F 下（关卡想禁止就给车设 noDismount = true）；下车后剧情会等你按 F 再骑上去。
+  const VEH = { cars: new Map(), bare: [], scanT: 0, busy: false, target: null, txt: '' };
+  L.myCar = null;
+  L.vehicles = VEH;
+  const vehEl = document.createElement('div');
+  vehEl.style.cssText = 'position:absolute;left:50%;bottom:16%;transform:translateX(-50%);padding:6px 16px;background:rgba(8,10,14,.6);color:#f2ead8;font:15px "Microsoft YaHei",sans-serif;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;letter-spacing:1px;z-index:6';
+  const carLocal = (c, lx, lz) => ({ x: c.x + lx * Math.cos(c.yaw) + lz * Math.sin(c.yaw), z: c.z - lx * Math.sin(c.yaw) + lz * Math.cos(c.yaw) });
+  function carInfo(m) {
+    let c = VEH.cars.get(m); if (c) return c;
+    const u = m.userData, door = u.door || null;
+    const side = u.doorSide || (door && door.position.x < 0 ? -1 : 1);
+    // 门板在铰链前面还是后面：开门要往车外转
+    let zp = -0.6;
+    if (door) { m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(door); const cc = door.worldToLocal(bb.getCenter(new THREE.Vector3())); if (Math.abs(cc.z) > 0.05) zp = cc.z; }
+    const hx = door ? Math.abs(door.position.x) : 1.0, hz = door ? door.position.z : 0.6;
+    const wheels = [];
+    for (const o of m.children) if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry' && Math.abs(o.position.x) > 0.6 && Math.abs(o.position.z) > 1.1 && o.position.y < 0.6) wheels.push(o);
+    for (const n of ['wheelFD', 'wheelFP', 'wheelRD', 'wheelRP']) { const w = m.getObjectByName(n); if (w) wheels.push(w); }
+    c = { mesh: m, isCar: true, x: m.position.x, z: m.position.z, yaw: m.rotation.y, speed: 0, steer: 0, acc: 0, rider: null, wheels, door, side,
+      doorSign: u.doorSign != null ? u.doorSign : (Math.sign(side * zp) || 1), seat: u.seatL.clone(), drop: u.seatDrop != null ? u.seatDrop : 0.48,
+      // 上车前站在开着的车门外沿后面一点（门转开时扫不到人）；下车后站的位置同理，在门转动范围外面
+      standL: new THREE.Vector3(side * (hx + 0.28), 0, hz + 2 * zp * 1.22),
+      outL: new THREE.Vector3(side * (hx + 0.92), 0, u.seatL.z - 0.38),
+      doorMidL: new THREE.Vector3(side * hx, 0, hz + zp),
+      half: [Math.max(0.95, hx), 2.3], solid: null, light0: null };
+    VEH.cars.set(m, c); return c;
+  }
+  function scanVehicles() {
+    VEH.bare.length = 0;
+    const rigged = new Set(L.bikes.map(b => b.mesh));
+    for (const o of scene.children) {
+      const u = o.userData; if (!u) continue;
+      if (u.seatL && u.door && !u.noDrive) carInfo(o);
+      else if (u.crank && u.seat && u.wheels && !rigged.has(o) && !u.noRide) VEH.bare.push(o);
+    }
+  }
+  function seatWorld(c, out) { c.mesh.updateMatrixWorld(true); return c.mesh.localToWorld(out.copy(c.seat)); }
+  function carFree(c) {
+    if (c.rider || L.myCar === c) return false;
+    const s = seatWorld(c, _c);
+    for (const a of L.cast) if (a !== L.player && a.mounted && a.root && a.root.position.distanceTo(s) < 1.3) return false;
+    return true;
+  }
+  function nearestVehicle(P) {
+    let best = null, bd = 1e9; const p = P.pos;
+    for (const c of VEH.cars.values()) {
+      if (!c.mesh.parent || !c.mesh.visible || !carFree(c)) continue;
+      c.x = c.mesh.position.x; c.z = c.mesh.position.z; c.yaw = c.mesh.rotation.y;   // 剧情里挪过车：以模型当前的位置为准
+      const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < 3.6 && d < bd) { bd = d; best = c; }
+    }
+    for (const b of L.bikes) { if (b.rider || b.ai || b === L.myBike || !b.mesh.visible) continue; const d = Math.hypot(p.x - b.x, p.z - b.z); if (d < 1.7 && d + 1 < bd) { bd = d + 1; best = b; } }
+    for (const m of VEH.bare) { if (!m.visible || !m.parent) continue; const d = Math.hypot(p.x - m.position.x, p.z - m.position.z); if (d < 1.7 && d + 1 < bd) { bd = d + 1; best = { bare: m }; } }
+    return best;
+  }
+  function carCorners(c, pad = 0) { const out = []; for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) out.push(carLocal(c, sx * (c.half[0] + pad), sz * (c.half[1] + pad))); return out; }
+  // 关卡把停着的车当成一堵墙放在碰撞里：开走时拿掉（不然车撞自己、人撞空气），停下时在新位置放一块
+  function takeSolids(c) {
+    const cs = carCorners(c, 0.4), x0 = Math.min(...cs.map(p => p.x)), x1 = Math.max(...cs.map(p => p.x)), z0 = Math.min(...cs.map(p => p.z)), z1 = Math.max(...cs.map(p => p.z));
+    for (let i = S.solids.length - 1; i >= 0; i--) { const s = S.solids[i]; if (s === c.solid || (s[0] >= x0 && s[2] <= x1 && s[1] >= z0 && s[3] <= z1)) S.solids.splice(i, 1); }
+    c.solid = null;
+  }
+  function parkSolid(c) {
+    const cs = carCorners(c, -0.05);
+    c.solid = [Math.min(...cs.map(p => p.x)), Math.min(...cs.map(p => p.z)), Math.max(...cs.map(p => p.x)), Math.max(...cs.map(p => p.z))];
+    S.solids.push(c.solid);
+  }
+  function carHits(c) {
+    const pts = [[0.95, 2.25], [-0.95, 2.25], [0.95, -2.25], [-0.95, -2.25], [1, 0.9], [-1, 0.9], [1, -0.9], [-1, -0.9], [0, 2.3], [0, -2.3]];
+    const dyn = L.dynSolids().filter(s => Math.hypot((s[0] + s[2]) / 2 - c.x, (s[1] + s[3]) / 2 - c.z) > 2.6);
+    for (const [lx, lz] of pts) {
+      const q = carLocal(c, lx, lz);
+      const cb = S.carBounds || S.bounds;   // 场景只搭了一部分（m03 警局只有室内 + 车库）时，车只能在搭好的范围里开
+      if (cb && (q.x < cb[0] || q.x > cb[2] || q.z < cb[1] || q.z > cb[3])) return true;
+      for (const s of S.solids) if (q.x > s[0] && q.x < s[2] && q.z > s[1] && q.z < s[3]) return true;
+      for (const s of dyn) if (q.x > s[0] && q.x < s[2] && q.z > s[1] && q.z < s[3]) return true;
+    }
+    return false;
+  }
+  function carPose(c, dt, thr = 0) {
+    const m = c.mesh;
+    m.position.set(c.x, groundY(c.x, c.z), c.z);
+    // 车身随转弯侧倾、随油门刹车点头（很小的角度，只为了有重量感）
+    const roll = clamp(c.steer * c.speed * 0.0045, -0.05, 0.05), pitch = clamp((c.acc || 0) * -0.0035, -0.03, 0.03);
+    m.rotation.set(pitch, c.yaw, roll, 'YXZ');
+    for (const w of c.wheels) { w.rotation.order = 'YXZ'; w.rotation.x += c.speed / 0.4 * dt; if (w.position.z > 0.3) w.rotation.y = c.steer * 0.5; }
+    const u = m.userData;
+    if (L.myCar === c) {
+      if (u.headM) u.headM.emissiveIntensity = 2.5;
+      if (u.tailM) u.tailM.emissiveIntensity = (thr < 0 && c.speed > 0.3) || keys.Space ? 3.2 : 0.9;
+    }
+    if (c.rider) { const s = seatWorld(c, _c); c.rider.root.position.set(s.x, s.y - c.drop, s.z); c.rider.root.rotation.set(0, c.yaw, 0); }
+  }
+  function updateCarPlayer(dt) {
+    const c = L.myCar; if (!c) return;
+    if (L.inCine && L.mode === 'car') { ejectCar(); return; }
+    const can = L.canMove && L.mode === 'car';
+    const thr = can ? ((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) : 0;
+    const st = can ? ((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0)) : 0;
+    const brake = !can || keys.Space;
+    const vmax = (keys.ShiftLeft || keys.ShiftRight) ? 24 : 16, v0 = c.speed;
+    if (thr > 0) c.speed += (c.speed < -0.2 ? 11 : 6.5 * Math.max(0.15, 1 - Math.max(0, c.speed) / (vmax * 1.1))) * dt;
+    else if (thr < 0) c.speed -= (c.speed > 0.2 ? 11 : 3.5) * dt;
+    else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 1.8 * dt);
+    if (brake) c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 13 * dt);
+    if (c.speed > vmax) c.speed = Math.max(vmax, c.speed - 4 * dt);
+    c.speed = Math.max(-5.5, c.speed);
+    c.steer += (st - c.steer) * Math.min(1, dt * (st ? 3.5 : 5));
+    // 两轴模型：轴距 2.7 m，最大转角约 34°，车速越快转角收得越小
+    const maxA = 0.6 / (1 + Math.abs(c.speed) * 0.06);
+    const ox = c.x, oz = c.z, oy = c.yaw;
+    c.yaw += c.speed * Math.tan(c.steer * maxA) / 2.7 * dt;
+    c.x += Math.sin(c.yaw) * c.speed * dt; c.z += Math.cos(c.yaw) * c.speed * dt;
+    if (carHits(c)) {
+      c.x = ox; c.z = oz; c.yaw = oy;
+      if (Math.abs(c.speed) > 2.5) { au().ev.doorShut(); L.shake = Math.max(L.shake, Math.min(0.3, Math.abs(c.speed) * 0.018)); }
+      c.speed *= -0.2;
+    }
+    c.acc = (c.speed - v0) / Math.max(dt, 1e-4);
+    carPose(c, dt, thr);
+    const P = L.player;
+    if (P && L.mode === 'car' && P.motion) P.motion.update(dt, 0);
+    L.engineSpeed = Math.abs(c.speed); L.engineGain = 0.5;
+  }
+  const doorTo = (c, a, dur) => { const a0 = c.door ? c.door.rotation.y : 0; return L.tween(dur, k => { if (c.door) c.door.rotation.y = lerp(a0, c.doorSign * a, k); }); };
+  async function enterCar(c) {
+    const P = L.player; VEH.busy = true; L.mode = 'enter';
+    if (L.torchOn) { L.torchOn = false; if (P.motion) P.motion.setOverlay(null); }
+    try {
+      const m = c.mesh; c.x = m.position.x; c.z = m.position.z; c.yaw = m.rotation.y; c.speed = 0;
+      // PED_SEEK_CAR：绕到驾驶侧车门；人在另一侧时先走到车头 / 车尾的角上，不穿过车身
+      const dx = P.pos.x - c.x, dz = P.pos.z - c.z;
+      const lp = { x: dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw), z: dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw) };
+      const path = [];
+      if (Math.sign(lp.x) !== c.side && Math.abs(lp.z) < c.half[1] + 0.6) {
+        const ez = lp.z >= 0 ? c.half[1] + 0.9 : -(c.half[1] + 0.9);
+        const a = carLocal(c, -c.side * (c.half[0] + 0.7), ez), b = carLocal(c, c.side * (c.half[0] + 0.7), ez);
+        if (Math.abs(lp.x) > 0.3) path.push([a.x, a.z]);
+        path.push([b.x, b.z]);
+      }
+      const st = carLocal(c, c.standL.x, c.standL.z); path.push([st.x, st.z]);
+      await P.walkPath(path, 1.7);
+      // CAR_ALIGN：转过来对着车门
+      const dm = carLocal(c, c.doorMidL.x, c.doorMidL.z); P.face(dm.x, dm.z); await L.wait(0.3);
+      // CAR_OPEN：伸手拉开车门
+      P.hold('opendoor'); if (au().ev.carDoor) au().ev.carDoor(true); else au().ev.lockClick();
+      await L.wait(0.35);
+      await doorTo(c, 1.05, 0.7);
+      // CAR_GETIN：侧身坐进驾驶座
+      P.yawT = null; P.mounted = true; P.release(); P.hold('sit');
+      const from = P.root.position.clone(), y0 = P.root.rotation.y, s = new THREE.Vector3();
+      await L.tween(0.8, k => { seatWorld(c, s); P.root.position.set(lerp(from.x, s.x, k), lerp(from.y, s.y - c.drop, k), lerp(from.z, s.z, k)); P.root.rotation.y = y0 + angWrap(c.yaw - y0) * k; });
+      P.hold('drive', { loop: true });
+      c.rider = P; L.myCar = c;
+      const u = m.userData; c.light0 = [u.headM ? u.headM.emissiveIntensity : 0, u.tailM ? u.tailM.emissiveIntensity : 0];
+      // CAR_CLOSEDOOR
+      await doorTo(c, 0, 0.45);
+      if (au().ev.carDoor) au().ev.carDoor(false); else au().ev.doorShut();
+      takeSolids(c);
+      L.mode = 'car'; L.camMode = 'car'; ply.bikeCam = null;
+      hintFlash('W / S 油门 · 刹车 / 倒车　A / D 转向　空格 手刹　Shift 加速　F 下车', 3.5);
+    } catch (e) {
+      console.warn('enterCar', e); c.rider = null; if (L.myCar === c) L.myCar = null;
+      P.mounted = false; P.release(); if (c.door) c.door.rotation.y = 0; L.mode = 'walk';
+    }
+    VEH.busy = false;
+  }
+  function finishCar(c, keepCam) {
+    if (!c.solid) parkSolid(c);
+    const u = c.mesh.userData;
+    if (c.light0) { if (u.headM) u.headM.emissiveIntensity = c.light0[0]; if (u.tailM) u.tailM.emissiveIntensity = c.light0[1]; }
+    L.myCar = null; L.mode = 'walk'; if (!keepCam) { L.camMode = 'tp'; ply.camCur = null; }
+    L.engineGain = 0; L.engineSpeed = 0; VEH.busy = false;
+  }
+  async function exitCar() {
+    const c = L.myCar, P = L.player; if (!c) return;
+    VEH.busy = true; L.mode = 'exit'; L.camMode = 'tp'; ply.camCur = null;
+    try {
+      // 先停稳（松油门 + 刹车），再开门
+      await new Promise(r => L.conds.push({ fn: () => Math.abs(c.speed) < 0.3, res: r }));
+      c.speed = 0;
+      if (au().ev.carDoor) au().ev.carDoor(true); else au().ev.lockClick();
+      await doorTo(c, 1.05, 0.55);
+      // CAR_GETOUT：从座位上侧身站起来，迈到车门外
+      c.rider = null; P.release(); P.hold('stand_up');
+      const from = P.root.position.clone(), out = carLocal(c, c.outL.x, c.outL.z), y0 = P.root.rotation.y, yT = Math.atan2(out.x - c.x, out.z - c.z);
+      await L.tween(0.9, k => { P.root.position.set(lerp(from.x, out.x, k), lerp(from.y, groundY(out.x, out.z), k), lerp(from.z, out.z, k)); P.root.rotation.y = y0 + angWrap(yT - y0) * Math.min(1, k * 1.6); });
+      P.mounted = false; P.release(); P.place(out.x, out.z, yT);
+      await doorTo(c, 0, 0.45);
+      if (au().ev.carDoor) au().ev.carDoor(false); else au().ev.doorShut();
+    } catch (e) { console.warn('exitCar', e); c.rider = null; P.mounted = false; P.release(); if (c.door) c.door.rotation.y = 0; }
+    finishCar(c);
+  }
+  // 开着车撞进了剧情（过场开始）：直接把人放到车门外，不播动作
+  function ejectCar() {
+    const c = L.myCar, P = L.player; if (!c) return;
+    c.rider = null; c.speed = 0; if (c.door) c.door.rotation.y = 0;
+    const out = carLocal(c, c.outL.x, c.outL.z);
+    if (P) { P.mounted = false; P.release(); P.place(out.x, out.z, c.yaw); }
+    finishCar(c, true);
+  }
+  async function enterBike(t) {
+    const P = L.player; VEH.busy = true; L.mode = 'enter';
+    if (L.torchOn) { L.torchOn = false; if (P.motion) P.motion.setOverlay(null); }
+    try {
+      let b = t;
+      if (t.bare) { const m = t.bare; m.rotation.set(0, m.rotation.y, 0); b = L.makeBikeRig(m, null, m.position.x, m.position.z, m.rotation.y); VEH.bare = VEH.bare.filter(x => x !== m); }
+      // 站到车左边，转过来和车同向，再跨上去
+      const sx = b.x - 0.55 * Math.cos(b.yaw), sz = b.z + 0.55 * Math.sin(b.yaw);
+      await P.walkTo(sx, sz, 1.5);
+      P.faceYaw(b.yaw); await L.wait(0.3);
+      b._fEntered = true; L.mountPlayer(b);
+      hintFlash('W 蹬车　S 刹车　A / D 转向　Shift 加速　F 下车', 3);
+    } catch (e) { console.warn('enterBike', e); }
+    if (L.mode === 'enter') L.mode = 'walk';
+    VEH.busy = false;
+  }
+  function exitBike() { const b = L.myBike; if (!b) return; b._fEntered = false; L.dismountPlayer(); }
+  function vehKey() {
+    if (VEH.busy || !L.canMove || L.inCine) return false;
+    if (L.mode === 'car' && L.myCar) { exitCar(); return true; }
+    if (L.mode === 'bike' && L.myBike && !L.myBike.noDismount) { exitBike(); return true; }
+    if (L.mode === 'walk' && VEH.target) { const t = VEH.target; VEH.target = null; if (t.isCar) enterCar(t); else enterBike(t); return true; }
+    return false;
+  }
+  function updateVehPrompt(dt) {
+    if (!vehEl.parentNode && L.ui) L.ui.appendChild(vehEl);
+    VEH.scanT -= dt; if (VEH.scanT <= 0) { VEH.scanT = 1; scanVehicles(); }
+    VEH.target = null; let txt = '';
+    const P = L.player;
+    if (!VEH.busy && P && P.ok && L.canMove && !L.inCine) {
+      if (L.mode === 'car' && L.myCar) txt = '下车';
+      else if (L.mode === 'bike' && L.myBike && !L.myBike.noDismount) txt = '下车';
+      else if (L.mode === 'walk') { const t = nearestVehicle(P); if (t) { VEH.target = t; txt = t.isCar ? '上车' : '骑单车'; } }
+    }
+    if (txt !== VEH.txt) { VEH.txt = txt; if (txt) vehEl.innerHTML = '<kbd>F</kbd> ' + txt; vehEl.style.opacity = txt ? '1' : '0'; }
+  }
+  L.vehKey = vehKey;
+  L.vehDebug = () => ({ mode: L.mode, busy: VEH.busy, target: VEH.target ? (VEH.target.isCar ? 'car' : 'bike') : null, cars: VEH.cars.size, bare: VEH.bare.length, bikes: L.bikes.length,
+    car: L.myCar ? { x: +L.myCar.x.toFixed(2), z: +L.myCar.z.toFixed(2), yaw: +L.myCar.yaw.toFixed(2), speed: +L.myCar.speed.toFixed(2) } : null,
+    bike: L.myBike ? { x: +L.myBike.x.toFixed(2), z: +L.myBike.z.toFixed(2), speed: +L.myBike.speed.toFixed(2) } : null,
+    p: L.player ? [+L.player.pos.x.toFixed(2), +L.player.pos.y.toFixed(2), +L.player.pos.z.toFixed(2)] : null, mounted: L.player ? !!L.player.mounted : null });
 
   // ---------------------------------------------------------------- 互动（E）
   L.interact = [];
@@ -547,27 +800,31 @@ export function createLevel(api, cfg) {
       // 举相机时整个人藏起来（不然抬起的手臂、肩膀会挡满镜头），影子也一起没了 —— 镜头就是眼睛
       if (P.root) P.root.visible = false;
       return;
-    } else if (L.camMode === 'bike' && L.myBike) {
-      const b = L.myBike;
+    } else if ((L.camMode === 'bike' && L.myBike) || (L.camMode === 'car' && L.myCar)) {
+      const b = L.camMode === 'car' ? L.myCar : L.myBike, isCar = L.camMode === 'car';
       // 追尾镜头：车后 3.4 m、高 1.7 m；玩家可以用鼠标暂时环视，松开后回到车尾
       if (performance.now() - (state.lookT || 0) > 900) state.yaw += angWrap((b.yaw + Math.PI) - state.yaw) * Math.min(1, dt * 2.2);
       state.pitch = clamp(state.pitch, -0.6, 0.35);
-      const dist = 3.3 + b.speed * 0.08, cp = Math.cos(state.pitch - 0.12);
+      const dist = (isCar ? 6.2 : 3.3) + Math.abs(b.speed) * (isCar ? 0.06 : 0.08), cp = Math.cos(state.pitch - 0.12);
       const vx = -Math.sin(state.yaw) * cp, vz = -Math.cos(state.yaw) * cp, vy = Math.sin(state.pitch - 0.12);
-      const pv = _b.set(b.x, groundY(b.x, b.z) + 1.35, b.z);
+      const pv = _b.set(b.x, groundY(b.x, b.z) + (isCar ? 1.9 : 1.35), b.z);
       let d = dist; for (let k = 0; k < 10; k++) { const x = pv.x - vx * d, z = pv.z - vz * d; let hit = false; for (const s of S.solids) if (x > s[0] - 0.12 && x < s[2] + 0.12 && z > s[1] - 0.12 && z < s[3] + 0.12) { hit = true; break; } if (!hit) break; d *= 0.82; }
       const want = _c.set(pv.x - vx * d, Math.max(pv.y - vy * d, groundY(pv.x - vx * d, pv.z - vz * d) + 0.4), pv.z - vz * d);
+      // 开车：车在室内（车库）时镜头不出墙、不进天花板 —— 和过肩镜头一样，镜头和车必须在墙的同一边
+      if (isCar) { const inn = S.indoor(pv.x, pv.z, pv.y - 0.5); for (let k = 0; k < 14 && inn !== S.indoor(pv.x - vx * d, pv.z - vz * d, pv.y - 0.5); k++) d *= 0.82;
+        want.set(pv.x - vx * d, Math.max(pv.y - vy * d, groundY(pv.x - vx * d, pv.z - vz * d) + 0.4), pv.z - vz * d);
+        if (inn && S.ceilingAt) want.y = Math.min(want.y, S.ceilingAt(want.x, want.z) - 0.25); if (inn) ply.bikeCam = null; }
       if (!ply.bikeCam) ply.bikeCam = want.clone(); else ply.bikeCam.lerp(want, Math.min(1, dt * 6));
       camera.position.copy(ply.bikeCam); camera.up.set(0, 1, 0);
       camera.lookAt(pv.x - vx * -6, pv.y - 0.25, pv.z - vz * -6);
-      camera.fov += (fovOf(26 - Math.min(6, b.speed * 0.6)) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
+      camera.fov += (fovOf((isCar ? 24 : 26) - Math.min(6, Math.abs(b.speed) * (isCar ? 0.25 : 0.6))) - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
       post.uniforms.uAperture.value += (0.02 - post.uniforms.uAperture.value) * Math.min(1, dt * 3);
       post.uniforms.uFocus.value = d + 0.5;
     } else if (P) {
       // 第三人称过肩；室内贴墙时镜头拉近、不穿墙、不穿天花板；镜头和人必须在墙的同一边
       state.pitch = clamp(state.pitch, -0.95, 0.55);
       const p = P.pos, inn = S.indoor(p.x, p.z, p.y + 1);
-      const want = inn ? (cfg.camIn || 2.1) : (cfg.camOut || 2.9);
+      const want = (inn ? (cfg.camIn || 2.1) : (cfg.camOut || 2.9)) + (VEH.target ? (VEH.target.isCar ? 2.2 : 1.3) : 0);
       ply.camDist += (want - ply.camDist) * Math.min(1, dt * 2);
       const H = P.headH * 0.93;
       const rx = Math.cos(state.yaw), rz = -Math.sin(state.yaw);
@@ -587,12 +844,20 @@ export function createLevel(api, cfg) {
         if (!hit) break; d *= 0.82;
       }
       ply.camCur = ply.camCur == null ? d : (d < ply.camCur ? d : ply.camCur + (d - ply.camCur) * Math.min(1, dt * 3));
-      let cy = pv.y - vy * ply.camCur;
+      // 身后被墙挡住、镜头被迫贴近时：往上抬、往下俯，越过肩膀看人和前方（不再贴着后背 / 后脖子）
+      const short = Math.max(0, want - ply.camCur), lift = Math.min(0.75, short * 0.35);
+      let cy = pv.y - vy * ply.camCur + lift;
       if (inn && S.ceilingAt) cy = Math.min(cy, S.ceilingAt(p.x, p.z) - 0.2);
       cy = Math.max(cy, groundY(pv.x - vx * ply.camCur, pv.z - vz * ply.camCur) + 0.25);
       camera.position.set(pv.x - vx * ply.camCur, cy, pv.z - vz * ply.camCur);
       camera.up.set(0, 1, 0);
-      camera.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
+      // 镜头被墙逼近、抬高以后：直接对准人（站在载具旁时对准人和载具之间），保证主角和载具都在画面里
+      if (lift > 0.05) {
+        const tg = _c.copy(P.pos).setY(P.pos.y + P.headH * 0.7), vt = VEH.target;
+        const vp = vt ? (vt.isCar ? vt.mesh.position : vt.mesh ? vt.mesh.position : vt.bare ? vt.bare.position : null) : null;
+        if (vp) tg.lerp(_a.set(vp.x, vp.y + 0.6, vp.z), 0.4);
+        camera.lookAt(tg);
+      } else camera.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
       camera.fov += (fovOf(inn ? 28 : 30) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
       post.uniforms.uAperture.value += (0.05 - post.uniforms.uAperture.value) * Math.min(1, dt * 3);
       post.uniforms.uFocus.value = ply.camCur + 0.3;
@@ -659,6 +924,7 @@ export function createLevel(api, cfg) {
     if (e.code === 'Backspace' || (isEnter && L.inCine)) { e.preventDefault(); if (L.inCine && !e.repeat) { L.skipping = true; flushResolve(); } return true; }
     if (e.code === 'Space' || isEnter) { if (subAdvance) { e.preventDefault(); const r = subAdvance; subAdvance = null; r(); } return true; }
     if ((e.code === 'KeyE' || e.code === 'KeyJ') && !e.repeat) { if (L.mode === 'vf') { setVF(false); return true; } L.use(); return true; }
+    if (e.code === 'KeyF' && !e.repeat && L.vehKey()) return true;   // 载具优先：车 / 单车旁边按 F 上下车，其他地方 F 照旧开关手电
     if (e.code === 'KeyF' && !e.repeat && L.torchAllowed) { L.torchOn = !L.torchOn; au().ev.lockClick(); if (L.player && L.player.motion && L.mode !== 'vf') L.player.motion.setOverlay(L.torchOn ? 'flashlight' : null); return true; }
     if (e.code === 'KeyC' && !e.repeat && L.vfAllowed && L.canMove) { setVF(L.mode !== 'vf'); return true; }
     if (e.code === 'Escape' && L.mode === 'vf') { setVF(false); return true; }
@@ -683,11 +949,12 @@ export function createLevel(api, cfg) {
     for (const a of L.cast) if (a !== L.player && !a.mounted) a.update(dt);
     for (const a of L.cast) if (a !== L.player && a.mounted && a.motion && a.vis) a.motion.update(dt, 0);
     for (const b of L.bikes) if (b !== L.myBike) { b.dt = dt; if (b.ai) b.ai(dt, b); bikePose(b); }
-    if (L.mode === 'bike') updateBikePlayer(dt); else updateWalk(dt);
+    if (L.mode === 'bike') updateBikePlayer(dt); else { if (L.myCar) updateCarPlayer(dt); if (L.mode !== 'car') updateWalk(dt); }
     if (cfg.update) cfg.update(dt);
     updateCamera(dt);
     updateLights(dt);
     updateInteract();
+    updateVehPrompt(dt);
     au().update(dt, { charge: 0, strain: 0, tk: false, outdoor: !S.indoor(camera.position.x, camera.position.z, camera.position.y), vanSpeed: L.engineSpeed || 0, vanGain: L.engineGain || 0, heart: L.heart || 0 });
     scene.updateMatrixWorld();
     // 动态分辨率：弱显卡（MX250 / 核显）在林子里掉帧时降低渲染分辨率，回到室内再升回去

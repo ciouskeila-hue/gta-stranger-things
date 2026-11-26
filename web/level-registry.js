@@ -25,7 +25,9 @@ export const LEVELS = {
 //   还在开发的关卡只有地址里带 ?act1=<任务id>（子代理测试用）时才能进，玩家打完 m10 不会掉进没做完的关卡。
 const RELEASED = new Set(['m01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10']);
 const DEV_ENTRY = (() => { try { return new URLSearchParams(location.search).has('act1'); } catch (e) { return false; } })();
-export const hasLevel = id => !!LEVELS[id] && (RELEASED.has(id) || DEV_ENTRY);
+// 暂时全部开放：所有关卡都能直接选（ALL_OPEN = false 恢复只开放 RELEASED）
+const ALL_OPEN = true;
+export const hasLevel = id => !!LEVELS[id] && (ALL_OPEN || RELEASED.has(id) || DEV_ENTRY);
 // 连着打的顺序（序章结束 → m01 → … → m42 → 回到霍金斯开放世界），只保留现在能进的关卡
 const FULL_CHAIN = ['m01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10',
   'm11', 'm12', 'm13', 'm14', 'm15', 'm16', 'm17', 'm18', 'm19', 'm20',

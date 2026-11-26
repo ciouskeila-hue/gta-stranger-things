@@ -112,6 +112,7 @@ N, _, _ = load(imN, SZ)
 O, _, _ = load(imO, SZ)            # ORM 先放大到 2048 处理，存的时候再缩回 1024
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 cover = np.zeros((H, W), dtype=bool)
+done = np.zeros((H, W), dtype=bool)          # 每个像素只处理一次（三角形边上的像素会被相邻三角形重复光栅化，乘法调色会叠加成网纹）
 painted = 0
 TOP = 0.072
 def ring(R, c, s):
@@ -137,7 +138,11 @@ for ti in np.where(TM == hi)[0]:
     yy, xx = ys[m].astype(int) % H, xs[m].astype(int) % W
     cover[yy, xx] = True
     if th[ti].min() > TOP: continue
-    w1, w2, w3 = np.clip(l1[m], 0, 1), np.clip(l2[m], 0, 1), np.clip(l3[m], 0, 1); ws = w1 + w2 + w3; w1, w2, w3 = w1 / ws, w2 / ws, w3 / ws
+    sel = ~done[yy, xx]
+    if not sel.any(): continue
+    yy, xx = yy[sel], xx[sel]; l1m, l2m, l3m = l1[m][sel], l2[m][sel], l3[m][sel]
+    done[yy, xx] = True
+    w1, w2, w3 = np.clip(l1m, 0, 1), np.clip(l2m, 0, 1), np.clip(l3m, 0, 1); ws = w1 + w2 + w3 + 1e-9; w1, w2, w3 = w1 / ws, w2 / ws, w3 / ws
     hh = w1 * th[ti, 0] + w2 * th[ti, 1] + w3 * th[ti, 2]
     cc_ = w1 * tc[ti, 0] + w2 * tc[ti, 1] + w3 * tc[ti, 2]; ss_ = w1 * ts[ti, 0] + w2 * ts[ti, 1] + w3 * ts[ti, 2]
     vc = lcol[TL[ti, 0]] * w1[:, None] + lcol[TL[ti, 1]] * w2[:, None] + lcol[TL[ti, 2]] * w3[:, None]

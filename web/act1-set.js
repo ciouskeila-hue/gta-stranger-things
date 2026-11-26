@@ -150,7 +150,43 @@ function gable(w, d, h, mat) {   // 人字屋顶：宽 w（x）、深 d（z）�
 function uvScale(g, sx, sy) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy); return g; }
 
 // 单车：前 +z，后轮 z = −0.48，前轮 z = +0.50，轮径 0.31（24 寸）
-export function makeBike(color = 0xb02a20, opts = {}) {
+// ---------------------------------------------------------------- BMX（stealth86，CC BY 4.0；tools/blender/import_vehicles.py bmx → assets/models/vehicles/bmx.glb）
+//   节点：frame / fork（转向轴，前轮挂在它下面）/ wheelF / wheelR / crank（牙盘 + 脚踏）；根节点 extras：seat / bar / wheelR
+//   下载失败时退回程序化的单车（makeBikeProc）
+const BMX = {};
+await new GLTFLoader().loadAsync('./assets/models/vehicles/bmx.glb').then(g => { BMX.scene = g.scene; }).catch(e => console.warn('bmx load failed', e));
+function makeBmx(color, opts) {
+  if (!BMX.scene) return null;
+  const g = new THREE.Group(); const b = BMX.scene.clone(true); g.add(b);
+  const mats = new Map();
+  b.traverse(o => { if (!o.isMesh) return; let m = mats.get(o.material); if (!m) { m = o.material.clone(); mats.set(o.material, m); } o.material = m; o.castShadow = true; o.receiveShadow = true; });
+  for (const m of mats.values()) if (/^frameColor/.test(m.name)) { m.map = null; m.color.setHex(color); m.roughness = 0.35; m.metalness = 0.35; m.needsUpdate = true; }
+  const ex = (b.getObjectByName('vehicle') || {}).userData || {};
+  const fork = b.getObjectByName('fork'), wf = b.getObjectByName('wheelF'), wr = b.getObjectByName('wheelR'), crank = b.getObjectByName('crank');
+  g.updateMatrixWorld(true);
+  if (fork && wf) fork.attach(wf);
+  const s = ex.seat || [0, 0.7, -0.22], bar = ex.bar || [0, 0.8, 0.29];
+  const seatPt = new THREE.Object3D(); seatPt.position.set(s[0], s[1], s[2]); g.add(seatPt);
+  const onFork = (x, y, z) => { const p = new THREE.Vector3(x, y, z); if (fork) fork.worldToLocal(p); return p; };
+  // 车头灯（挂在前叉上，跟着车把转）
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.032, 14), new THREE.MeshStandardMaterial({ color: 0, emissive: 0xfff1d0, emissiveIntensity: 0 }));
+  const lampBody = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.3, metalness: 0.8 })); lampBody.rotation.x = Math.PI / 2;
+  lampBody.position.copy(onFork(0, bar[1] - 0.14, bar[2] + 0.05)); lens.position.copy(onFork(0, bar[1] - 0.14, bar[2] + 0.087));
+  (fork || g).add(lampBody); (fork || g).add(lens);
+  // 车铃（威尔的缠着黄胶带）
+  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.022, 14), opts.tape ? new THREE.MeshStandardMaterial({ color: 0xe7c62a, roughness: 0.5 }) : new THREE.MeshStandardMaterial({ color: 0xb8bcbc, roughness: 0.25, metalness: 0.9 }));
+  bell.position.copy(onFork(-0.17, bar[1] + 0.02, bar[2] - 0.01)); (fork || g).add(bell);
+  // 车座后面的红色反光片
+  const refl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.01), new THREE.MeshStandardMaterial({ color: 0x700000, emissive: 0xff2200, emissiveIntensity: 0.25, roughness: 0.2 }));
+  refl.position.set(0, s[1] - 0.09, s[2] - 0.17); g.add(refl);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // riderDrop：座位点到人物根节点的高度差（旧单车 0.8 m 座高配 0.8）——BMX 座低，人也跟着低一点，脚还踩得到脚踏
+  g.userData = { glb: true, wheels: [wr, wf].filter(Boolean), crank, fork, seat: seatPt, lens, lampPos: lens, wheelR: ex.wheelR || 0.255, reflector: refl, bell, riderYaw: 0, riderDrop: 0.76 };
+  return g;
+}
+export function makeBike(color = 0xb02a20, opts = {}) { return makeBmx(color, opts) || makeBikeProc(color, opts); }
+
+function makeBikeProc(color = 0xb02a20, opts = {}) {
   const g = new THREE.Group();
   const frame = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.35 });
   const M = { steel: new THREE.MeshStandardMaterial({ color: 0xb8bcbc, roughness: 0.25, metalness: 0.9 }), rubber: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }), seat: new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 }) };
@@ -196,7 +232,7 @@ export function makeBike(color = 0xb02a20, opts = {}) {
 }
 
 // 霍金斯警局的雪佛兰 K5 Blazer：下半截棕色、白顶、顶上警灯
-export function makePoliceCar() {
+function makePoliceCarProc() {
   const g = new THREE.Group();
   const brown = new THREE.MeshStandardMaterial({ color: 0xcfc3a0, roughness: 0.35, metalness: 0.3, envMapIntensity: 1.2 });   // 第一季霍普的 K5 Blazer：米黄车身 + 棕色腰线、白顶
   const stripeM = new THREE.MeshStandardMaterial({ color: 0x4a2e1a, roughness: 0.4, metalness: 0.25, envMapIntensity: 1.0 });
@@ -231,6 +267,51 @@ export function makePoliceCar() {
   g.userData = { headM, tailM, heads, redM, bluM, door, wipers, seatL: V3(-0.42, 0.62, -0.05), front: V3(0, 0.9, 2.4) };
   return g;
 }
+
+// ---------------------------------------------------------------- 1978 K5 Blazer（Blender 建模：tools/blender/build_police_car.py → assets/models/vehicles/k5_*.glb）
+//   模块载入时把两个版本（霍金斯警局 / 州警）下载好，makePoliceCar() 同步克隆；下载失败时退回程序化的方块车（makePoliceCarProc）
+//   节点：body / door（铰链在前）/ doorGlass（挂到 door 下，摇车窗 = 藏它）/ wheelFD wheelFP wheelRD wheelRP / wiperA wiperB
+const K5 = {};
+await Promise.all([['hawkins', './assets/models/vehicles/k5_police.glb'], ['state', './assets/models/vehicles/k5_state.glb']].map(([k, url]) =>
+  new GLTFLoader().loadAsync(url).then(g => { K5[k] = g.scene; }).catch(e => console.warn('k5 load failed', url, e))));
+const K5_GLASS = 0x0a0e10;   // 关卡脚本按这个颜色找车窗（m08 / m09 的 setGlass、hollowCar）
+function makeK5(variant) {
+  const src = K5[variant] || K5.hawkins; if (!src) return null;
+  const g = new THREE.Group(); const car = src.clone(true); g.add(car);
+  const mats = new Map();
+  const glass = new THREE.MeshStandardMaterial({ color: K5_GLASS, roughness: 0.03, metalness: 0.5, envMapIntensity: 1.8, transparent: true, opacity: 0.55, depthWrite: false });
+  car.traverse(o => {
+    if (!o.isMesh) return;
+    const m0 = o.material, n = (m0 && m0.name) || '';
+    if (n.startsWith('glass')) { o.material = glass; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; return; }
+    let m = mats.get(m0); if (!m) { m = m0.clone(); mats.set(m0, m); }
+    o.material = m; o.castShadow = true; o.receiveShadow = true;
+  });
+  const byName = n => { for (const m of mats.values()) if (m.name === n || m.name.startsWith(n + '.')) return m; return null; };
+  const em = (n, hex, I) => { const m = byName(n); if (m) { m.emissive = new THREE.Color(hex); m.emissiveIntensity = I; return m; } return new THREE.MeshStandardMaterial({ emissive: hex, emissiveIntensity: I }); };
+  const headM = em('head', 0xfff1d6, 0), tailM = em('tail', 0xff1a0a, 0);
+  const redM = em('lbRed', 0xff1010, 0.15), bluM = em('lbBlue', variant === 'state' ? 0xff1010 : 0x1030ff, 0.15);
+  em('amber', 0xff8a10, 0);
+  g.updateMatrixWorld(true);
+  const door = car.getObjectByName('door'), dg = car.getObjectByName('doorGlass');
+  if (door && dg) door.attach(dg);
+  // 雨刮：关卡脚本写 w.rotation.z 让它摆 —— 套一层转轴沿挡风玻璃法线的支点（玻璃后仰约 34°），rotation.z = -0.2 是停放位置
+  const tilt = -Math.atan2(0.56, 0.83);
+  const wipers = ['wiperA', 'wiperB'].map(n => {
+    const w = car.getObjectByName(n), piv = new THREE.Group(); if (!w) return piv;
+    piv.position.copy(w.position); piv.rotation.set(tilt, 0, -0.2); car.add(piv); piv.updateMatrixWorld(true); piv.attach(w);
+    return piv;
+  });
+  const heads = [-0.76, 0.76].map(x => { const o = new THREE.Object3D(); o.position.set(x, 0.85, 2.38); g.add(o); return o; });
+  // 下载版 K5（tools/blender/import_vehicles.py）把座位、车门铰链写在根节点的 extras 里；自建版（build_police_car.py）用固定值
+  const ex = (car.getObjectByName('vehicle') || {}).userData || {};
+  const side = ex.driverSide || (door && door.position.x > 0 ? 1 : -1);
+  const sl = ex.seatL || [-0.42, 0.88, -0.05];
+  g.userData = { glb: true, variant, headM, tailM, heads, redM, bluM, door, wipers, winL: dg ? [dg] : [], driverSide: side, doorSign: -side,
+    seatL: V3(sl[0], sl[1], sl[2]), front: ex.front ? V3(...ex.front) : V3(0, 0.9, 2.45) };
+  return g;
+}
+export function makePoliceCar(opts = {}) { return makeK5(opts.variant || 'hawkins') || makePoliceCarProc(); }
 
 // 五十年代起的郊区独栋：护墙板外墙、人字屋顶、白窗框、前门廊灯
 function makeHouse(S, M, o) {
@@ -283,7 +364,7 @@ function makeStreetLight(S, M, x, z, yaw, color = 0xd9e4ff, I = 22) {
   const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2), new THREE.MeshStandardMaterial({ color: 0, emissive: color, emissiveIntensity: 5 })); lens.rotation.set(Math.PI / 2, 0, -yaw); lens.position.set(x + fx * 2.0, 7.11, z + fz * 2.0); S.scene.add(lens);
   S.solids.push([x - 0.16, z - 0.16, x + 0.16, z + 0.16]);
   const p = V3(x + fx * 2.0, 6.95, z + fz * 2.0);
-  S.outdoorFix.push({ pos: p, color, I, angle: 0.95, penumbra: 0.6, keyGain: 1, spotUp: 0 });
+  S.outdoorFix.push({ pos: p, color, I: I * (S.streetGain || 4.5), angle: 1.05, penumbra: 0.55, keyGain: 1, spotUp: 0 });
   S.streetLights.push(p);
   return p;
 }
@@ -750,7 +831,7 @@ export function buildTown(renderer, opt = {}) {
   S.bounds = [GX0 + 2, GZ0 + 2, GX1 - 2, GZ1 - 2];
   S.bakeRegion = opt.bake === false ? null : { x0: B.x0 - 0.4, x1: B.x1 + 0.4, z0: B.z0 - 0.4, z1: B.z1 + 0.4, y0: -0.2, y1: B.h + 0.2 };
   S.ambIn = { hemi: 0.18, sky: 0xc8b8a0, gnd: 0x3a2a1a, moon: 0, fog: [0x0b0908, 0.01] };
-  S.ambOut = rainy ? { hemi: 0.07, sky: 0x5a6878, gnd: 0x181a17, moon: 0.12, fog: [0x10161c, 0.04] } : { hemi: 0.05, sky: 0x55657a, gnd: 0x1a1c18, moon: 0.09, fog: [0x0b1018, 0.022] };
+  S.ambOut = rainy ? { hemi: 0.1, sky: 0x5a6878, gnd: 0x1c1e1a, moon: 0.16, fog: [0x10161c, 0.036] } : { hemi: 0.11, sky: 0x5f7088, gnd: 0x22241e, moon: 0.2, fog: [0x0d131b, 0.018] };
   if (rainy) makeRain(S);
   // 每帧：远处的树 / 林地道具整块隐藏（雾里 50 m 外本来就看不见），只有近处的投影；雨
   const _cp = V3();
@@ -1011,6 +1092,7 @@ export function buildStation(renderer) {
   S.ceilingAt = (x) => x > 12.1 ? GH : H;
   S.groundY = () => 0;
   S.bounds = [0.2, 0.2, 21.8, 30];
+  S.carBounds = [12.3, 0.3, 21.8, 7.95];   // 车库里能挪车，开不出去（外面还没搭停车场和街道）
   S.bakeRegion = { x0: -0.4, x1: 22.4, z0: -0.4, z1: 8.15, y0: -0.2, y1: GH + 0.2 };
   S.ambIn = { hemi: 0.2, sky: 0xc9d2cc, gnd: 0x55594f, moon: 0, fog: [0x0b0e10, 0.01] };
   S.ambOut = { hemi: 0.04, sky: 0x4a5868, gnd: 0x141614, moon: 0.04, fog: [0x0b1117, 0.04] };

@@ -10,7 +10,25 @@
 //     · 白色厢式车（序章里实验室的车）：只在演出 / 警示时开过来
 //   地形：沟和支路是一块细分的地面补丁；原来的大地面在这一片往下压 2.5 m（藏在补丁下面）。groundY / terrainY 都套了一层
 import * as THREE from './vendor/three.module.min.js';
-import { roundedBox, canvas, tex, normalFrom, speckle, grime, signTexture, makeWetLights, wetify, makeReflectiveGlass } from './prologue-set.js';
+import { roundedBox, canvas, tex, normalFrom, speckle, grime, signTexture, makeWetLights, wetify } from './prologue-set.js';
+import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+// ---------------------------------------------------------------- 1976 GMC Vandura（bunnyuwuj，CC BY 4.0；tools/blender/import_vehicles.py van → assets/models/vehicles/vandura.glb）
+const VAN = {};
+await new GLTFLoader().loadAsync('./assets/models/vehicles/vandura.glb').then(g => { VAN.scene = g.scene; }).catch(e => console.warn('vandura load failed', e));
+function makeVanGlb() {
+  if (!VAN.scene) return null;
+  const g = new THREE.Group(); const v = VAN.scene.clone(true); g.add(v);
+  const mats = new Map();
+  v.traverse(o => { if (!o.isMesh) return; let m = mats.get(o.material); if (!m) { m = o.material.clone(); mats.set(o.material, m); } o.material = m; o.castShadow = true; o.receiveShadow = true; });
+  const find = n => { for (const m of mats.values()) if (m.name === n || m.name.startsWith(n + '.')) return m; return null; };
+  const headM = find('head') || new THREE.MeshStandardMaterial(), tailM = find('tail') || new THREE.MeshStandardMaterial();
+  headM.emissive = new THREE.Color(0xfff2dc); headM.emissiveIntensity = 0; tailM.emissive = new THREE.Color(0xff1a0a); tailM.emissiveIntensity = 0;
+  for (const m of mats.values()) if (/^glass/.test(m.name)) { m.transparent = true; m.opacity = 0.6; m.depthWrite = false; }
+  const ex = (v.getObjectByName('vehicle') || {}).userData || {};
+  g.userData = { glb: true, headM, tailM, front: ex.front ? V3(...ex.front) : V3(0, 1.0, 2.45) };
+  return g;
+}
+
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
@@ -97,7 +115,7 @@ function posterTex() {           // 寻人启事（复印纸，被雨打湿）
   for (let i = 0; i < 24; i++) { const x = rnd() * 256, gr = g.createLinearGradient(0, 0, 0, 340); gr.addColorStop(0, 'rgba(90,90,70,0)'); gr.addColorStop(0.5 + rnd() * 0.4, 'rgba(90,90,70,.25)'); gr.addColorStop(1, 'rgba(90,90,70,0)'); g.fillStyle = gr; g.fillRect(x, 0, 2 + rnd() * 6, 340); }
   return tex(c);
 }
-function clothTex(base = [52, 60, 44]) {   // 外套：粗帆布
+function clothTex(base = [74, 86, 60]) {   // 外套：粗帆布
   const S = 128, c = canvas(S), g = c.getContext('2d');
   g.fillStyle = `rgb(${base})`; g.fillRect(0, 0, S, S);
   for (let y = 0; y < S; y += 2) { g.fillStyle = `rgba(0,0,0,${0.08 + rnd() * 0.06})`; g.fillRect(0, y, S, 1); }
@@ -107,7 +125,8 @@ function clothTex(base = [52, 60, 44]) {   // 外套：粗帆布
 }
 
 // ---------------------------------------------------------------- 白色厢式车（福特 Econoline 那种：长方的车厢、短车头）
-export function makeVan() {
+export function makeVan() { const gv = makeVanGlb(); if (gv) return gv; return makeVanProc(); }
+function makeVanProc() {
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color: 0xd9dcd8, roughness: 0.32, metalness: 0.25, envMapIntensity: 1.3 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.5, metalness: 0.3 });
@@ -180,7 +199,9 @@ export function addM10(S, renderer) {
     const p = geo.attributes.position, col = new Float32Array(p.count * 3), uv = geo.attributes.uv;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + (x0 + x1) / 2, z = p.getZ(i) + (z0 + z1) / 2, dd = depth(x, z);
-      p.setXYZ(i, x, terrain0(x, z) - 0.01 - dd, z);
+      // 涵洞口：管子圆洞范围里地面不能顺着填方往上翘（会把洞口糊住）—— 压到管底下面，藏在管壁后
+      const inHole = Math.abs(x - P.pipe.x) < P.pipe.r + 0.08 && z < P.pipe.z1 + 0.06 && z > P.pipe.z0 - 0.06;
+      p.setXYZ(i, x, inHole ? P.pipe.floor - 0.35 : terrain0(x, z) - 0.01 - dd, z);
       const forest = sm(30, 55, -z), n = 0.8 + 0.4 * (Math.sin(x * 1.3 + z * 0.7) * Math.sin(x * 0.4 - z * 1.1) * 0.5 + 0.5);
       const mud = Math.min(1, dd / D.D * 1.3);
       const c = [0.36 + forest * 0.2, 0.42 - forest * 0.02, 0.27 - forest * 0.05].map(v => v * n * (1 - 0.45 * mud));
@@ -190,7 +211,7 @@ export function addM10(S, renderer) {
     const m = new THREE.Mesh(geo, big ? big.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 })); m.receiveShadow = true; scene.add(m);
     // 沟底的泥（湿、发亮）
     const mg = new THREE.PlaneGeometry(1.7, 18.4, 8, 92); mg.rotateX(-Math.PI / 2);
-    const mp = mg.attributes.position; for (let i = 0; i < mp.count; i++) { const x = mp.getX(i) + D.xc, z = mp.getZ(i) - 32.6; mp.setXYZ(i, x, terrain0(x, z) - depth(x, z) + 0.012, z); }
+    const mp = mg.attributes.position; for (let i = 0; i < mp.count; i++) { const x = mp.getX(i) + D.xc, z = mp.getZ(i) - 32.6; const fill = z < -31.55 && z > -36.45; mp.setXYZ(i, x, fill ? P.pipe.floor - 0.45 : terrain0(x, z) - depth(x, z) + 0.012, z); }
     mg.computeVertexNormals();
     const mudM = wetify(new THREE.MeshStandardMaterial({ map: mudTex(), color: 0x9a9080, roughness: 0.4, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), WL, { wet: 1, pud: 0.55, pudScale: 0.6, glint: 1.4 });
     mudM.map.repeat.set(1, 10);
@@ -258,14 +279,14 @@ export function addM10(S, renderer) {
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), bulbM); bulb.position.set(s.x, 2.8, s.z + 0.45); scene.add(bulb);
     S.outdoorFix.push({ pos: V3(s.x, 2.72, s.z + 0.45), color: 0xffc887, I: 5.5, angle: 1.05, penumbra: 0.7, keyGain: 1.2, spotUp: 0, dir: V3(0, -1, -0.15) });
     const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32), new THREE.MeshStandardMaterial({ map: posterTex(), roughness: 0.75 })); poster.position.set(s.x - 0.045, 1.42, s.z); poster.rotation.y = -Math.PI / 2; scene.add(poster);
-    S.solids.push([s.x - 0.1, s.z - 0.1, s.x + 0.1, s.z + 0.1]);
+    S.solids.push([s.x - 0.16, s.z - 0.16, s.x + 0.16, s.z + 0.16]);
     // 挂袋：白色塑料购物袋（里面露出手电的黑色尾巴和叠好的绿外套）
     const bag = new THREE.Group(); bag.position.set(s.x - 0.12, 1.5, s.z + 0.02); scene.add(bag);
-    const bg = new THREE.SphereGeometry(0.16, 14, 10); const bp = bg.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i); bp.setXYZ(i, bp.getX(i) * (1 - y * 0.6) * 1.05, y * 1.25 - 0.06, bp.getZ(i) * 0.72 * (1 + Math.sin(i) * 0.04)); } bg.computeVertexNormals();
-    const bagM = new THREE.MeshPhysicalMaterial({ color: 0xe8e6de, roughness: 0.35, transmission: 0, transparent: true, opacity: 0.88, sheen: 0.4, side: THREE.DoubleSide });
+    const bg = new THREE.SphereGeometry(0.115, 16, 12); const bp = bg.attributes.position; for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i); const crin = 1 + Math.sin(x * 61 + y * 37) * 0.06 + Math.sin(z * 53 - y * 29) * 0.05; bp.setXYZ(i, x * (1 - y * 3.2) * crin, y * 1.55 - 0.03, z * 0.55 * crin); } bg.computeVertexNormals();
+    const bagM = new THREE.MeshPhysicalMaterial({ color: 0xc9c8c0, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.15, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
     bag.add(new THREE.Mesh(bg, bagM));
     const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 6, 14), bagM); handle.position.set(0.02, 0.17, 0); handle.rotation.y = Math.PI / 2; bag.add(handle);
-    const coatF = new THREE.Mesh(roundedBox(0.2, 0.08, 0.16, 0.03), new THREE.MeshStandardMaterial({ map: clothTex(), roughness: 0.9 })); coatF.position.set(0, 0.02, 0); bag.add(coatF);
+    const coatF = new THREE.Mesh(roundedBox(0.2, 0.08, 0.16, 0.03), new THREE.MeshStandardMaterial({ map: clothTex(), roughness: 0.9 })); coatF.position.set(0, 0.02, 0); bag.add(coatF); S.bagCoat = coatF;
     const tch = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.4, metalness: 0.5 })); tch.position.set(0.04, 0.12, 0.03); tch.rotation.z = 0.4; bag.add(tch);
     bag.traverse(o => { if (o.isMesh) o.castShadow = true; });
     S.bag = bag;
@@ -282,9 +303,14 @@ export function addM10(S, renderer) {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.09, d + 0.9), [frameM, frameM, roofM, frameM, frameM, frameM]); roof.position.set(cx, sh.h + 0.06, cz); roof.rotation.z = 0.12; roof.castShadow = true; roof.receiveShadow = true; scene.add(roof);
     const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, d + 0.9), frameM); fascia.position.set(sh.x1 + 0.45, sh.h - 0.02, cz); scene.add(fascia);
     // 后墙：反射玻璃（倒影只在需要的镜头里打开）+ 下面一截金属板
-    const glass = makeReflectiveGlass(renderer, d - 0.1, sh.h - 1.0);
-    glass.position.set(sh.x0 + 0.05, 1.0 + (sh.h - 1.0) / 2, cz); glass.rotation.y = Math.PI / 2; glass.userData.off = true; scene.add(glass);
-    S.shelterGlass = glass;
+    // 车灯在玻璃里的倒影：两团加色光斑，关卡里按“车灯关于玻璃面的镜像点”逐帧摆到玻璃上（比整场景再渲染一遍省得多）
+    const gc = canvas(64), gg = gc.getContext('2d'), gr0 = gg.createRadialGradient(32, 32, 0, 32, 32, 32); gr0.addColorStop(0, 'rgba(255,248,230,1)'); gr0.addColorStop(0.25, 'rgba(255,236,200,.55)'); gr0.addColorStop(1, 'rgba(255,220,170,0)'); gg.fillStyle = gr0; gg.fillRect(0, 0, 64, 64);
+    const glowM = new THREE.MeshBasicMaterial({ map: tex(gc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
+    S.glassGlow = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowM.clone()); m.rotation.y = Math.PI / 2; m.position.set(sh.x0 + 0.06, 1.6, cz); scene.add(m); return m; });
+    S.glassRect = { x: sh.x0 + 0.06, y0: 1.0, y1: sh.h, z0: sh.z0 + 0.05, z1: sh.z1 - 0.05 };
+    // 玻璃后面贴一层暗色（夜里从亮处看玻璃就是一面暗镜子，不透出后面的小屋）
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(d - 0.1, sh.h - 1.0), new THREE.MeshStandardMaterial({ color: 0x070a0d, roughness: 0.06, metalness: 0.85, envMapIntensity: 1.6 }));
+    back.position.set(sh.x0 + 0.03, 1.0 + (sh.h - 1.0) / 2, cz); back.rotation.y = Math.PI / 2; scene.add(back);
     const kick = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.0, d - 0.06), frameM); kick.position.set(sh.x0 + 0.03, 0.5, cz); kick.castShadow = true; scene.add(kick);
     // 侧墙：后半截玻璃（普通半透明）
     const sideG = new THREE.MeshPhysicalMaterial({ color: 0x1a2226, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.32, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false });
@@ -303,7 +329,7 @@ export function addM10(S, renderer) {
     const stopM = new THREE.MeshStandardMaterial({ map: signTexture([{ text: 'BUS', font: 'bold 70px Arial' }, { text: 'STOP', font: 'bold 70px Arial' }, { text: 'ROUTE 4 · HAWKINS', font: 'bold 22px Arial' }], { w: 256, h: 300, bg: '#f0ece0', fg: '#1a3a6a', border: '#1a3a6a' }), roughness: 0.4 });
     const sb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.42), [stopM, stopM, steel, steel, steel, steel]); sb.position.set(sh.x1 + 0.55, 2.35, sh.z1 + 0.5); scene.add(sb);
     S.solids.push([sh.x0 - 0.12, sh.z0 - 0.08, sh.x0 + 0.12, sh.z1 + 0.08]);                 // 后墙
-    S.solids.push([sh.x0, sh.z0 - 0.08, sh.x0 + 1.55, sh.z0 + 0.08], [sh.x0, sh.z1 - 0.08, sh.x0 + 1.55, sh.z1 + 0.08]);   // 侧墙
+    S.solids.push([sh.x0, sh.z0 - 0.2, sh.x0 + 1.53, sh.z0 + 0.2], [sh.x0, sh.z1 - 0.2, sh.x0 + 1.53, sh.z1 + 0.2]);   // 侧墙（厚一点，第三人称镜头才不会卡进玻璃里）
     S.solids.push([sh.x1 - 0.06, sh.z0 - 0.06, sh.x1 + 0.06, sh.z0 + 0.06], [sh.x1 - 0.06, sh.z1 - 0.06, sh.x1 + 0.06, sh.z1 + 0.06]);
     S.solids.push([sh.x1 + 0.5, sh.z1 + 0.45, sh.x1 + 0.6, sh.z1 + 0.55]);
   }
@@ -349,20 +375,45 @@ export function addM10(S, renderer) {
     S.solids.push([c.x - 0.95, c.z - 0.4, c.x + 0.95, c.z + 0.4]);
   }
   // ---- 白车 + 车灯（灯在建场景时就加好、亮度 0：中途加灯会让所有材质重编着色器）
-  const van = makeVan(); van.position.set(116.6, 0, 60); van.visible = false; scene.add(van);
+  // 车一直 visible（着色器在开场黑场里就编好；不用时停在 400 m 外的雾里），关卡里只挪位置
+  const van = makeVan(); van.position.set(116.6, 0, 400); scene.add(van);
+  // 过场里麦克的手电（levelkit 的手电总是朝镜头前方照；过场镜头换机位时用这一盏照他脚下）
+  const beam = new THREE.SpotLight(0xfff0d8, 0, 14, 0.42, 0.5, 1.4); beam.castShadow = false; scene.add(beam, beam.target); S.mikeBeam = beam;
   const head = new THREE.SpotLight(0xfff0d8, 0, 46, 0.62, 0.55, 1.3); head.castShadow = false; scene.add(head, head.target);
   S.van = van; S.vanLight = head;
-  // ---- 外套：挂在栏杆上的样子（一块搭过横杆的布）、十一穿上的样子（关卡里按骨骼挂）
-  const coatM = new THREE.MeshStandardMaterial({ map: clothTex(), roughness: 0.92, side: THREE.DoubleSide, color: 0xa8b0a0 });
+  // ---- 外套：挂在栏杆上的样子（衣身对折搭过横杆 + 两只垂下来的袖子 + 领子），十一穿上的样子在关卡里（蒙皮 GLB）
+  //      材质先用占位，关卡载入 eleven_coat.glb 后换成同一块帆布贴图（S.coatHangMeshes）
+  const coatM = new THREE.MeshStandardMaterial({ map: clothTex(), roughness: 0.88, side: THREE.DoubleSide, color: 0x6b6a4e });
   {
-    const g = new THREE.PlaneGeometry(0.62, 1.0, 10, 16), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); const t = y / 0.5; // −1 … 1，过中线搭在杆上
-      const a = Math.abs(t) * Math.PI / 2; const zz = Math.sign(t) * Math.sin(Math.min(a, Math.PI / 2)) * 0.035 + Math.sign(t) * Math.max(0, Math.abs(t) - 0.12) * 0.03;
-      const yy = -Math.max(0, Math.abs(t) - 0.08) * 0.48 + Math.cos(Math.min(a, Math.PI / 2)) * 0.02;
-      p.setXYZ(i, x + Math.sin(y * 7 + x * 3) * 0.012, yy, zz + Math.sin(x * 9) * 0.01 * Math.abs(t)); }
-    g.computeVertexNormals();
-    const hang = new THREE.Mesh(g, coatM); hang.castShadow = true; hang.visible = false; hang.position.set(P.mouth.x - 0.55, P.rail.y + 0.01, P.rail.z); scene.add(hang);
-    S.coatHang = hang;
+    const hang = new THREE.Group(); hang.position.set(P.mouth.x - 0.55, -40, P.rail.z); scene.add(hang);
+    const uvScale = (g, su, sv) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); };
+    // 衣身：0.6 m 宽、1.0 m 长，中线搭在杆上，两边往下垂（前片在外侧，后片贴着栏杆那一侧），下摆和领口那头略往外张
+    const g = new THREE.PlaneGeometry(0.6, 1.0, 14, 26), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); const t = y / 0.5; // -1 … 1，过中线搭在杆上
+      const a = Math.abs(t) * Math.PI / 2; const s = Math.sign(t) || 1;
+      let zz = s * Math.sin(Math.min(a, Math.PI / 2)) * 0.035 + s * Math.max(0, Math.abs(t) - 0.12) * (0.03 + 0.05 * Math.abs(x));
+      let yy = -Math.max(0, Math.abs(t) - 0.08) * 0.47 + Math.cos(Math.min(a, Math.PI / 2)) * 0.022;
+      // 垂下来的布的竖褶 + 下端不齐
+      zz += Math.sin(x * 23 + s) * 0.012 * Math.max(0, Math.abs(t) - 0.2) + Math.sin(x * 9) * 0.008 * Math.abs(t);
+      yy += Math.sin(x * 11 + s * 2) * 0.012 * Math.max(0, Math.abs(t) - 0.85) * 6;
+      p.setXYZ(i, x * (1 + Math.max(0, Math.abs(t) - 0.3) * 0.12), yy, zz); }
+    g.computeVertexNormals(); uvScale(g, 0.6 / 0.27, 1.0 / 0.27);
+    const body = new THREE.Mesh(g, coatM); body.castShadow = true; hang.add(body);
+    // 两只袖子：从领口那一半的肩线垂下来的布管（压扁一点）
+    const meshes = [body];
+    for (const sx of [-1, 1]) {
+      const pts = []; for (let k = 0; k <= 8; k++) { const f = k / 8; pts.push(new THREE.Vector3(sx * (0.25 + f * 0.04) + Math.sin(f * 3) * 0.01 * sx, -0.3 - f * 0.42, -0.075 - f * 0.012 - Math.sin(f * 2.4) * 0.015)); }
+      const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.05, 10, false), tp = tg.attributes.position;
+      // 压扁成布管、靠近袖口收一点
+      for (let i = 0; i < tp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(tp, i); const f = Math.min(1, Math.max(0, (-0.3 - v.y) / 0.42)); const c = pts[Math.round(f * 8)];
+        const dz = v.z - c.z, dx = v.x - c.x; tp.setXYZ(i, c.x + dx * (1 - f * 0.12), v.y, c.z + dz * 0.45); }
+      tg.computeVertexNormals(); uvScale(tg, 0.42 / 0.27, 0.35 / 0.27);
+      const sl = new THREE.Mesh(tg, coatM); sl.castShadow = true; hang.add(sl); meshes.push(sl);
+    }
+    // 领子（灯芯绒）：前片最下端那一头翻出来的一条
+    const cg = new THREE.TorusGeometry(0.1, 0.018, 6, 16, Math.PI); cg.scale(1.4, 0.5, 0.6); const coll = new THREE.Mesh(cg, coatM);
+    coll.position.set(0, -0.455, -0.07); coll.rotation.set(Math.PI, 0, 0); hang.add(coll); meshes.push(coll); coll.userData.collar = true;
+    S.coatHang = hang; S.coatHangMeshes = meshes;
   }
   S.coatM = coatM;
   // ---- 把这一片里的树 / 树干碰撞去掉（窄道、站亭、小屋附近）
