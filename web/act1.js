@@ -152,13 +152,16 @@ function levelM01(api) {
       const S = L.S;
       W.doorOpen = 0; S.basementDoor.rotation.y = 0;
       mike.show(true); will.show(true); lucas.show(true); dustin.show(true);
+      mike.seatLift(0); will.seatLift(0);
       L.mode = 'walk'; L.myBike = null; L.bikes.length = 0; mike.mounted = false; will.mounted = false;
       for (const b of [S.mikeBike, S.willBike]) { b.rotation.set(0, 0, 0); b.userData.lens.material.emissiveIntensity = 0; }
       S.mikeBike.position.set(5.4, 0, 1.7); S.mikeBike.rotation.set(0, 0.15, -0.18);
       S.willBike.position.set(5.6, 0, 3.0); S.willBike.rotation.set(0, 0.1, -0.2);
       if (!cp || cp === 'table') {
-        mike.place(-1.0, 1.25, Math.PI); mike.hold('sit', { instant: true });
-        will.place(-1.0, -0.42, 0); will.hold('sit', { instant: true });
+        // 折叠椅面高 0.465 m，坐的素材按矮椅子做的：不抬的话麦克屁股陷进椅面 10 cm、威尔（个子小）14 cm，
+        //   大腿穿过椅面、小腿贴着前腿管。抬胯 + 脚 IK 钉地（seatLift）；威尔往前 2 cm，背不贴进椅背板
+        mike.place(-1.0, 1.25, Math.PI); mike.hold('sit', { instant: true }); mike.seatLift(0.11);
+        will.place(-1.0, -0.40, 0); will.hold('sit', { instant: true }); will.seatLift(0.14);
         // 牌桌四把椅子：麦克（城主，南）、威尔（北）、卢卡斯（西头）、达斯汀（东头）
         lucas.place(-2.05, 0.4, Math.PI / 2); lucas.hold('sit', { instant: true });
         dustin.place(0.05, 0.4, -Math.PI / 2); dustin.hold('sit', { instant: true });

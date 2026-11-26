@@ -236,7 +236,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     nods: [], accentNext: 0, roll: new Spring(5), rollT: 0,
     talkUntil: -1, phrases: [], busy: '', lastG: [], listenUntil: -1, stanceUntil: -1, lineKind: 'calm',
     ikW: 0, legLen: 0, legLenK: 1, moveT: -9, stepEnd: -9, steps: 0, ankleH: 0,
-    attend: null, attendNext: rand(1, 3), stale: 0, rateAdj: 1,
+    attend: null, attendNext: rand(1, 3), stale: 0, rateAdj: 1, lift: 0,
   };
   const _f = new THREE.Vector3(), _l = new THREE.Vector3(), _p = new THREE.Vector3(), _g = new THREE.Vector3();
   const _mq = new THREE.Quaternion(), _mq2 = new THREE.Quaternion(), _hq = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
@@ -389,6 +389,18 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     S.prevPos.copy(_p); S.prevYaw = yaw; S.prevSpeed = st.speed;
     if (st.speed > 0.45) S.moveT = S.t;
     S.rateAdj += (1 - S.rateAdj) * dk(st.speed < 0.3 ? 2 : 0.15, dt);
+    // 坐姿抬高：坐的素材按矮椅子做的，m01 的折叠椅面高 0.465 m，屁股 / 大腿会陷进椅面 10–14 cm。
+    //   胯整体往上抬 seatLift，脚用两段骨 IK 钉回动画里的位置（不飘在空中）；只在坐着（sit）时生效，
+    //   起身时慢慢放掉，不会一帧掉下去
+    {
+      const lt = (st.seatLift || 0) * (st.seatW || 0);
+      S.lift = lt >= S.lift ? lt : S.lift + (lt - S.lift) * dk(3, dt);
+      if (S.lift > 1e-4 && hips) {
+        for (const l of legs) { l.foot.getWorldPosition(l.anim); l.foot.getWorldQuaternion(l.q); }
+        moveWorld(hips, _v.set(0, S.lift, 0));
+        for (const l of legs) { solveLeg(l.thigh, l.calf, l.foot, l.anim, _f); setWorldQuat(l.foot, l.q); }
+      }
+    }
     if (!LIFE_ON) { api.warpOK = false; return; }
     const far = !!CAM && CAM.position.distanceToSquared(_p) > 30 * 30;
     const idleW = st.w.idle;

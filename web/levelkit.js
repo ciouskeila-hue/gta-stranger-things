@@ -215,6 +215,8 @@ export function createLevel(api, cfg) {
     overlay(id) { if (this.motion) this.motion.setOverlay(id); return this; }
     // 手够东西：reach('L' | 'R' | 'auto', 目标手腕位置, { dur, lean, keepRot })，目标 null 放开
     reach(side, target, o) { return this.motion && this.motion.reach ? this.motion.reach(side, target, o) : false; }
+    // 坐姿抬高（椅子比坐的素材高）：胯抬 h 米、脚钉在地上；只在 sit 时生效
+    seatLift(h) { if (this.motion && this.motion.seatLift) this.motion.seatLift(h); return this; }
     talk(sec, text = '') { this.talkT = sec; if (this.motion && this.motion.life) { this.lifeTalk = true; this.motion.talk(sec, text, { busy: this.handBusy() }); } }
     // 手里拿着道具的那只手（说话时不让它比划）：'l' | 'r' | 'b' | ''
     handBusy() {

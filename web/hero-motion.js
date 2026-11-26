@@ -754,6 +754,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     if (!life.ok) life = null;
   } catch (err) { console.warn('motion life failed', err); life = null; }
   const lifeSt = { speed: 0, w, phase: 0, aw: 0, ovW: 0 };
+  let seatLift = 0;   // 坐姿抬高（米）：椅子比素材的椅子高时，胯抬起来、脚 IK 钉在地上（motion-life）
   let startFoot = Math.random() < 0.5, strideK = 1;
   return {
     mixer, info: { ...R.info, walk: { speed: R.walk.speed * scale, dur: R.walk.dur, footSpeed: (R.walk.footSpeed || 0) * scale }, run: { speed: R.run.speed * scale, dur: R.run.dur, footSpeed: (R.run.footSpeed || 0) * scale } },
@@ -793,6 +794,8 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     get weights() { return { ...w, action: aw }; },
     // 手够东西（motion-life 的两段骨 IK）：reach('L' | 'R' | 'auto', 目标, { dur, lean, keepRot })；目标传 null 放开
     reach(side, target, o) { return life ? life.reach(side, target, o) : false; },
+    // 坐着时胯抬高 h 米（0 关掉）；只对 sit 生效，起身时自动放掉
+    seatLift(h) { seatLift = Math.max(0, +h || 0); },
     // hold=true：一直保持（坐着），不会因为播完或走动自动淡出，cancel() 才放开；
     // instant=true：权重直接到 1（开场时人已经坐在椅子上，不要看到“坐下去”的过程）
     // fade=秒：淡入时间（默认约 0.25 s；拿起电话 / 对讲机这种抬手动作给慢一点）
@@ -884,6 +887,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       if (life) life.pre();
       mixer.update(dt);
       lifeSt.speed = s; lifeSt.phase = phase; lifeSt.aw = aw; lifeSt.ovW = ovW;
+      lifeSt.seatW = curId === 'sit' && !leaving ? aw : 0; lifeSt.seatLift = seatLift;
       if (life) life.layers(dt, lifeSt);
       ovW += (ovTarget - ovW) * Math.min(1, dt * (ovTarget > ovW ? 7 : ovNext ? 9 : 5));
       if (ovNext && ovW < 0.04) {
