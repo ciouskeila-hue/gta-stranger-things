@@ -28,17 +28,19 @@ module.exports = async T => {
       // 只处理主场景：后处理 / 动态分辨率的全屏层（正交相机、单个 quad）原样放过，否则会被藏掉或挪相机 → 全黑
       let top = a.root; while (top.parent) top = top.parent;
       if (s !== top || !c.isPerspectiveCamera) return R.__orig(s, c);
-      if (!sceneRef) { sceneRef = s; s.traverse(o => { if (o.isMesh && !mine.has(o) && o.visible) { o.visible = false; o.userData.__hid = true; hidden++; } });
+      if (!sceneRef) { sceneRef = s; s.traverse(o => { if (o.isMesh && !mine.has(o) && o.visible) { o.visible = false; o.userData.__hid = true; hidden++; } if ((o.isPoints || o.isLine || o.isLineSegments || o.isSprite) && o.visible) { o.visible = false; hidden++; } });
         if (${process.env.FILL !== '0'}) { let P = null; s.traverse(o => { if (!P && o.isPointLight) P = o; });
-          if (P) { fillL = new P.constructor(0xfff2e0, 6, 0, 2); s.add(fillL); } }
+          if (P) { fillL = new P.constructor(0xfff2e0, 14, 0, 2); s.add(fillL); } }
       }
       if (fillL) fillL.position.copy(c.position).y += 0.3;
       a.root.updateMatrixWorld(true);
       const h = a.head(new V()); const base = a.root.position;
       const midY = (h.y + base.y) / 2;
       const o = window.__orbit; const yaw = a.root.rotation.y + o.ang;
-      c.position.set(base.x + Math.sin(yaw) * o.dist, midY + 0.25, base.z + Math.cos(yaw) * o.dist);
-      c.lookAt(base.x, midY, base.z); c.updateMatrixWorld();
+      // face=true：对准头（头骨点往上 0.08 大约是眼睛），否则拍全身
+      const ty = o.face ? h.y + 0.08 : midY, tx = o.face ? h.x : base.x, tz = o.face ? h.z : base.z;
+      c.position.set(tx + Math.sin(yaw) * o.dist, ty + (o.face ? 0.02 : 0.15), tz + Math.cos(yaw) * o.dist);
+      c.lookAt(tx, ty, tz); c.updateMatrixWorld();
       R.__orig(s, c);
     };
     const h = a.head(new V()), p = a.root.position;
@@ -48,8 +50,8 @@ module.exports = async T => {
   let i = 0;
   T.note({ dom: await ev(`const f = document.querySelector('.fade'); const cv = document.querySelector('canvas'); const out = { fadeOp: f && getComputedStyle(f).opacity, fadeZ: f && getComputedStyle(f).zIndex, cvZ: cv && getComputedStyle(cv).zIndex, cvSize: cv && [cv.width, cv.height, cv.style.display, getComputedStyle(cv).visibility] };
     if (${process.env.NOFADE !== '0'} && f) f.style.display = 'none'; return out;`) });
-  for (const [ang, dist] of [[0, 1.8], [Math.PI / 2, 1.8], [Math.PI, 1.8], [-Math.PI / 2, 1.8], [0, 0.8]]) {
-    await ev(`window.__orbit = { ang: ${ang}, dist: ${dist} }; return 1;`);
+  for (const [ang, dist, face] of [[0, 2.6], [Math.PI / 2, 2.6], [Math.PI, 2.6], [-Math.PI / 2, 2.6], [0, 0.55, 1], [0.6, 0.6, 1]]) {
+    await ev(`window.__orbit = { ang: ${ang}, dist: ${dist}, face: ${!!face} }; return 1;`);
     await T.sleep(700);
     await T.shot(`${++i}`);
   }

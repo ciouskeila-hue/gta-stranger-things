@@ -669,6 +669,8 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     one[def.id] = a;
   }
   let cur = null, curId = null, curT = 0, aw = 0, leaving = false, holdCur = false;
+  // 动作换动作时，上一个不立刻停：带着当时的权重淡出（原来 cur.stop() 会让姿势一帧跳过去）
+  let prev = null, prevW = 0;
   const FADE_OUT = 0.35;
   const stopAction = () => { if (cur) cur.stop(); cur = null; curId = null; aw = 0; leaving = false; holdCur = false; };
   // 上半身叠加姿态：单独一个 mixer，只含上半身旋转轨道；先让主 mixer 写出走跑
@@ -790,9 +792,13 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     // instant=true：权重直接到 1（开场时人已经坐在椅子上，不要看到“坐下去”的过程）
     play(id, opts = {}) {
       if (!one[id]) return false;
-      if (cur && cur !== one[id]) cur.stop();
+      if (cur && cur !== one[id]) {
+        if (prev && prev !== one[id]) prev.stop();
+        if (aw > 0.02 && !opts.instant) { prev = cur; prevW = aw; aw = 0; } else { cur.stop(); }
+      }
+      if (prev === one[id]) { prev = null; prevW = 0; }
       cur = one[id]; curId = id; curT = 0; leaving = false; holdCur = !!opts.hold;
-      if (opts.instant) aw = 1;
+      if (opts.instant) { aw = 1; if (prev) { prev.stop(); prev = null; prevW = 0; } }
       // loop=true：整段循环（骑车蹬踏）；hold 默认来回播（坐着的微动）
       cur.setLoop(holdCur ? (opts.loop ? THREE.LoopRepeat : THREE.LoopPingPong) : THREE.LoopOnce, holdCur ? Infinity : 1);
       cur.reset(); cur.setEffectiveWeight(aw); cur.play();
@@ -825,6 +831,11 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
         aw += (target - aw) * Math.min(1, dt * (leaving ? 7 : 9));
         if (leaving && aw < 0.02) stopAction();
       }
+      if (prev) {
+        prevW += (0 - prevW) * Math.min(1, dt * 9);
+        if (prevW < 0.02) { prev.stop(); prev = null; prevW = 0; } else prev.setEffectiveWeight(prevW);
+      }
+      const busy = Math.min(1, aw + prevW);
       // 走 → 跑的混合区间：慢走（默认 1.7 m/s）几乎纯走路动画，按住 Shift 才是跑步
       // 起步：从站着开始走时步态相位从“双脚着地、一只脚在前”起，第一步由后脚迈出
       // （站着时双脚被锁在地上，后脚抬起前不会被拖着滑）
@@ -856,7 +867,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       phase = (phase + rate * dt) % 1;
       acts.walk.time = phase * R.walk.dur;
       acts.run.time = phase * R.run.dur;
-      for (const n in w) acts[n].setEffectiveWeight(w[n] * (1 - aw));
+      for (const n in w) acts[n].setEffectiveWeight(w[n] * (1 - busy));
       if (cur) cur.setEffectiveWeight(aw);
       if (life) life.pre();
       mixer.update(dt);

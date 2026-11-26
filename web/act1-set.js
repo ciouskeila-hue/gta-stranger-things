@@ -742,19 +742,43 @@ export function buildTown(renderer, opt = {}) {
   for (const [x, z] of [[-0.68, -0.46], [0.68, -0.46], [-0.68, 0.46], [0.68, 0.46]]) table.add(tube(V3(x, 0, z), V3(x * 0.95, 0.71, z * 0.95), 0.012, M.steel));
   const map = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshStandardMaterial({ map: dndMapTex(), roughness: 0.9 })); map.rotation.x = -Math.PI / 2; map.position.set(0.05, 0.741, -0.02); table.add(map);
   const screenT = signTexture([{ text: 'DUNGEON', font: 'bold 44px serif' }, { text: 'MASTER', font: 'bold 44px serif' }], { w: 256, h: 160, bg: '#6a2a1c', fg: '#e8c870', border: '#2a1008' });
-  for (const s of [-1, 0, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.006), new THREE.MeshStandardMaterial({ map: screenT, roughness: 0.7 })); p.position.set(-0.5 + s * 0.24, 0.84, -0.38 - Math.abs(s) * 0.06); p.rotation.y = s * 0.35; table.add(p); }
+  // 城主屏风立在麦克（城主，坐南边 z+）面前，三折，挡住他的笔记
+  for (const s of [-1, 0, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.006), new THREE.MeshStandardMaterial({ map: screenT, roughness: 0.7 })); p.position.set(s * 0.245, 0.84, 0.36 + Math.abs(s) * 0.06); p.rotation.y = -s * 0.35; table.add(p); }
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.09, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7, side: THREE.DoubleSide })); cup.position.set(0.24, 0.86, 0.02); table.add(cup);
   // 红骰（d20，磕掉半角）、白骰（d6）、棋子、纸门
   const d20 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014, 0), new THREE.MeshStandardMaterial({ color: 0xb01818, roughness: 0.25, metalness: 0.05, flatShading: true })); d20.position.set(0.38, 0.757, 0.3); table.add(d20);
   const d6 = new THREE.Mesh(roundedBox(0.016, 0.016, 0.016, 0.003), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.3 })); d6.position.set(0.44, 0.75, 0.26); table.add(d6);
   const figM = new THREE.MeshStandardMaterial({ color: 0x8a8a90, roughness: 0.5, metalness: 0.4 });
   const willFig = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.035, 8), figM); willFig.position.set(0.06, 0.758, 0.04); table.add(willFig);
-  const mikeFig = willFig.clone(); mikeFig.position.set(-0.1, 0.758, 0.1); table.add(mikeFig);
+  // 三个玩家的棋子（威尔 / 卢卡斯 / 达斯汀）；城主没有棋子。mikeFig 留着当卢卡斯的（旧代码引用这个名字）
+  const mikeFig = willFig.clone(); mikeFig.position.set(-0.02, 0.758, 0.09); table.add(mikeFig);
+  const dustinFig = willFig.clone(); dustinFig.position.set(0.12, 0.758, 0.1); table.add(dustinFig);
+  // 怪物棋子：比玩家棋子高一倍、黑红色、两条细长胳膊；开场藏在屏风后面，城主“啪”地拍到地图上
+  const monsterFig = new THREE.Group();
+  { const mm = new THREE.MeshStandardMaterial({ color: 0x2a1010, roughness: 0.45, metalness: 0.2 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.016, 0.06, 8), mm); body.position.y = 0.03; monsterFig.add(body);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), new THREE.MeshStandardMaterial({ color: 0x7a1a14, roughness: 0.35 })); hd.position.y = 0.066; hd.scale.set(1, 1.25, 1); monsterFig.add(hd);
+    for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.002, 0.045, 5), mm); arm.position.set(s * 0.013, 0.04, 0.004); arm.rotation.z = s * 0.5; monsterFig.add(arm); } }
+  monsterFig.position.set(0.0, 0.758, 0.47); monsterFig.visible = false; table.add(monsterFig);
+  // 角色卡（每个玩家面前一张）+ 城主笔记（屏风后面，可以翻开）
+  const sheetT = signTexture([{ text: 'CHARACTER', font: 'bold 22px serif' }, { text: '— — — —', font: '18px serif' }, { text: 'HP  STR  DEX', font: '16px serif' }], { w: 128, h: 170, bg: '#efe6cf', fg: '#3a2a1a', border: '#8a7a5a' });
+  const sheets = [];
+  for (const [x, z, r] of [[0.06, -0.38, 0.15], [-0.56, 0.02, Math.PI / 2 - 0.1], [0.5, 0.08, -Math.PI / 2 + 0.2]]) {
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.2), new THREE.MeshStandardMaterial({ map: sheetT, roughness: 0.9 })); sh.rotation.set(-Math.PI / 2, 0, r); sh.position.set(x, 0.7395, z); table.add(sh); sheets.push(sh);
+  }
+  const notesT = signTexture([{ text: 'MONSTER', font: 'bold 24px serif' }, { text: 'weak: FIRE', font: 'italic 18px serif' }, { text: 'AC 15  HP ??', font: '16px serif' }], { w: 160, h: 200, bg: '#e8dcc0', fg: '#4a1a10', border: '#6a4a2a' });
+  const dmNotes = new THREE.Group(); dmNotes.position.set(0.0, 0.7395, 0.6); table.add(dmNotes);
+  const notesCover = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.22), new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.8, side: THREE.DoubleSide })); notesCover.rotation.x = -Math.PI / 2; notesCover.position.y = 0.006; dmNotes.add(notesCover);
+  const notesPage = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.21), new THREE.MeshStandardMaterial({ map: notesT, roughness: 0.9 })); notesPage.rotation.x = -Math.PI / 2; dmNotes.add(notesPage);
+  // 每人一颗骰子（威尔的红 d20 已经有了）：卢卡斯绿、达斯汀蓝
+  const dLucas = new THREE.Mesh(new THREE.IcosahedronGeometry(0.013, 0), new THREE.MeshStandardMaterial({ color: 0x1e6a2a, roughness: 0.3, flatShading: true })); dLucas.position.set(-0.5, 0.753, 0.2); table.add(dLucas);
+  const dDustin = new THREE.Mesh(new THREE.IcosahedronGeometry(0.013, 0), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.3, flatShading: true })); dDustin.position.set(0.48, 0.753, -0.12); table.add(dDustin);
   const paperDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.035), new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 0.9, side: THREE.DoubleSide })); paperDoor.position.set(0.1, 0.76, 0.02); paperDoor.rotation.y = 0.3; table.add(paperDoor);
   for (let i = 0; i < 4; i++) { const bk = new THREE.Mesh(roundedBox(0.22, 0.03, 0.29, 0.004), new THREE.MeshStandardMaterial({ color: [0x2a3a5a, 0x6a1e1e, 0x2a4a2a, 0x5a4a2a][i], roughness: 0.7 })); bk.position.set(0.55, 0.755 + i * 0.031, -0.3); bk.rotation.y = (rnd() - 0.5) * 0.3; table.add(bk); }
   table.updateMatrixWorld(true);
-  S.table = table; S.d20 = d20; S.d6 = d6; S.willFig = willFig; S.mikeFig = mikeFig; S.paperDoor = paperDoor; S.cup = cup;
-  for (const o of [d20, d6, willFig, mikeFig, paperDoor, cup]) o.userData.dyn = true;
+  S.table = table; S.d20 = d20; S.d6 = d6; S.willFig = willFig; S.mikeFig = mikeFig; S.lucasFig = mikeFig; S.dustinFig = dustinFig; S.paperDoor = paperDoor; S.cup = cup;
+  S.monsterFig = monsterFig; S.dmNotes = dmNotes; S.notesCover = notesCover; S.sheets = sheets; S.dLucas = dLucas; S.dDustin = dDustin;
+  for (const o of [d20, d6, willFig, mikeFig, dustinFig, paperDoor, cup, monsterFig, dmNotes, dLucas, dDustin, ...sheets]) o.userData.dyn = true;
   S.solids.push([-1.8, -0.15, -0.2, 0.95]);
   const chairs = [];
   for (const [x, z, r] of [[-1.0, 1.25, Math.PI], [-1.0, -0.42, 0], [-2.05, 0.4, Math.PI / 2], [0.05, 0.4, -Math.PI / 2]]) {
@@ -837,7 +861,8 @@ export function buildTown(renderer, opt = {}) {
   S.bounds = [GX0 + 2, GZ0 + 2, GX1 - 2, GZ1 - 2];
   S.bakeRegion = opt.bake === false ? null : { x0: B.x0 - 0.4, x1: B.x1 + 0.4, z0: B.z0 - 0.4, z1: B.z1 + 0.4, y0: -0.2, y1: B.h + 0.2 };
   S.ambIn = { hemi: 0.18, sky: 0xc8b8a0, gnd: 0x3a2a1a, moon: 0, fog: [0x0b0908, 0.01] };
-  S.ambOut = rainy ? { hemi: 0.1, sky: 0x5a6878, gnd: 0x1c1e1a, moon: 0.16, fog: [0x10161c, 0.036] } : { hemi: 0.11, sky: 0x5f7088, gnd: 0x22241e, moon: 0.2, fog: [0x0d131b, 0.018] };
+  // 夜景：月光做冷色轮廓 / 补光，让剪影和路面读得出来（原来 hemi 0.1 / moon 0.2，离开路灯就全黑）
+  S.ambOut = rainy ? { hemi: 0.2, sky: 0x64768c, gnd: 0x1e211c, moon: 0.42, fog: [0x121a22, 0.034] } : { hemi: 0.24, sky: 0x6a80a0, gnd: 0x24271f, moon: 0.6, fog: [0x0f1620, 0.017] };
   if (rainy) makeRain(S);
   // 每帧：远处的树 / 林地道具整块隐藏（雾里 50 m 外本来就看不见），只有近处的投影；雨
   const _cp = V3();
@@ -1005,7 +1030,7 @@ export function buildByers(renderer) {
   S.bounds = [-6, -1, 16, 26];
   S.bakeRegion = { x0: -3.4, x1: 9.4, z0: -0.4, z1: 6.15, y0: -0.2, y1: H + 0.2 };
   S.ambIn = { hemi: 0.16, sky: 0xd8c8a8, gnd: 0x3a2a1a, moon: 0, fog: [0x0b0908, 0.01] };
-  S.ambOut = { hemi: 0.05, sky: 0x55657a, gnd: 0x1a1c18, moon: 0.09, fog: [0x0b1018, 0.03] };
+  S.ambOut = { hemi: 0.16, sky: 0x62768e, gnd: 0x1e201c, moon: 0.34, fog: [0x0e141c, 0.028] };
   S.update = () => {};
   S.tvScreen = tvs;
   return S;
@@ -1103,7 +1128,7 @@ export function buildStation(renderer) {
   S.carBounds = [12.3, 0.3, 21.8, 7.95];   // 车库里能挪车，开不出去（外面还没搭停车场和街道）
   S.bakeRegion = { x0: -0.4, x1: 22.4, z0: -0.4, z1: 8.15, y0: -0.2, y1: GH + 0.2 };
   S.ambIn = { hemi: 0.2, sky: 0xc9d2cc, gnd: 0x55594f, moon: 0, fog: [0x0b0e10, 0.01] };
-  S.ambOut = { hemi: 0.04, sky: 0x4a5868, gnd: 0x141614, moon: 0.04, fog: [0x0b1117, 0.04] };
+  S.ambOut = { hemi: 0.14, sky: 0x5a6c82, gnd: 0x181a17, moon: 0.3, fog: [0x0e151c, 0.036] };
   S.update = (dt, cam) => { if (S.updateRain) S.updateRain(dt, cam); };
   return S;
 }
