@@ -258,7 +258,7 @@ function levelM01(api) {
       await L.say('麦克', '你们在地道里走了很久。火把一根接一根地灭，墙里面有东西跟着你们在爬。');
       await L.shot(ots(lucas, dustin, -0.26));
       await L.say('达斯汀', '“有东西”是什么？给个大小。比狗大，还是比狗小？');
-      await L.shot(ots(dustin, lucas, 0.26));
+      await L.shot(ots(dustin, lucas, 0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝
       await L.say('卢卡斯', '别问了，问了它就是真的。我们退回岔路口，现在就退。');
       // 城主从屏风后面拿起怪物棋子，越过屏风“啪”地拍到地图上——手捏着棋子走（原来是挥手动作、棋子自己飞，还穿过屏风）
       //   落点在地图里面（地图 z ∈ [-0.25, 0.21]；原来落在 z 0.2，底座一半压在地图外的桌面上）
@@ -285,7 +285,7 @@ function levelM01(api) {
       toward(will);
       await L.shot(ots(will, mike, 0.28, 60));
       await L.say('麦克', '它闻到你了，威尔。你的回合。');
-      await L.shot(ots(dustin, lucas, 0.26));
+      await L.shot(ots(dustin, lucas, 0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝
       await L.say('卢卡斯', '火球！一下烧干净！');
       await L.shot(ots(lucas, dustin, -0.26));
       await L.say('达斯汀', '火球要掷到十三以上！先上护盾，活下来再说！');
@@ -382,7 +382,8 @@ function levelM01(api) {
       await Promise.all([
         L.tween(2.4, k => { dieAt(k); S.d20.rotation.x += 0.45 * (1 - k); S.d20.rotation.z += 0.3 * (1 - k); }),
         (async () => {
-          await L.shot({ pos: tbl(0.45, 1.12, -0.05), look: () => S.d20.getWorldPosition(V()), mm: 40, dur: 0.95, ap: 0.3 });
+          // 桌面上方往下看着骰子（原来平视、背景里是卢卡斯被画面顶边切掉头的上半身）
+          await L.shot({ pos: tbl(0.55, 1.45, -0.05), look: () => S.d20.getWorldPosition(V()), mm: 40, dur: 0.95, ap: 0.3 });   // 避开桌子正上方的吊灯罩
           //   地板机位：蹲在沙发前沿右边、离终点 0.8 m，镜头跟着骰子摇（固定 24 mm 拍全程时骰子只有几个像素）
           const dEnd = tbl(-1.72, 0.03, -2.42);
           await L.shot({ pos: tbl(-0.94, 0.2, -2.42), look: () => S.d20.getWorldPosition(V()).lerp(dEnd, 0.3), mm: 35, dur: 2.15, ap: 0.3 });
@@ -397,7 +398,7 @@ function levelM01(api) {
         // 两个人各一个过肩（原来两句都用同一个高机位全景）
         await L.shot(ots(lucas, dustin, -0.26));
         await L.say('达斯汀', '掉哪儿去了？沙发底下？');
-        await L.shot(ots(dustin, lucas, 0.26));
+        await L.shot(ots(dustin, lucas, 0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝
         await L.say('卢卡斯', '不算！没看见点数就不算！');
         // 楼上喊话：麦克身后高机位，四个人都在画面里
         await L.shot({ pos: tbl(-0.1, 1.75, 1.65), look: tbl(-0.4, 0.85, -0.2), mm: 28, dur: 0.1, ap: 0.3 });
