@@ -11,6 +11,7 @@ import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
 import { warmShaders } from './shader-warm.js';
 import { makeMouth } from './lipsync.js';
+import { makeFace } from './face-life.js';
 
 const DEG = Math.PI / 180;
 export const fovOf = mm => 2 * Math.atan(12 / mm) / DEG;
@@ -119,6 +120,7 @@ export function createLevel(api, cfg) {
     // 口型：上一句没说完就被按掉的人先闭嘴，再让这一句的人开口（lipsync.js）
     for (const c of L.cast) if (c.mouth && c !== a) c.mouth.stop();
     if (a && a.mouth && !L.skipping) a.mouth.speak(text, lineDur(text, extra));
+    if (a && a.faceLife) a.faceLife.talk(lineDur(text, extra));
     if (a && a.talk) a.talk(lineDur(text, extra), text);
     if (a) converse(a, lineDur(text, extra));
     if (cfg.voice) cfg.voice(who, text);
@@ -202,6 +204,7 @@ export function createLevel(api, cfg) {
       if (!s) return;
       this.model = s.model; this.bones = s.bones; this.root.add(s.model);
       this.mouth = makeMouth(s.model);   // 有 jawOpen 形态键的模型才有（rpm_mouth.py 加的）
+      this.faceLife = makeFace(s.model, this);   // 眨眼、眼睛看向（face-life.js；有 blinkL / blinkR 形态键或眼骨的模型才有）
       s.model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       const src = api.scanCache.get(key);
       this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, armDamp: opts.armDamp, groundY: S.groundY ? groundY : null }) : null;
@@ -968,7 +971,7 @@ export function createLevel(api, cfg) {
     for (let i = L.conds.length - 1; i >= 0; i--) { const x = L.conds[i]; if (x.fn()) { L.conds.splice(i, 1); x.res(); } }
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(''); }
     for (const a of L.cast) if (a !== L.player && !a.mounted) a.update(dt);
-    for (const a of L.cast) if (a.mouth) a.mouth.update(dt);   // 主角、骑车的人也要动嘴
+    for (const a of L.cast) { if (a.mouth) a.mouth.update(dt); if (a.faceLife && a.vis) a.faceLife.update(dt); }   // 主角、骑车的人也要动嘴、眨眼
     for (const a of L.cast) if (a !== L.player && a.mounted && a.motion && a.vis) a.motion.update(dt, 0);
     for (const b of L.bikes) if (b !== L.myBike) { b.dt = dt; if (b.ai) b.ai(dt, b); bikePose(b); }
     if (L.mode === 'bike') updateBikePlayer(dt); else { if (L.myCar) updateCarPlayer(dt); if (L.mode !== 'car') updateWalk(dt); }
