@@ -9,6 +9,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { createLevel, V, clamp, lerp, ease, fovOf } from './levelkit.js';
 import { buildTown, buildByers, buildStation, makeBike, makePoliceCar, TOWN } from './act1-set.js';
 import { addProp, resolveProps } from './props.js';
+import { LIFE_FIX } from './motion-life.js';
 const MV = (c, x, y, z) => V(x * (c && c.userData && c.userData.driverSide === 1 ? -1 : 1), y, z);   // 车内 / 车旁坐标按驾驶侧镜像（旧方块车驾驶座在 -x，K5 在 +x）
 
 const COLORS = { '麦克': '#9fd0ff', '威尔': '#ffd08a', '卢卡斯': '#b8e08a', '达斯汀': '#ffc6e6', '乔伊斯': '#ffb0a6', '霍普': '#e8c878', '值班副手': '#bfe6c8', '警局接线员': '#bfe6c8', '惠勒太太': '#e6d0f0' };
@@ -44,6 +45,100 @@ function rhythm(L) {
   const beat = (i, t) => setTimeout(() => { dots[i].classList.add('on'); if (i < 2) au.ev.tap(1); else au.ev.drag(); L.shake = Math.max(L.shake, 0.012); }, t);
   beat(0, 0); beat(1, 300); beat(2, 640);
   setTimeout(() => { el.style.opacity = '0'; }, 2300);
+}
+// ---------------------------------------------------------------- 共用：对白镜头、对白时转身、打电话的听筒
+// 过肩镜头：机位在 a 的头后面 back 米、往右偏 side 米（负数往左），看 b 的脸。按两个人这一刻的位置算（之后机位不动，镜头跟着 b 的头摇）。
+//   原来 m02 / m03 的对白镜头是“某个人头的位置 + 世界坐标偏移”，人被玩家走动过、或者站位和写镜头时不一样，机位就落进
+//   前景人物的后背 / 后脑勺里，整个画面是一块衣服（m03 霍普的背挡住麦克、值班副手的后脑勺挡满画面）。中间挡着别人时换另一侧肩膀
+const segDist = (p, a, b) => { const ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1), 0, 1); return a.clone().addScaledVector(ab, t).distanceTo(p); };
+function ots2(L, a, b, o = {}) {
+  const back = o.back ?? 0.5, up = o.up ?? 0.05;
+  const ha = a.head(V()), hb = b.head(V());
+  const d = hb.clone().sub(ha).setY(0); d.divideScalar(d.length() || 1);
+  const r = V(-d.z, 0, d.x);
+  const at = s => ha.clone().addScaledVector(d, -back).addScaledVector(r, s).add(V(0, up, 0));
+  const blocked = p => (L.cast || []).some(c => c !== a && c !== b && c.ok && c.vis && segDist(c.head(V()).add(V(0, -0.2, 0)), p, hb) < 0.3);
+  // 两个人离得近（打电话、递听筒时不到 1 m）：前景人物的头会挡到对方脸上 —— 往外加大偏移，直到前景的头离画面中心
+  //   至少有画面宽度的四成（原来固定 0.34 m，m02 乔伊斯说话时麦克的后脑勺挡掉她半张脸）
+  const half = Math.atan(18 / (o.mm || 50));
+  const clear = s => { const c = at(s), u = ha.clone().sub(c), w = hb.clone().sub(c); return u.angleTo(w) > half * 0.8 + Math.atan2(0.11, u.length()); };
+  const widen = s => { let k = Math.abs(s); while (k < 1.0 && !clear(Math.sign(s) * k)) k += 0.06; return Math.sign(s) * k; };
+  let side = widen(o.side ?? 0.34), pos = at(side);
+  if (blocked(pos)) { const s2 = widen(-side); if (!blocked(at(s2))) { side = s2; pos = at(side); } }
+  return { pos, look: () => b.head(V()).add(V(0, -0.04, 0)), mm: o.mm || 50, dur: o.dur ?? 0.1, ap: o.ap ?? 0.5 };
+}
+// 对白时侧着 / 背对着对方的人转过身来（偏 > 50°、站着、没在做单次动作 / 只是拿着电话、没在走）：原来只转头，头转到极限还是看不见对方，
+//   过肩镜头里是侧脸 / 后脑勺（m02 麦克背对着乔伊斯听、乔伊斯对着墙上的电话跟麦克说话）。身子转到差 15° 左右，剩下的交给头
+function faceTalkers(L) {
+  const say0 = L.say;
+  L.say = function (who, text, extra) {
+    const a = who && L.speakers && L.speakers[String(who).replace(/（.*）/, '')];
+    // 对着电话 / 无线电说的（“乔伊斯（对电话）”“值班副手（无线电）”）不转身：说话的人在跟画外的人讲（m02 开场乔伊斯打着电话被转去朝门口，镜头里只剩后脑勺）
+    if (a && a.ok && a.vis && L.inCine && !L.skipping && !/（[^）]*(电话|无线电|话筒)[^）]*）/.test(String(who))) {
+      const turn = (c, t, lim = 50) => {
+        const pl = c.motion && c.motion.playing;
+        if (!c.ok || !c.vis || c.mounted || c.want || (pl && pl !== 'radio')) return;
+        const yaw = Math.atan2(t.pos.x - c.pos.x, t.pos.z - c.pos.z), dy = angWrap(yaw - c.root.rotation.y);
+        if (Math.abs(dy) > lim * Math.PI / 180) c.faceYaw(yaw - Math.sign(dy) * 0.26);
+      };
+      const near = L.cast.filter(c => c !== a && c.ok && c.vis && c.pos.distanceTo(a.pos) < 4);
+      for (const c of near) turn(c, a);
+      // 远一点（4–7 m）的听的人：头转不过去（说话人在身后 > 95°）时也转过身来（m03 乔伊斯背对着值班副手听了一整句）
+      for (const c of L.cast) if (c !== a && c.ok && c.vis && !near.includes(c) && c !== L.player && c.pos.distanceTo(a.pos) < 7) turn(c, a, 95);
+      const to = L.lastSpeaker && near.includes(L.lastSpeaker) ? L.lastSpeaker : near[0];
+      if (to) turn(a, to);
+    }
+    return say0.call(this, who, text, extra);
+  };
+}
+// 打电话：听筒从墙上的挂机拿到耳边 / 递到别人耳边 / 挂回去。听筒挂在头骨上跟着头走（贴在耳朵和嘴之间），
+//   离头近的那只手（“拿电话”动作抬起来的那只）用 IK 握住它、手指握合。原来只播抬手动作，听筒一直挂在墙上，手里是空的
+const handNear = a => {
+  const h = a.head(V()), l = a.findBone && a.findBone('LeftHand'), r = a.findBone && a.findBone('RightHand');
+  if (!l || !r) return 'R';
+  return l.getWorldPosition(V()).distanceTo(h) < r.getWorldPosition(V()).distanceTo(h) ? 'L' : 'R';
+};
+function earPose(a, side, outP, outQ) {
+  const hp = a.head(V()), yaw = a.root.rotation.y, f = V(Math.sin(yaw), 0, Math.cos(yaw)), rt = V(-Math.cos(yaw), 0, Math.sin(yaw)), up = V(0, 1, 0);
+  const sv = side === 'R' ? rt : rt.negate();
+  const ear = hp.clone().addScaledVector(up, 0.075).addScaledVector(sv, 0.075), mouth = hp.clone().addScaledVector(up, -0.02).addScaledVector(f, 0.085).addScaledVector(sv, 0.03);
+  const Y = ear.clone().sub(mouth).normalize(), Z = sv.clone().negate();
+  Z.addScaledVector(Y, -Z.dot(Y)).normalize();
+  const X = V().crossVectors(Y, Z);
+  outP.copy(ear).add(mouth).multiplyScalar(0.5).addScaledVector(sv, 0.035);
+  outQ.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+}
+function phoneHome(rec) {
+  const s = rec.userData; if (!s.home) return;
+  if (s.holder) s.holder.reach(s.side, null, { dur: 0.01 });
+  s.home.parent.attach(rec); rec.position.copy(s.home.p); rec.quaternion.copy(s.home.q); s.holder = null;
+}
+function phoneUp(L, a, rec, o = {}) {
+  const s = rec.userData;
+  if (!s.home) s.home = { parent: rec.parent, p: rec.position.clone(), q: rec.quaternion.clone() };
+  if (!a.bones || !a.bones.head) return Promise.resolve();
+  const side = o.side || handNear(a);
+  if (s.holder && s.holder !== a) s.holder.reach(s.side, null, { dur: 0.35 });
+  L.scene.attach(rec);
+  const p0 = rec.position.clone(), q0 = rec.quaternion.clone(), P = V(), Q = new THREE.Quaternion();
+  // 手腕在听筒外侧、偏下（手背朝外），手指朝前包住听筒
+  const sg = side === 'R' ? 1 : -1;
+  a.reach(side, () => rec.localToWorld(V(0.012 * sg, -0.045, -0.045)), { dur: o.instant ? 0.01 : 0.35, lean: 0.3, keepRot: 0, aim: () => rec.localToWorld(V(-0.07, -0.01, -0.01)), grip: 0.8 });
+  s.holder = a; s.side = side;
+  const fin = () => { earPose(a, side, P, Q); rec.position.copy(P); rec.quaternion.copy(Q); a.bones.head.attach(rec); };
+  if (o.instant || L.skipping) { fin(); return Promise.resolve(); }
+  return L.wait(o.delay ?? 0.3).then(() => L.tween(o.dur ?? 0.55, k => { earPose(a, side, P, Q); rec.position.lerpVectors(p0, P, k); rec.quaternion.slerpQuaternions(q0, Q, k); })).then(fin);
+}
+function phoneDown(L, rec, o = {}) {
+  const s = rec.userData, a = s.holder;
+  if (!a || !s.home) return Promise.resolve();
+  L.scene.attach(rec);
+  const p0 = rec.position.clone(), q0 = rec.quaternion.clone(), hp = s.home.parent;
+  hp.updateWorldMatrix(true, false);
+  const P = s.home.p.clone().applyMatrix4(hp.matrixWorld), Q = hp.getWorldQuaternion(new THREE.Quaternion()).multiply(s.home.q);
+  const done = () => { hp.attach(rec); rec.position.copy(s.home.p); rec.quaternion.copy(s.home.q); a.reach(s.side, null, { dur: 0.35 }); s.holder = null; };
+  if (L.skipping) { done(); return Promise.resolve(); }
+  return L.tween(o.dur ?? 0.6, k => { rec.position.lerpVectors(p0, P, k); rec.quaternion.slerpQuaternions(q0, Q, k); }).then(done);
 }
 // 地图：节点点选（描路线 / 标点），区域点选（分派搜索）
 const MAPN = {
@@ -152,7 +247,7 @@ function levelM01(api) {
       const S = L.S;
       W.doorOpen = 0; S.basementDoor.rotation.y = 0;
       mike.show(true); will.show(true); lucas.show(true); dustin.show(true);
-      mike.seatLift(0); will.seatLift(0);
+      mike.seatLift(0); will.seatLift(0); lucas.seatLift(0); dustin.seatLift(0);
       L.mode = 'walk'; L.myBike = null; L.bikes.length = 0; mike.mounted = false; will.mounted = false;
       for (const b of [S.mikeBike, S.willBike]) { b.rotation.set(0, 0, 0); b.userData.lens.material.emissiveIntensity = 0; }
       S.mikeBike.position.set(5.4, 0, 1.7); S.mikeBike.rotation.set(0, 0.15, -0.18);
@@ -160,11 +255,13 @@ function levelM01(api) {
       if (!cp || cp === 'table') {
         // 折叠椅面高 0.465 m，坐的素材按矮椅子做的：不抬的话麦克屁股陷进椅面 10 cm、威尔（个子小）14 cm，
         //   大腿穿过椅面、小腿贴着前腿管。抬胯 + 脚 IK 钉地（seatLift）；威尔往前 2 cm，背不贴进椅背板
+        //   威尔 0.14 → 0.16：量下来屁股还陷进椅面 2 cm（椅面范围里大腿 / 躯干顶点最低点比椅面低 0.021 m），麦克 0.11 差 3 mm 不动
         mike.place(-1.0, 1.25, Math.PI); mike.hold('sit', { instant: true }); mike.seatLift(0.11);
-        will.place(-1.0, -0.40, 0); will.hold('sit', { instant: true }); will.seatLift(0.14);
+        will.place(-1.0, -0.40, 0); will.hold('sit', { instant: true }); will.seatLift(0.17);
         // 牌桌四把椅子：麦克（城主，南）、威尔（北）、卢卡斯（西头）、达斯汀（东头）
-        lucas.place(-2.05, 0.4, Math.PI / 2); lucas.hold('sit', { instant: true });
-        dustin.place(0.05, 0.4, -Math.PI / 2); dustin.hold('sit', { instant: true });
+        //   卢卡斯 / 达斯汀的模型到了以后没抬：屁股陷进椅面 15 cm（椅面范围里最低的顶点比椅面低 0.150 / 0.146 m），一样抬胯 + 脚钉地
+        lucas.place(-2.05, 0.4, Math.PI / 2); lucas.hold('sit', { instant: true }); lucas.seatLift(0.15);
+        dustin.place(0.05, 0.4, -Math.PI / 2); dustin.hold('sit', { instant: true }); dustin.seatLift(0.145);
         // 模型还没到的人：头的位置按坐姿估（别人看向他时用）。椅子不收：椅子是烘焙光照贴图里的静态网格，
         //   藏起来会让 m01 的光照贴图对不上（lightmap stale，整个地下室退回没有烘焙光）；改成镜头不拍他们的座位
         lucas.headY = dustin.headY = 1.12;
@@ -200,7 +297,7 @@ function levelM01(api) {
     },
     debug: () => ({ W: { ...W, willRide: undefined }, will: will.pos.toArray().map(v => +v.toFixed(2)), willState: W.willState, willS: +W.willS.toFixed(1) }),
   };
-  L = createLevel(api, cfg); addCss(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
   // 威尔：Sketchfab 上 ygsmoke69 的成品模型（will_st.glb）
@@ -239,6 +336,20 @@ function levelM01(api) {
     a.play('stand_up');
     const fx = Math.sin(a.root.rotation.y), fz = Math.cos(a.root.rotation.y), x0 = a.pos.x, z0 = a.pos.z;
     L.wait(0.25).then(() => L.tween(0.85, k => { a.pos.x = x0 + fx * 0.24 * k; a.pos.z = z0 + fz * 0.24 * k; })).catch(() => {});
+    // 两只手先撑到面前的桌沿上（掌心朝下、指尖朝桌子里），借力站起来，站直前放开（原来空手站起来，像被吊起来）。
+    //   桌面 1.5 × 1.05 m、面高 0.7375；按人朝哪边算到桌沿的距离，手撑在桌沿往里 8 cm、左右各 0.2 m
+    const c = S.table.position, rt = V(-fz, 0, fx);
+    const toEdge = Math.abs(fx) > 0.5 ? Math.abs(x0 - c.x) - 0.75 : Math.abs(z0 - c.z) - 0.525;
+    if (!(toEdge > 0.1 && toEdge < 0.6) || LIFE_FIX.standHands === false) return;
+    const palm = s => V(x0 + fx * (toEdge + 0.08) + rt.x * 0.2 * s, 0.7375 + 0.03, z0 + fz * (toEdge + 0.08) + rt.z * 0.2 * s);
+    const sides = [];
+    L.wait(0.05).then(() => {
+      for (const [sd, s] of [['L', -1], ['R', 1]]) {
+        const p = palm(s), aim = p.clone().add(V(fx * 0.15, -0.03, fz * 0.15));
+        if (a.reach(sd, p, { dur: 0.3, lean: 0.25, keepRot: 0, aim, grip: 0.12 })) sides.push(sd);
+      }
+      return L.wait(0.75);
+    }).then(() => { for (const sd of sides) a.reach(sd, null, { dur: 0.4 }); }).catch(() => {});
   };
 
   // ---- 1. 开场：四个人跑 D&D，麦克当城主（演出）
@@ -266,15 +377,19 @@ function levelM01(api) {
       fig.position.copy(f0); fig.visible = true;
       //   机位退到威尔这边、抬高一点：屏风上沿、伸过来的手和地图上的落点都在画面里（原来贴着屏风 60 mm，前半秒整个画面只有屏风）
       //   再抬高、再往后：屏风只占画面下半，落点在屏风前面的地图上（原来机位比屏风上沿还低，整个画面都是屏风，看不见怪物）
-      const slamShot = L.shot({ pos: tbl(0.34, 1.24, -0.46), look: tbl(0.0, 0.84, 0.16), mm: 40, dur: 1.9, focus: 0.68, ap: 0.9 });
+      //   往上看一点、广一点（32 mm）：手捏着棋子越过屏风上沿的那一段在画面上半（原来画面上沿正好切在屏风上沿，手和棋子越过屏风时都在画外）
+      const slamShot = L.shot({ pos: tbl(0.34, 1.24, -0.46), look: tbl(0.0, 0.93, 0.2), mm: 32, dur: 1.9, focus: 0.68, ap: 0.9 });
       //   手臂从屏风上方过去：手肘绕开三块板（avoid），够不着时从椅子上欠身（rise），背往前弓（lean）
-      const mh = mike.reach('auto', grip(mike, onTable(fig), 0.13, 0.06), { dur: 0.3, lean: 0.6, rise: 0.1, avoid: dmScreen, aim: () => onTable(fig)().add(V(0, 0.06, 0)) });
+      //   手捏着棋子的脖子（grasp：目标是拇指和食指之间那个点），棋子跟着手走（carry）；路径是 vp（原来手和棋子各走各的，手停在棋子上方 10 cm）
+      const vp = f0.clone(), pinch = () => tbl(vp.x, vp.y + 0.05, vp.z);
+      const mh = mike.reach('auto', pinch, { dur: 0.3, lean: 0.85, rise: 0.18, avoid: dmScreen, aim: () => tbl(vp.x, vp.y + 0.03, vp.z - 0.06), grip: 0.55, grasp: true, carry: { obj: fig, off: V(0, -0.05, 0) } });
       await L.wait(0.3);
-      await L.tween(0.4, k => { const a = 1 - k; fig.position.set(0, a * a * f0.y + 2 * a * k * f1.y + k * k * f2.y, a * a * f0.z + 2 * a * k * f1.z + k * k * f2.z); });
-      await L.tween(0.14, k => { fig.position.lerpVectors(f2, f3, k); }, k => k * k);
+      await L.tween(0.4, k => { const a = 1 - k; vp.set(0, a * a * f0.y + 2 * a * k * f1.y + k * k * f2.y, a * a * f0.z + 2 * a * k * f1.z + k * k * f2.z); });
+      await L.tween(0.14, k => { vp.lerpVectors(f2, f3, k); }, k => k * k);
       au().ev.tap(1); L.shake = Math.max(L.shake || 0, 0.01);
       await slamShot;
       mike.reach(mh, null, { dur: 0.45 });
+      { const p0 = fig.position.clone(); await L.tween(0.1, k => { fig.position.lerpVectors(p0, f3, k); }); fig.position.copy(f3); }
       toward(will);
       await L.shot(ots(will, mike, 0.28, 60));
       await L.say('麦克', '来不及了。它从黑暗里站起来，比天花板还高。它没有脸。');
@@ -294,13 +409,17 @@ function levelM01(api) {
       await L.shot({ pos: tbl(0.32, 0.95, -0.56), look: tbl(0.14, 0.75, -0.3), mm: 60, dur: 0.6, focus: 0.3, ap: 1.0 });
       //   手捏着红骰：拿起来，跟着节拍在桌上磕三下，放下（原来是举手挥手，骰子不动）
       {
-        const d = S.d20, y0 = d.position.y, wh = will.reach('auto', grip(will, onTable(d), 0.045, 0.035), { dur: 0.45, lean: 0.35, aim: ahead(will, onTable(d)) });
-        await L.tween(0.5, k => { d.position.y = y0 + 0.035 * Math.max(0, (k - 0.6) / 0.4); });
+        // 手指捏住骰子（grasp），骰子跟着手走（carry）；磕桌面的节拍改成动手，骰子在手里一起上下（原来骰子自己上下跳，手悬在旁边）
+        const d = S.d20, y0 = d.position.y, d0 = d.position.clone(), vd = d0.clone(), at = () => tbl(vd.x, vd.y, vd.z);
+        const wh = will.reach('auto', at, { dur: 0.45, lean: 0.6, aim: ahead(will, at), grip: 0.7, grasp: true, carry: { obj: d } });
+        await L.tween(0.5, k => { vd.y = y0 + 0.035 * Math.max(0, (k - 0.6) / 0.4); });
         rhythm(L);
         const hits = [0, 0.3, 0.64];
-        await L.tween(1.0, k => { const t = k * 1.0; let h = 0; if (t < 0.64) { h = 1; for (const b of hits) h = Math.min(h, Math.abs(t - b) / 0.11); } d.position.y = y0 + 0.035 * Math.min(1, h); }, k => k);
-        d.position.y = y0;
+        await L.tween(1.0, k => { const t = k * 1.0; let h = 0; if (t < 0.64) { h = 1; for (const b of hits) h = Math.min(h, Math.abs(t - b) / 0.11); } vd.y = y0 + 0.035 * Math.min(1, h); }, k => k);
+        vd.y = y0;
+        await L.wait(0.08);
         will.reach(wh, null, { dur: 0.4 });
+        d.position.copy(d0);
         await L.wait(0.4);
       }
       toward(mike);
@@ -335,7 +454,7 @@ function levelM01(api) {
     L.addInteract({ ...near(S.dmNotes), label: '翻开城主笔记', on: () => !W.notes, use: async () => {
       W.notes = true; au().ev.papers(); L.hint('');
       // 手伸到封面边上，捏着翻开
-      const nh = mike.reach('auto', grip(mike, () => S.notesCover.getWorldPosition(V()).add(V(-0.06, 0, 0)), 0.08, 0.05), { dur: 0.3, lean: 0.3, aim: () => S.notesCover.getWorldPosition(V()).add(V(-0.07, 0, 0)) });
+      const nh = mike.reach('auto', grip(mike, () => S.notesCover.getWorldPosition(V()).add(V(-0.06, 0, 0)), 0.08, 0.05), { dur: 0.3, lean: 0.3, aim: () => S.notesCover.getWorldPosition(V()).add(V(-0.07, 0, 0)), grip: 0.35 });
       await L.wait(0.3);
       await L.tween(0.5, k => { S.notesCover.position.x = k * 0.19; S.notesCover.rotation.z = k * 0.25; });
       mike.reach(nh, null, { dur: 0.4 });
@@ -346,8 +465,8 @@ function levelM01(api) {
       W.monsterMoved = true; au().ev.drag();
       // 推到威尔的棋子（0.06, 0.04）跟前；开场拍下来的落点改到了 z 0.14，这里跟着往威尔那边推
       const a = S.monsterFig.position.clone(), b = V(0.1, 0.758, 0.07);
-      // 手指按着棋子往前推
-      const mh = mike.reach('auto', grip(mike, onTable(S.monsterFig), 0.11, 0.07), { dur: 0.3, lean: 0.6, rise: 0.1, avoid: dmScreen, aim: () => onTable(S.monsterFig)().add(V(0, 0.05, 0)) });
+      // 手指按着棋子背面往前推（grasp：指尖那个点落在棋子脖子后面 1 cm）
+      const mh = mike.reach('auto', () => onTable(S.monsterFig)().add(V(0, 0.05, 0.014)), { dur: 0.3, lean: 0.6, rise: 0.1, avoid: dmScreen, aim: () => onTable(S.monsterFig)().add(V(0, 0.03, -0.05)), grip: 0.3, grasp: true });
       await L.wait(0.3);
       await L.tween(0.8, k => { S.monsterFig.position.lerpVectors(a, b, k); });
       mike.reach(mh, null, { dur: 0.45 });
@@ -361,9 +480,9 @@ function levelM01(api) {
       await L.shot(ots(mike, will, -0.28, 55));
       await L.say('威尔', '……火球。');
       // 威尔抓起骰子、往前一甩出手（原来举着手挥，骰子自己滚出去）；骰子在地图上弹了两下，滚出桌沿，落地后一路滚进沙发底下
-      const dd = S.d20, dy0 = dd.position.y;
-      const wh = will.reach('auto', grip(will, onTable(dd), 0.045, 0.035), { dur: 0.45, lean: 0.35, aim: ahead(will, onTable(dd)) });
-      await L.tween(0.5, k => { dd.position.y = dy0 + 0.04 * Math.max(0, (k - 0.6) / 0.4); });
+      const dd = S.d20, dy0 = dd.position.y, dv = dd.position.clone(), dAt = () => tbl(dv.x, dv.y, dv.z);
+      const wh = will.reach('auto', dAt, { dur: 0.45, lean: 0.6, aim: ahead(will, dAt), grip: 0.7, grasp: true, carry: { obj: dd } });
+      await L.tween(0.5, k => { dv.y = dy0 + 0.04 * Math.max(0, (k - 0.6) / 0.4); });
       //   终点在沙发裙边里面（沙发中心世界 (-2.9, -2.2)、转 45°、前沿离中心 0.425 m；终点离中心 0.25 m，滚到前沿时被沙发挡住）。
       //   原来停在 (-1.75, -1.55)，离沙发前沿还有 0.4 m，骰子在地板上消失
       const P = [[0.14, dy0 + 0.04, -0.3], [-0.2, 0.757, -0.08], [-0.5, 0.757, -0.2], [-0.77, 0.757, -0.38], [-1.15, 0.012, -0.75], [-1.45, 0.012, -1.45], [-1.72, 0.012, -2.42]];
@@ -376,9 +495,13 @@ function levelM01(api) {
         S.d20.position.set(lerp(a[0], b[0], u), y, lerp(a[2], b[2], u));
       };
       au().ev.dice();
-      // 出手：手往地图中间一送，随后收回
-      will.reach(wh, () => tbl(-0.06, 0.86, -0.17), { dur: 0.22, lean: 0.35, aim: () => tbl(-0.35, 0.8, -0.05) });
-      L.wait(0.32).then(() => will.reach(wh, null, { dur: 0.55 })).catch(() => {});
+      // 出手：手往地图中间一送（骰子还在手里），送出去 0.1 s 后松手，骰子从松手那一刻手里的位置飞出去，随后手收回
+      const throwTo = () => tbl(-0.06, 0.86, -0.17), throwAim = () => tbl(-0.35, 0.8, -0.05);
+      will.reach(wh, throwTo, { dur: 0.22, lean: 0.35, aim: throwAim, grasp: true, grip: 0.7 });
+      await L.wait(0.1);
+      will.reach(wh, throwTo, { dur: 0.12, lean: 0.35, aim: throwAim, grasp: true, carry: null });
+      P[0] = dd.position.toArray();
+      L.wait(0.22).then(() => will.reach(wh, null, { dur: 0.55 })).catch(() => {});
       setTimeout(() => au().ev.tap(0.5), 1250); setTimeout(() => au().ev.tap(0.3), 1450);
       //   两个镜头接着拍：先在桌面上方跟着骰子（原来机位在达斯汀身后 1.5 m 高、35 mm，骰子小到看不见，后半段还被达斯汀的背挡住），
       //   出桌沿时切到地板高度，看它落地、一路滚进沙发底下
@@ -596,7 +719,9 @@ function levelM02(api) {
     id: 'm02', colors: COLORS, build: r => buildByers(r), expoIn: 1.05, expoOut: 2.2, camIn: 1.8,
     setup(cp) {
       W.door = 0; L.S.frontDoor.rotation.y = 0;
-      mike.place(4.5, 9.4, Math.PI); joyce.place(5.75, 4.85, -Math.PI / 2); joyce.hold('radio', { instant: true, loop: true });   // 玩家到门口之前她就在打电话，不要镜头里一帧切进去
+      // 乔伊斯背靠电话那面墙站、脸朝屋里（yaw π）：听筒拿在耳边、电话线拉到墙上；原来她面朝墙（-π/2），镜头怎么摆都只有后脑勺
+      mike.place(4.5, 9.4, Math.PI); joyce.place(5.75, 4.85, Math.PI); joyce.hold('radio', { instant: true, loop: true });   // 玩家到门口之前她就在打电话，不要镜头里一帧切进去
+      phoneHome(L.S.receiver);   // 重来时听筒先挂回去（开场 porch() 里黑场时再拿到她耳边）
       L.dynSolids = () => W.door < 0.4 ? [[4.0, 5.85, 5.05, 6.2]] : [];
       api.state.yaw = 0; api.state.pitch = -0.08;
     },
@@ -610,7 +735,7 @@ function levelM02(api) {
     },
     debug: () => ({ W }),
   };
-  L = createLevel(api, cfg); addCss(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
   const joyce = L.actor('joyce', { name: '乔伊斯' });
@@ -621,7 +746,10 @@ function levelM02(api) {
   async function porch() {
     L.phase = 'm02-1';
     au().fade('crickets', 0.25, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1400);
+    L.fade(true, 0); await L.lmReady; await L.wait(0.3);
+    // 黑场里把听筒放到乔伊斯耳边、手握上（这时“拿电话”的姿势已经播了几帧，挑得出是哪只手抬着）
+    phoneUp(L, joyce, S.receiver, { instant: true });
+    L.fade(false, 1400);
     L.card('第一幕 · 失踪', '最后一通电话', '拜尔斯家 · 11 月 6 日 21:15');
     setTimeout(() => L.cardOff(), 3800);
     L.canMove = true; L.camMode = 'tp';
@@ -631,17 +759,19 @@ function levelM02(api) {
     L.clearInteract(); L.objective('');
     await L.cine(async () => {
       // 透过门上的玻璃：乔伊斯夹着话筒，食指在电话簿上来回走
-      await L.shot({ pos: V(6.9, 1.55, 5.2), look: head(joyce), mm: 50, dur: 0.2, ap: 0.6 });
+      // 乔伊斯夹着话筒说话：从电话那面墙边斜着拍她的 3/4 脸（原来机位在她背后，说话的人只拍到后脑勺）
+      await L.shot({ pos: V(5.42, 1.62, 4.12), look: head(joyce), mm: 45, dur: 0.2, ap: 0.6 });
       await L.say('乔伊斯（对电话）', '哦，他不在你们那儿。好，谢谢。要是他过去了，不管几点，都给我打电话。');
-      au().ev.phonePick(); joyce.release();
+      await phoneDown(L, S.receiver); au().ev.phonePick(); joyce.release();
       joyce.walkTo(4.5, 5.3, 1.3);
       await L.wait(1.4);
       joyce.face(4.5, 6.4); joyce.play('opendoor'); await L.wait(0.5);
       au().ev.doorOpen(); await L.tween(0.8, k => { W.door = k; });
       joyce.face(4.5, 12);
-      await L.shot({ pos: off(mike, 0.35, 0.02, 0.55), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
+      // 谁说话拍谁（原来两句都是从麦克背后拍乔伊斯、再从乔伊斯背后拍麦克，说话的人在画面里只有后脑勺）
+      await L.shot(ots2(L, joyce, mike, { side: 0.3 }));
       await L.say('麦克', '他刚才没回我家。你在电话里说，他也没回来？');
-      await L.shot({ pos: off(joyce, -0.3, 0.02, -0.6), look: head(mike), mm: 55, dur: 0.1, ap: 0.5 });
+      await L.shot(ots2(L, mike, joyce, { side: -0.3, mm: 55 }));
       await L.say('乔伊斯', '他答应九点零五前进门。钥匙他带着。');
     });
     joyce.walkTo(6.8, 3.4, 1.2).then(() => joyce.face(7.0, 3.9));
@@ -670,9 +800,11 @@ function levelM02(api) {
     await L.cine(async () => {
       await L.shot({ pos: V(6.0, 1.7, 2.9), look: () => S.routeMap.getWorldPosition(V()), mm: 40, dur: 0.1, ap: 0.6 });
       await L.say('麦克', '我跟到白牌这儿。他在这儿拐进去，往北。没别的人跟着他。');
-      await L.shot({ pos: off(mike, 0.4, 0, 0.5), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot(ots2(L, mike, joyce, { side: 0.34 }));
       await L.say('乔伊斯', '从那里骑回家，六分钟。所以他没走完这段。');
+      await L.shot(ots2(L, joyce, mike, { side: -0.34 }));
       await L.say('麦克', '我可以现在骑回去看看。');
+      await L.shot(ots2(L, mike, joyce, { side: 0.34 }));
       await L.say('乔伊斯', '电话先打出去。你把刚才那几句原样再说一遍。');
     });
   }
@@ -685,14 +817,21 @@ function levelM02(api) {
       au().ev.phoneRing(1);
       await L.shot({ pos: V(6.6, 1.45, 3.6), look: () => joyce.head(V()).add(V(-0.3, 0, 0.3)), mm: 45, dur: 1.6, ap: 0.6 });
       au().fade('crickets', 0.05, 0.5); au().ev.phonePick(); joyce.hold('radio', { loop: true, fade: 0.6 });
-      await L.say('乔伊斯', '威尔？你先别挂。你在哪儿？');
+      await phoneUp(L, joyce, S.receiver, { delay: 0.15 });
+      // 接起来对着电话说：从电话那面墙边拍她的侧脸（原来还是响铃那个机位，麦克走到跟前以后他的后脑勺挡掉她半张脸）。
+      //   这句是对电话那头的威尔说的，标成“对电话”，她不转身去看麦克
+      await L.shot({ pos: V(5.42, 1.62, 4.12), look: head(joyce), mm: 45, dur: 0.1, ap: 0.6 });
+      await L.say('乔伊斯（对电话）', '威尔？你先别挂。你在哪儿？');
       au().ev.breath(); await L.wait(1.2); au().ev.static_(0.8); au().ev.tap(0.2); await L.wait(0.3); au().ev.tap(0.15);
       W.flick = true; setTimeout(() => { W.flick = false; }, 900); mike.play('fear');
       await L.shot({ pos: V(4.6, 0.7, 4.2), look: () => S.nightLight.position, mm: 50, dur: 1.2, ap: 1.0 });
-      await L.shot({ pos: off(joyce, 0.5, 0.05, 0.6), look: head(mike), mm: 50, dur: 0.1, ap: 0.5 });
+      mike.face(joyce.pos.x, joyce.pos.z);   // 被吓了一下之后转过来问她（原来一直背对着乔伊斯说话）
+      await L.shot(ots2(L, joyce, mike, { side: 0.36 }));
       await L.say('麦克', '他说话了吗？');
       await L.wait(1.2);
-      await L.shot({ pos: off(mike, 0.35, 0, 0.6), look: head(joyce), mm: 55, dur: 0.1, ap: 0.5 });
+      // 乔伊斯拿着听筒转过来对麦克说（faceTalkers）；等她转过来再切
+      joyce.face(mike.pos.x, mike.pos.z); await L.wait(0.5);
+      await L.shot(ots2(L, mike, joyce, { side: -0.36, mm: 55 }));
       await L.say('乔伊斯', '我只听见有人喘气。');
     });
     mike.release();
@@ -703,13 +842,20 @@ function levelM02(api) {
       await L.shot({ pos: V(6.9, 1.2, 5.3), look: () => joyce.head(V()).lerp(mike.head(V()), 0.5), mm: 35, dur: 0.1, ap: 0.4 });
       joyce.hold('radio', { instant: true, loop: true });
       await L.say('乔伊斯', '我姓拜尔斯。报我儿子失踪。他骑单车在北边林道上失联。');
-      joyce.release(); mike.face(joyce.pos.x, joyce.pos.z); mike.hold('radio', { loop: true, fade: 0.6 });
-      await L.shot({ pos: off(mike, -0.35, -0.2, 0.55), pos2: off(mike, -0.4, -0.25, 0.75), look: head(mike), mm: 50, dur: 0.1, ap: 0.6 });
+      // 乔伊斯把听筒递到麦克耳边（原来两个人各自做抬手动作，听筒一直挂在墙上）
+      mike.face(joyce.pos.x, joyce.pos.z); mike.hold('radio', { loop: true, fade: 0.6 });
+      L.wait(0.25).then(() => joyce.release()).catch(() => {});
+      await phoneUp(L, mike, S.receiver, { delay: 0.2 });
+      await L.shot(ots2(L, joyce, mike, { side: -0.36, ap: 0.6 }));   // 按两人位置算的过肩（原来贴着乔伊斯的后脑勺，半个画面是她的头）
       await L.say('麦克（接话筒）', '从我这里看，是他自己往北拐。我最后看见的是他车后的红反光片。');
       au().ev.radio();
       await L.say('警局接线员（电话）', '我叫警长出来。带上你们刚刚看的图，他当面问。');
+      // 听筒还给乔伊斯、她挂回墙上
+      joyce.hold('radio', { loop: true, fade: 0.5 });
+      await phoneUp(L, joyce, S.receiver, { delay: 0.15, dur: 0.45 });
+      mike.release();
+      await phoneDown(L, S.receiver); au().ev.phonePick(); joyce.release();
     });
-    mike.release();
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('跟乔伊斯出门 — 门廊灯留着，威尔回来能认路');
     L.__markT = () => V(4.5, 0, 7.4);
@@ -748,7 +894,7 @@ function levelM03(api) {
     },
     debug: () => ({ W }),
   };
-  L = createLevel(api, cfg); addCss(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
   const { state } = api, S = L.S, au = L.au;
   const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const mike = L.actor('mike', { armDamp: 0.45, name: '麦克' });
@@ -763,6 +909,7 @@ function levelM03(api) {
     if (Math.hypot(cx - p.x, cz - p.z) > 0.75) return () => {};
     const dir = V(cx - p.x, 0, cz - p.z).normalize(), r = V(-dir.z, 0, dir.x), c = V(cx, y + 0.06, cz).addScaledVector(dir, 0.05);
     const o = { dur: 0.45, lean: 0.45, keepRot: 0.3 };
+    o.grip = 0.12;   // 手掌按在桌上：手指微微弯（原来是完全张开的平板）
     const s1 = hopper.reach('auto', c.clone().addScaledVector(r, 0.22), o);
     const s2 = s1 ? hopper.reach(s1 === 'L' ? 'R' : 'L', c.clone().addScaledVector(r, -0.22), o) : false;
     return () => { if (s1) hopper.reach(s1, null, { dur: 0.5 }); if (s2) hopper.reach(s2, null, { dur: 0.5 }); };
@@ -777,16 +924,20 @@ function levelM03(api) {
       await L.shot({ pos: V(0.6, 1.6, 5.0), pos2: V(1.2, 1.55, 4.2), look: V(0.1, 1.45, 5.05), look2: head(hopper), mm: 35, dur: 3.6, ap: 0.3 });
       L.cardOff();
       // 挪开咖啡杯（霍普伸手推开）
-      //   手扶着杯子推过去（原来是挥手动作，杯子自己滑走）
-      const ch = hopper.reach('auto', () => { const p = S.coffee.getWorldPosition(V()); const d = V(hopper.pos.x - p.x, 0, hopper.pos.z - p.z).normalize(); return p.addScaledVector(d, 0.08).add(V(0, 0.06, 0)); }, { dur: 0.35, lean: 0.5, aim: () => S.coffee.getWorldPosition(V()).add(V(0, 0.04, 0)) });
+      //   给这只手一个近景：桌子侧面、杯子和霍普的手都在画面里（原来这时还停在开场的远景上，屋里一片黑，看不见推杯子）
+      //   机位在桌子西侧偏高、50 mm，避开杯子后面那盏台灯（3.6, 1.2, 2.45；第一版机位在台灯旁边，整个画面是灯罩的光）
+      await L.shot({ pos: V(2.5, 1.55, 1.75), look: V(3.4, 0.86, 2.15), mm: 50, dur: 0.1, ap: 0.5 });
+      //   手扶着杯子推过去（原来是挥手动作，杯子自己滑走）；抓握点落在杯身靠他这一侧（grasp），手指包住杯子
+      const ch = hopper.reach('auto', () => { const p = S.coffee.getWorldPosition(V()); const d = V(hopper.pos.x - p.x, 0, hopper.pos.z - p.z).normalize(); return p.addScaledVector(d, 0.022).add(V(0, 0.01, 0)); }, { dur: 0.35, lean: 0.5, aim: () => S.coffee.getWorldPosition(V()).add(V(0, 0.0, 0)), grip: 0.5, grasp: true });
       await L.wait(0.35);
       await L.tween(0.6, k => { S.coffee.position.x = lerp(3.3, 3.62, k); });
       hopper.reach(ch, null, { dur: 0.45 });
       await L.shot({ pos: off(mike, 0.4, 0.1, -0.6), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
       await L.say('霍普', '从转弯那个地方说。你是看见他进去了，还是他告诉你要进去？');
-      await L.shot({ pos: off(hopper, -0.35, -0.05, 0.6), look: head(mike), mm: 55, dur: 0.1, ap: 0.5 });
+      // 霍普站着、麦克坐着：机位从霍普肩膀外侧低一点看下去（原来贴着霍普的背，他的肩膀占了半个画面）
+      await L.shot(ots2(L, hopper, mike, { side: -0.42, up: -0.12, mm: 55 }));
       await L.say('麦克', '看见了。他过白牌以后才踩的踏板。');
-      await L.shot({ pos: off(hopper, 0.4, -0.05, 0.5), look: head(joyce), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot(ots2(L, hopper, joyce, { side: 0.4, up: 0.08 }));
       await L.say('乔伊斯', '我家没开过门。他也没给任何人打过电话。');
       await L.shot({ pos: off(joyce, -0.4, 0, -0.5), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
       await L.say('霍普', '后面这句先写“没有已知通话”。有件事说得准，就先把那件事写准。');
@@ -823,9 +974,10 @@ function levelM03(api) {
     W.mapped = true;
     letGo();
     await L.cine(async () => {
-      await L.shot({ pos: V(9.0, 1.8, 5.2), look: V(7.6, 0.9, 3.8), mm: 32, dur: 0.1, ap: 0.3 });
+      // 值班副手说话拍她的脸（原来固定机位在她身后，整个画面是她的后脑勺）
+      await L.shot(ots2(L, hopper, deputy, { side: 0.36, mm: 45 }));
       await L.say('值班副手', '先往同学家问？会不会跟人吵了架，临时不想回去？');
-      await L.shot({ pos: off(deputy, -0.4, 0, 0.5), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
+      await L.shot(ots2(L, deputy, hopper, { side: -0.36 }));
       await L.say('霍普', '你照样去问。林道我现在去。有孩子会出走，也有孩子连一段路都没走完。');
     });
     deputy.play('radio', { fade: 0.6 });
@@ -839,7 +991,7 @@ function levelM03(api) {
     L.addInteract({ pos: () => S.ledger.getWorldPosition(V()), r: 1.8, cone: 1.4, label: '口供册', on: () => !W.checked, use: async () => {
       const p = S.ledger.getWorldPosition(V()); hopper.face(p.x, p.z); await L.wait(0.25);
       const near = Math.hypot(p.x - hopper.pos.x, p.z - hopper.pos.z) < 0.95;
-      const lh = near ? hopper.reach('auto', () => { const q = S.ledger.getWorldPosition(V()); const d = V(hopper.pos.x - q.x, 0, hopper.pos.z - q.z).normalize(); return q.addScaledVector(d, 0.1).add(V(0, 0.07, 0)); }, { dur: 0.45, lean: 0.45, keepRot: 0.3 }) : false;
+      const lh = near ? hopper.reach('auto', () => { const q = S.ledger.getWorldPosition(V()); const d = V(hopper.pos.x - q.x, 0, hopper.pos.z - q.z).normalize(); return q.addScaledVector(d, 0.1).add(V(0, 0.07, 0)); }, { dur: 0.45, lean: 0.45, keepRot: 0.3, grip: 0.15 }) : false;
       await L.wait(0.75); W.checked = 'open';
       if (lh) L.wait(0.3).then(() => hopper.reach(lh, null, { dur: 0.5 })).catch(() => {});
     } });
@@ -851,12 +1003,15 @@ function levelM03(api) {
     W.checked = true;
     await L.cine(async () => {
       au().ev.tap(0.6);
-      await L.shot({ pos: off(hopper, 0.35, 0.05, 0.5), look: head(mike), mm: 55, dur: 0.1, ap: 0.6 });
+      // 按两人当时的位置拍（霍普是玩家走过去的，原来的世界坐标偏移让机位落进他背里，画面只有一块后背）
+      await L.shot(ots2(L, hopper, mike, { side: -0.38, up: 0.06, mm: 55, ap: 0.6 }));   // 机位高过桌上的台灯（低机位时台灯的光晕挡掉画面左边三分之一）
       await L.say('麦克', '他车铃有胶带。黄的。他缠了好几圈，因为车铃一直响。');
-      await L.shot({ pos: off(mike, 0.4, 0.1, -0.55), look: head(hopper), mm: 55, dur: 0.1, ap: 0.6 });
+      await L.shot(ots2(L, mike, hopper, { side: 0.4, mm: 55, ap: 0.6 }));
       await L.say('霍普', '好。我要是看见这个颜色，会打电话。');
       // （原来这里叠了一个挥手的举手动作，和台词对不上；说话的手势交给 motion-life 按台词自动做）
+      await L.shot(ots2(L, hopper, joyce, { side: 0.4, up: -0.08, ap: 0.6 }));
       await L.say('乔伊斯', '打我家里。留一个电话给他。');
+      await L.shot(ots2(L, joyce, hopper, { side: -0.4, ap: 0.6 }));
       await L.say('霍普', '你回去守。我找得到你，威尔也找得到你。');
     });
   }
@@ -918,7 +1073,7 @@ function levelM04(api, from) {
     },
     debug: () => ({ W, torch: !!L.torchOn }),
   };
-  L = createLevel(api, cfg); addCss(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
   const { state } = api, S = L.S, au = L.au;
   const hopper = L.actor('hopper', { player: true, name: '霍普' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper };
@@ -977,7 +1132,8 @@ function levelM04(api, from) {
       // 车内低位，沿雨刮节拍向外拉开
       L.engineGain = 0.18; L.engineSpeed = 0.5;
       // 车头前低位：隔着雨刮和挡风玻璃看驾驶座，慢慢拉开到路肩那片倒伏的野草
-      await L.shot({ pos: () => car.localToWorld(MV(car, -0.9, 1.15, 3.6)), pos2: () => car.localToWorld(MV(car, -2.6, 1.3, 4.6)), look: () => car.localToWorld(MV(car, -0.35, 1.45, 0.2)), look2: () => car.localToWorld(MV(car, 1.5, 0.4, 9)), mm: 40, mm2: 30, dur: 4.2, focus: 3.2, ap: 0.6, ap2: 0.2 });
+      //   拉开的终点抬到 2.3 m、往车边收 1 m：原来终点 1.3 m 高、落在路肩的灌木里，值班副手那句无线电整句画面是一团糊掉的叶子
+      await L.shot({ pos: () => car.localToWorld(MV(car, -0.9, 1.15, 3.6)), pos2: () => car.localToWorld(MV(car, -1.6, 2.3, 4.4)), look: () => car.localToWorld(MV(car, -0.35, 1.45, 0.2)), look2: () => car.localToWorld(MV(car, 1.5, 0.4, 9)), mm: 40, mm2: 30, dur: 4.2, focus: 3.2, ap: 0.6, ap2: 0.2 });
       L.cardOff();
       await L.say('值班副手（无线电）', '屋前屋后都问过了。没有人见到孩子。');
       L.engineGain = 0;
@@ -1109,7 +1265,16 @@ function levelM04(api, from) {
     L.__markT = () => V(T.carAt.x + 2.2, 0, T.carAt.z + 1.5); await L.until(() => Math.hypot(hopper.pos.x - T.carAt.x, hopper.pos.z - T.carAt.z) < 4.5); L.__markT = null;
     L.canMove = false;
     await L.cine(async () => {
-      await L.shot({ pos: V(T.carAt.x + 2.6, 1.2, T.carAt.z + 3.2), look: V(T.carAt.x - 0.4, 1.0, T.carAt.z + 1.6), mm: 32, dur: 2.2, ap: 0.3 });
+      // 机位按霍普走到的位置算：在他和车之间、偏一侧 1.1 m，拍他朝车走过来的 3/4 正脸；两侧里挑离车身（2.1 × 4.8 m 的箱子）远的那一侧。
+      //   上一版放在他侧前方 2.5 m，常常落到车尾后面，车斗挡掉他大半个人；再早的固定机位只拍到手电光晕。
+      //   手电放下（他到车边了，要上车打电话），光束不再正对镜头
+      L.torchOn = false; hopper.overlay(null); hopper.face(T.carAt.x, T.carAt.z);
+      const hp = hopper.pos.clone(), cc = V(T.carAt.x, 0, T.carAt.z), dd = hp.clone().sub(cc).setY(0), dist = dd.length() || 1; dd.divideScalar(dist);
+      const sd = V(-dd.z, 0, dd.x), boxD = p => Math.hypot(Math.max(0, Math.abs(p.x - cc.x) - 1.05), Math.max(0, Math.abs(p.z - cc.z) - 2.4));
+      const cand = [1, -1].map(s => hp.clone().addScaledVector(dd, -Math.min(1.4, Math.max(0.3, dist - 2.0))).addScaledVector(sd, 1.1 * s));
+      const cpos = boxD(cand[0]) >= boxD(cand[1]) ? cand[0] : cand[1];
+      cpos.y = ty(cpos.x, cpos.z) + 1.5;
+      await L.shot({ pos: cpos, look: () => hopper.head(V()).add(V(0, -0.05, 0)), mm: 35, dur: 2.2, ap: 0.3 });
       au().ev.radio(); hopper.play('radio', { fade: 0.6 });
       await L.say('霍普', '先给拜尔斯家回个电话。让她知道我们在找，还没找到威尔。');
       await L.say('值班副手', '你还要出队？');
