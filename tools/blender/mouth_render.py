@@ -8,7 +8,6 @@ bpy.ops.import_scene.gltf(filepath=a[0])
 sc = bpy.context.scene
 for o in list(sc.objects):
     if o.type == 'MESH' and o.name.startswith('Icosphere'): bpy.data.objects.remove(o)
-head = next(o for o in sc.objects if o.type == 'MESH' and any(m and m.name.endswith('_Skin') for m in o.data.materials))
 teeth = [o for o in sc.objects if o.type == 'MESH' and any(m and m.name.endswith('_Teeth') for m in o.data.materials)]
 keyed = [o for o in sc.objects if o.type == 'MESH' and o.data.shape_keys]
 print('KEYED', [(o.name, [k.name for k in o.data.shape_keys.key_blocks]) for o in keyed])
