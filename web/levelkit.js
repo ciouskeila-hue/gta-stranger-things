@@ -177,7 +177,7 @@ export function createLevel(api, cfg) {
     post.uniforms.uFocus.value = fd; post.uniforms.uAperture.value = lerp(s.ap || 0, s.ap2, e);
   }
   async function cine(fn) {
-    L.inCine = true; const was = L.canMove; L.canMove = false; letterbox(true); hint(''); L.camMode = 'cine'; el.act.style.opacity = '0';
+    L.inCine = true; const was = L.canMove; L.canMove = false; letterbox(true); hint(''); L.camMode = 'cine'; el.act.style.opacity = '0'; el.toast.style.opacity = '0'; el.toast.textContent = ''; clearTimeout(toast._t);   // 可玩时弹的提示（清空文字：只把透明度设成 0 会有 0.6 s 淡出，过场第一个镜头还看得见）（如「怪物 · 弱点：火」）不要带进过场
     try { await fn(); } finally { L.inCine = false; L.skipping = false; letterbox(false); hideSub(); }
   }
   Object.assign(L, { shot, cine, applyShot });

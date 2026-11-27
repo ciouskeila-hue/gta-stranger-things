@@ -742,11 +742,20 @@ export function buildTown(renderer, opt = {}) {
   // 红骰（d20，磕掉半角）、白骰（d6）、棋子、纸门
   const d20 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014, 0), new THREE.MeshStandardMaterial({ color: 0xb01818, roughness: 0.25, metalness: 0.05, flatShading: true })); d20.position.set(0.38, 0.757, 0.3); table.add(d20);
   const d6 = new THREE.Mesh(roundedBox(0.016, 0.016, 0.016, 0.003), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.3 })); d6.position.set(0.44, 0.75, 0.26); table.add(d6);
-  const figM = new THREE.MeshStandardMaterial({ color: 0x8a8a90, roughness: 0.5, metalness: 0.4 });
-  const willFig = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.035, 8), figM); willFig.position.set(0.06, 0.758, 0.04); table.add(willFig);
-  // 三个玩家的棋子（威尔 / 卢卡斯 / 达斯汀）；城主没有棋子。mikeFig 留着当卢卡斯的（旧代码引用这个名字）
-  const mikeFig = willFig.clone(); mikeFig.position.set(-0.02, 0.758, 0.09); table.add(mikeFig);
-  const dustinFig = willFig.clone(); dustinFig.position.set(0.12, 0.758, 0.1); table.add(dustinFig);
+  // 三个玩家的手涂小人（威尔 = 法师蓝袍、卢卡斯 = 骑士灰甲、达斯汀 = 矮人棕衣）：黑底座 + 上色的身子 + 肉色的头
+  //   原来是三根一样的灰色圆柱，拍出来像跳棋棋子，看不出是 D&D 的人物模型。城主没有小人。mikeFig 留着当卢卡斯的（旧代码引用这个名字）
+  const miniBase = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 0.6 }), miniSkin = new THREE.MeshStandardMaterial({ color: 0xd8a882, roughness: 0.6 });
+  const mini = (robe, trim) => {
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: robe, roughness: 0.55 });
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 12), miniBase); b.position.y = 0.002; g.add(b);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.009, 0.022, 10), m); body.position.y = 0.015; g.add(body);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), miniSkin); hd.position.y = 0.031; g.add(hd);
+    if (trim) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.04, 5), new THREE.MeshStandardMaterial({ color: trim, roughness: 0.4, metalness: 0.5 })); t.position.set(0.008, 0.022, 0); g.add(t); }
+    return g;
+  };
+  const willFig = mini(0x2a3c8a, 0x8a6a3a); willFig.position.set(0.06, 0.758, 0.04); table.add(willFig);   // 法杖
+  const mikeFig = mini(0x7c8288, 0xc8ccd0); mikeFig.position.set(-0.02, 0.758, 0.09); table.add(mikeFig);   // 剑
+  const dustinFig = mini(0x6a4422, 0x9a9a9a); dustinFig.position.set(0.12, 0.758, 0.1); table.add(dustinFig);   // 斧柄
   // 怪物棋子：比玩家棋子高一倍、黑红色、两条细长胳膊；开场藏在屏风后面，城主“啪”地拍到地图上
   const monsterFig = new THREE.Group();
   { const mm = new THREE.MeshStandardMaterial({ color: 0x2a1010, roughness: 0.45, metalness: 0.2 });
@@ -757,10 +766,12 @@ export function buildTown(renderer, opt = {}) {
   // 角色卡（每个玩家面前一张）+ 城主笔记（屏风后面，可以翻开）
   const sheetT = signTexture([{ text: 'CHARACTER', font: 'bold 22px serif' }, { text: '— — — —', font: '18px serif' }, { text: 'HP  STR  DEX', font: '16px serif' }], { w: 128, h: 170, bg: '#efe6cf', fg: '#3a2a1a', border: '#8a7a5a' });
   const sheets = [];
+  //   贴图上边朝向桌子中间，坐着的人看是正的（原来三张都转反了，威尔看自己的卡是倒着的）
   for (const [x, z, r] of [[0.06, -0.38, 0.15], [-0.56, 0.02, Math.PI / 2 - 0.1], [0.5, 0.08, -Math.PI / 2 + 0.2]]) {
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.2), new THREE.MeshStandardMaterial({ map: sheetT, roughness: 0.9 })); sh.rotation.set(-Math.PI / 2, 0, r); sh.position.set(x, 0.7395, z); table.add(sh); sheets.push(sh);
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.2), new THREE.MeshStandardMaterial({ map: sheetT, roughness: 0.9 })); sh.rotation.set(-Math.PI / 2, 0, r + Math.PI); sh.position.set(x, 0.7395, z); table.add(sh); sheets.push(sh);
   }
-  const notesT = signTexture([{ text: 'MONSTER', font: 'bold 24px serif' }, { text: 'weak: FIRE', font: 'italic 18px serif' }, { text: 'AC 15  HP ??', font: '16px serif' }], { w: 160, h: 200, bg: '#e8dcc0', fg: '#4a1a10', border: '#6a4a2a' });
+  // 1983 年的 D&D（Basic / Expert）护甲等级是越小越难打（AC 2），没有 AC 15 这种写法；HD = 生命骰
+  const notesT = signTexture([{ text: 'MONSTER', font: 'bold 24px serif' }, { text: 'weak: FIRE', font: 'italic 18px serif' }, { text: 'AC 2   HD 9*', font: '16px serif' }], { w: 160, h: 200, bg: '#e8dcc0', fg: '#4a1a10', border: '#6a4a2a' });
   const dmNotes = new THREE.Group(); dmNotes.position.set(0.0, 0.7395, 0.6); table.add(dmNotes);
   const notesCover = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.22), new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.8, side: THREE.DoubleSide })); notesCover.rotation.x = -Math.PI / 2; notesCover.position.y = 0.006; dmNotes.add(notesCover);
   const notesPage = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.21), new THREE.MeshStandardMaterial({ map: notesT, roughness: 0.9 })); notesPage.rotation.x = -Math.PI / 2; dmNotes.add(notesPage);
