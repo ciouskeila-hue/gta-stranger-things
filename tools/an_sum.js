@@ -12,4 +12,5 @@ for (const i of a.issues || []) {
 for (const [k, v] of Object.entries(g).sort((x, y) => y[1].sec - x[1].sec))
   console.log(k.padEnd(22), 'x' + v.n, v.sec.toFixed(1) + 's', 'max', v.max.toFixed(2), '|', [...v.clips].slice(0, 5).join(','), '|', [...v.phases].join(','), '| t', v.at.join(' '));
 console.log('CLIPS', JSON.stringify(a.clips).slice(0, 1500));
+if (a.talk) console.log('TALK(deg/s)', a.talk.map(x => x.join(':')).join(' '));
 console.log('NOTES', JSON.stringify(r.notes.filter(n => !n.anim)).slice(0, 800));

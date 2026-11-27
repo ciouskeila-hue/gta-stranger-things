@@ -35,6 +35,20 @@ module.exports = async T => {
       for (const [m, i] of s) { v.fromBufferAttribute(m.geometry.attributes.position, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); if (v.y < lo) { lo = v.y; lx = v.x; lz = v.z; } }
       return lo - gY(lx, lz, def); };
     const qAng = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * 57.3;
+    // 对白钩子：记下谁在说、说多久；说完按头每秒转过的角度判「说话僵住」（< 3°/s）
+    AN.talk = [];
+    const say0 = L.say;
+    L.say = async function (who, text, extra) {
+      const sp = who && L.speakers && L.speakers[String(who).replace(/（.*）/, '')];
+      const dur = Math.max(1.4, [...String(text)].length * 0.16) + 0.4 + (extra || 0), t0 = performance.now();
+      const S = AN.spk = { a: sp && sp.bones && sp.root && sp.root.visible ? sp : null, t0, t1: t0 + dur * 1000, path: 0, arm: 0, n: 0 };
+      try { return await say0.apply(this, arguments); } finally {
+        if (S.a && S.n > 15) { const per = S.path / (S.n / 10), arm = S.arm / (S.n / 10) * 100; AN.talk.push([S.a.name, +per.toFixed(1), +arm.toFixed(1)]);
+          if (per < 3) add('说话僵住', S.a, { v: +per.toFixed(1), info: String(text).slice(0, 10) });
+          else if (arm < 1.5) add('说话时手不动', S.a, { v: +arm.toFixed(1), info: String(text).slice(0, 10) }); }
+        if (AN.spk === S) AN.spk = null;
+      }
+    };
     setInterval(() => { try {
       const now = performance.now(), dt = (now - AN.last) / 1000; AN.last = now; AN.n++;
       if (!L.active) return;
@@ -51,7 +65,7 @@ module.exports = async T => {
         if (a.mounted) { AN.prev.delete(a); AN.clips[a.name + ':(bike)'] = (AN.clips[a.name + ':(bike)'] || 0) + 1; continue; }
         let p = a.root; let vis = true; while (p) { if (!p.visible) vis = false; p = p.parent; } if (!vis) continue;
         const B = a.bones, v = () => new C();
-        const M = a.motion || {}, pl = M.playing; const clip = (pl && (pl.id || pl.name || (pl.def && pl.def.id))) || ((a.speed || 0) > 0.2 ? 'loco' : 'idle');
+        const M = a.motion || {}, pl = M.playing; const clip = (pl && (typeof pl === 'string' ? pl : (pl.id || pl.name || (pl.def && pl.def.id)))) || ((a.speed || 0) > 0.2 ? 'loco' : 'idle');
         AN.clips[a.name + ':' + clip] = (AN.clips[a.name + ':' + clip] || 0) + 1;
         const rp = a.root.getWorldPosition(v()), gy = rp.y - (a.yOff || 0);
         const pv = AN.prev.get(a) || {};
@@ -71,6 +85,16 @@ module.exports = async T => {
         // 位移（按真实采样间隔）
         const d = Math.hypot(rp.x - pv.rp.x, rp.z - pv.rp.z), sp = d / dt;
         const walking = /walk|run|step|jog|turn|strafe|creep|stride/i.test(clip) || (a.speed > 0.2);
+        // 脚底打滑（v3）：不在走路时，贴地的脚（踝骨离地 < 0.14 m）在地上平移 > 0.3 m/s（起身 / 坐下 / 单次动作时人被挪动、脚跟着滑）
+        for (const fk of ['footL', 'footR']) {
+          const fb = B[fk]; if (!fb) continue;
+          const fp = W(fb, v()), fy = fp.y - gY(fp.x, fp.z, gy), pf = pv.feet && pv.feet[fk];
+          (AN.prev.get(a).feet || (AN.prev.get(a).feet = {}))[fk] = { p: fp, y: fy };
+          if (pf && !walking && !cut && !tpd && fy < 0.14 && pf.y < 0.14 && !/car|drive|ride|bike/i.test(clip)) {
+            const fs = Math.hypot(fp.x - pf.p.x, fp.z - pf.p.z) / dt;
+            if (fs > (clip === 'idle' ? 0.3 : 0.15)) add('脚底打滑', a, { v: fs, clip, info: fk });
+          }
+        }
         const where = [pv.rp.x, pv.rp.z, rp.x, rp.z].map(x => +x.toFixed(1)).join(',');
         if (d > 1.0 || (d > 0.035 && !walking && !/car|drive|ride|bike/i.test(clip) && sp > 0.35)) {
           const kind = d > 1.0 ? '瞬移' : '滑步';
@@ -93,6 +117,21 @@ module.exports = async T => {
         }
         // 头相对胸：低头超过 75° 或后仰反折
         if (B.head && B.chest) { const h = W(B.head, v()).sub(W(B.chest, v())); const up = h.y / (h.length() || 1); if (up < 0.25) add('头颈反折', a, { v: up, clip }); }
+        // 对白（v3）：说话开始 1 s 后，7 m 内看得见的人的脸要朝着说话人（> 40° 记「不看说话人」）；说话人自己记头的活动量
+        const SP = AN.spk;
+        if (SP && L.inCine && now - SP.t0 > 1000 && now < SP.t1 && M.life && M.life.headDir) {
+          const hp = W(B.head, v());
+          if (SP.a === a) {
+            const hq = B.head.getWorldQuaternion(new (B.head.quaternion.constructor)());
+            if (SP.hq) SP.path += qAng(hq, SP.hq); SP.hq = hq; SP.n++;
+            if (B.chest) { const rel = ['forearmL', 'forearmR'].map(k => B[k] ? W(B[k], v()).sub(W(B.chest, v())) : null);
+              if (SP.rel) rel.forEach((r, i) => { if (r && SP.rel[i]) SP.arm += r.distanceTo(SP.rel[i]); }); SP.rel = rel; }
+          } else if (SP.a && SP.a.head && a.ok !== false && rp.distanceTo(SP.a.root.position) < 7) {
+            const to = SP.a.head(v()).sub(hp); const hd = M.life.headDir(v());
+            const ang = Math.acos(Math.max(-1, Math.min(1, to.normalize().dot(hd.normalize())))) * 57.3;
+            if (ang > 40) add('不看说话人', a, { v: ang, clip, info: SP.a.name });
+          }
+        }
       }
     } catch (e) { AN.err = e.message; } }, 100);
     return 1;
@@ -103,5 +142,5 @@ module.exports = async T => {
   let last = Date.now(), k = 0;
   T.sleep = async ms => { await sleep0(ms); if (Date.now() - last > 4000 && k < 80) { last = Date.now(); await T.shot(String(++k).padStart(2, '0')).catch(() => {}); } };
   try { await autoplay(T); } catch (e) { T.note({ apErr: String(e).slice(0, 200) }); }
-  T.note({ anim: await T.ev(`(() => { const A = window.__AN; return { samples: A.n, stalls: A.stalls, faded: A.faded, cuts: A.cuts, err: A.err, soles: [...A.sole].map(([a, s]) => a.name + ':' + (s ? s.length : 0)), clips: A.clips, issues: A.issues }; })()`) });
+  T.note({ anim: await T.ev(`(() => { const A = window.__AN; return { samples: A.n, stalls: A.stalls, faded: A.faded, cuts: A.cuts, err: A.err, soles: [...A.sole].map(([a, s]) => a.name + ':' + (s ? s.length : 0)), clips: A.clips, talk: A.talk, issues: A.issues }; })()`) });
 };

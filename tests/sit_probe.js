@@ -41,14 +41,21 @@ module.exports = async T => {
           if (!best) continue; const depth = _v.copy(best.v).sub(p).dot(best.n);
           if (depth > 0.006) { const k = o.tag + ':' + best.part; res.rev[k] = (res.rev[k] || 0) + 1; if (res.worst.length < 6 || depth > res.worst[res.worst.length - 1].d) { res.worst.push({ k, d: +depth.toFixed(3) }); res.worst.sort((q, r) => r.d - q.d); res.worst.length = Math.min(6, res.worst.length); } } } }
       // 关键骨在自己椅子局部坐标里的位置
-      const ci = name === '麦克' ? 0 : 1, ch = L.S.chairs[ci]; ch.updateMatrixWorld(true);
+      const ci = { '麦克': 0, '威尔': 1, '卢卡斯': 2, '达斯汀': 3 }[name] ?? 0, ch = L.S.chairs[ci]; ch.updateMatrixWorld(true);
       const loc = n => { const b = a.findBone && a.findBone(n); return b ? ch.worldToLocal(b.getWorldPosition(V())).toArray().map(v => +v.toFixed(3)) : null; };
       res.bones = { hips: loc('Hips'), thighL: loc('LeftUpLeg'), kneeL: loc('LeftLeg'), footL: loc('LeftFoot'), toeL: loc('LeftToeBase'), kneeR: loc('RightLeg'), footR: loc('RightFoot'), handL: loc('LeftHand'), handR: loc('RightHand'), head: loc('Head') };
+      // 屁股 / 大腿离椅面：椅面范围（椅子局部 |x| < 0.2、|z| < 0.19）里躯干 / 大腿顶点的最低点 − 椅面上沿 0.465（负数 = 陷进椅面）
+      { const inv = ch.matrixWorld.clone().invert(); let lo = 9; for (const x of verts) if (x.part === 'thigh' || x.part === 'torso') { _v.copy(x.v).applyMatrix4(inv); if (Math.abs(_v.x) < 0.2 && Math.abs(_v.z) < 0.19 && _v.y < lo) lo = _v.y; } res.seatGap = +(lo - 0.465).toFixed(3); }
+      // 鞋底离地：脚部顶点按离哪只脚骨近分左右，取最低点 − 地面（地面 = 根节点高度 − yOff）
+      { const g = a.root.position.y - (a.yOff || 0), fl = a.findBone && a.findBone('LeftFoot'), fr = a.findBone && a.findBone('RightFoot');
+        if (fl && fr) { const pl = fl.getWorldPosition(V()), pr = fr.getWorldPosition(V()), lo = [9, 9];
+          for (const x of verts) if (x.part === 'foot') { const k = x.v.distanceToSquared(pl) < x.v.distanceToSquared(pr) ? 0 : 1; if (x.v.y < lo[k]) lo[k] = x.v.y; }
+          res.sole = lo.map(y => +(y - g).toFixed(3)); } }
       res.nv = verts.length; return res; };
     return 1; })()`);
   const all = [];
   for (let i = 0; i < 5; i++) {
-    const r = await T.ev(`({ mike: window.__SIT('麦克'), will: window.__SIT('威尔') })`).catch(e => ({ err: String(e).slice(0, 300) }));
+    const r = await T.ev(`({ mike: window.__SIT('麦克'), will: window.__SIT('威尔'), lucas: window.__SIT('卢卡斯'), dustin: window.__SIT('达斯汀') })`).catch(e => ({ err: String(e).slice(0, 300) }));
     all.push(r); await T.sleep(700);
   }
   T.note({ sit: all });
