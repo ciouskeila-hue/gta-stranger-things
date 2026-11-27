@@ -69,6 +69,10 @@ export const BODY_POSES = [
   // 被念力举着时撑不住掉下来：瘫坐在地上（telekinesis_collapse_v1 第 60 帧之后）
   { id: 'slump',    url: 'motions/telekinesis_collapse_v1/motion-only.glb', loop: [60, 144] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false }));
+// 站着做的单次动作：播的时候脚由程序化层钉在地上（锁脚 + 待机踏步），身子转向 / 被挪动时脚不在地上滑
+//   （原来动作期间腿 IK 整个关掉：乔伊斯拿着电话转身、霍普开门、麦克敲门时脚底在地上平移 1–2.5 m/s）
+//   搜地面（search）是跪 / 蹲在地上的动作，不锁（锁了以后跪姿的脚尖被按在地面高度上，m04 脚穿地从 0.9 s 变成 4 s）
+const PLANT_ACTS = new Set(['wave', 'knock', 'photo', 'pickup', 'radio', 'push', 'fear', 'opendoor']);
 // 说话手势（只取上半身，不含头颈——头交给“看向”）：hand = 用哪只手（r / l / b 双手），
 // kind = 语气（calm 平静 / beat 打拍子 / explain 解释 / open 摊手递出 / shrug 耸肩 / point 指）
 // talk_* 是用 Uthana text-to-motion-3.0-lite 生成的 5 秒素材（站着说话的手势，素材库里原来没有）
@@ -755,6 +759,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   } catch (err) { console.warn('motion life failed', err); life = null; }
   const lifeSt = { speed: 0, w, phase: 0, aw: 0, ovW: 0 };
   let seatLift = 0;   // 坐姿抬高（米）：椅子比素材的椅子高时，胯抬起来、脚 IK 钉在地上（motion-life）
+  let fromSit = false;
   let startFoot = Math.random() < 0.5, strideK = 1;
   return {
     mixer, info: { ...R.info, walk: { speed: R.walk.speed * scale, dur: R.walk.dur, footSpeed: (R.walk.footSpeed || 0) * scale }, run: { speed: R.run.speed * scale, dur: R.run.dur, footSpeed: (R.run.footSpeed || 0) * scale } },
@@ -808,6 +813,8 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
         if (aw > 0.02 && !opts.instant) { prev = cur; prevW = aw; aw = 0; } else { cur.stop(); }
       }
       if (prev === one[id]) { prev = null; prevW = 0; }
+      // 从坐姿起身：坐姿抬高（seatLift）跟着起身动作的前半段慢慢放掉（原来一起身就按 0.3 s 放掉，起身头几帧胯陷进椅面）
+      fromSit = id === 'stand_up' && curId === 'sit';
       cur = one[id]; curId = id; curT = 0; leaving = false; holdCur = !!opts.hold;
       fadeIn = opts.fade ? 2.5 / opts.fade : 9;
       if (opts.instant) { aw = 1; if (prev) { prev.stop(); prev = null; prevW = 0; } }
@@ -888,6 +895,13 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       mixer.update(dt);
       lifeSt.speed = s; lifeSt.phase = phase; lifeSt.aw = aw; lifeSt.ovW = ovW;
       lifeSt.seatW = curId === 'sit' && !leaving ? aw : 0; lifeSt.seatLift = seatLift;
+      // 起身：前 55% 里抬高量按动作进度放掉；脚钉在起身前的位置（standing），身体从脚上方站起来，不在地上蹭
+      const sp = curId === 'stand_up' && R.stand_up ? curT / R.stand_up.dur : 1;
+      lifeSt.liftW = curId === 'sit' ? (leaving ? 0 : aw) : fromSit && curId === 'stand_up' ? Math.min(1, aw + prevW) * (1 - smooth(0.12, 0.55, sp)) : 0;
+      lifeSt.standing = leaving ? 0 : curId === 'stand_up' ? 1 : PLANT_ACTS.has(curId) ? 2 : 0;
+      // 单次动作 / 坐姿正在淡出（回到站立待机）：程序化层把脚先钉在动作结束时的位置，再按待机踏步收回来
+      //   （原来动作和待机两个姿势的脚位置直接混过去，起身、捡完东西那 0.3 s 脚在地上滑 10 cm 左右）
+      lifeSt.fading = leaving && aw > 0.02 ? 1 : 0;
       if (life) life.layers(dt, lifeSt);
       ovW += (ovTarget - ovW) * Math.min(1, dt * (ovTarget > ovW ? 7 : ovNext ? 9 : 5));
       if (ovNext && ovW < 0.04) {
