@@ -10,6 +10,7 @@ import { createPost } from './prologue-post.js';
 import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
 import { warmShaders } from './shader-warm.js';
+import { makeMouth } from './lipsync.js';
 
 const DEG = Math.PI / 180;
 export const fovOf = mm => 2 * Math.atan(12 / mm) / DEG;
@@ -115,11 +116,14 @@ export function createLevel(api, cfg) {
   async function say(who, text, extra = 0) {
     showSub(who, text);
     const a = who && L.speakers && L.speakers[who.replace(/（.*）/, '')];
+    // 口型：上一句没说完就被按掉的人先闭嘴，再让这一句的人开口（lipsync.js）
+    for (const c of L.cast) if (c.mouth && c !== a) c.mouth.stop();
+    if (a && a.mouth && !L.skipping) a.mouth.speak(text, lineDur(text, extra));
     if (a && a.talk) a.talk(lineDur(text, extra), text);
     if (a) converse(a, lineDur(text, extra));
     if (cfg.voice) cfg.voice(who, text);
     if (!L.skipping) await new Promise((res, rej) => { subAdvance = res; L.timers.push({ t: lineDur(text, extra), res, rej, ep: L.epoch }); });
-    subAdvance = null; hideSub();
+    subAdvance = null; hideSub(); if (a && a.mouth) a.mouth.stop();
   }
   // 对话的身体语言：说话的人看着对方（上一个说话的人优先，否则最近的人），
   // 旁边的人看向说话的人、偶尔点头、换重心（hero-motion / motion-life 里实现）
@@ -141,7 +145,12 @@ export function createLevel(api, cfg) {
     L.lastSpeaker = a;
   }
   L.converse = converse;
-  function sayBg(who, text) { showSub(who, text); const ep = L.epoch; setTimeout(() => { if (L.epoch === ep) hideSub(); }, lineDur(text, 0.2) * 1000); }
+  function sayBg(who, text) {
+    showSub(who, text); const ep = L.epoch;
+    const a = who && L.speakers && L.speakers[who.replace(/（.*）/, '')];
+    if (a && a.mouth) a.mouth.speak(text, lineDur(text, 0.2));
+    setTimeout(() => { if (L.epoch === ep) hideSub(); }, lineDur(text, 0.2) * 1000);
+  }
   function flushAll(reason) { for (const list of [L.timers, L.conds, L.tweens]) { for (const x of list) x.rej(reason); list.length = 0; } }
   function flushResolve() {
     for (const x of L.timers) x.res(); L.timers.length = 0;
@@ -192,6 +201,7 @@ export function createLevel(api, cfg) {
       this.speed = 0; this.want = null; this.yawT = null; this.vis = true; this.talkT = 0; this.props = [];
       if (!s) return;
       this.model = s.model; this.bones = s.bones; this.root.add(s.model);
+      this.mouth = makeMouth(s.model);   // 有 jawOpen 形态键的模型才有（rpm_mouth.py 加的）
       s.model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       const src = api.scanCache.get(key);
       this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, armDamp: opts.armDamp, groundY: S.groundY ? groundY : null }) : null;
@@ -958,6 +968,7 @@ export function createLevel(api, cfg) {
     for (let i = L.conds.length - 1; i >= 0; i--) { const x = L.conds[i]; if (x.fn()) { L.conds.splice(i, 1); x.res(); } }
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(''); }
     for (const a of L.cast) if (a !== L.player && !a.mounted) a.update(dt);
+    for (const a of L.cast) if (a.mouth) a.mouth.update(dt);   // 主角、骑车的人也要动嘴
     for (const a of L.cast) if (a !== L.player && a.mounted && a.motion && a.vis) a.motion.update(dt, 0);
     for (const b of L.bikes) if (b !== L.myBike) { b.dt = dt; if (b.ai) b.ai(dt, b); bikePose(b); }
     if (L.mode === 'bike') updateBikePlayer(dt); else { if (L.myCar) updateCarPlayer(dt); if (L.mode !== 'car') updateWalk(dt); }

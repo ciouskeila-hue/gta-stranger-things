@@ -16,6 +16,11 @@ for o in ms:
     for m in o.data.materials:
         if m and m.name.startswith('Wolf3D_'): m.name = os.path.basename(os.path.dirname(a[0])).split('_')[0] + '_' + m.name[7:]
 print('RPM renamed bones', n, 'meshes', len(ms), [b.name for b in arm.data.bones][:6])
+# --mouth：给头加口型形态键（jawOpen / mouthWide / mouthRound），不动骨骼和权重（tools/blender/rpm_mouth.py）
+if '--mouth' in a:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import rpm_mouth
+    rpm_mouth.add(bpy.context.scene)
 for o in bpy.context.scene.objects: o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=a[1], export_format='GLB', use_selection=True, export_skins=True, export_animations=False, export_morph=True,
                           export_image_format='AUTO', export_yup=True, export_apply=False)
