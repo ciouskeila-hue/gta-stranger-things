@@ -531,9 +531,9 @@ function levelM33d(api) {
   const steve = L.actor('mike', { name: '史蒂夫' }); if (steve.ok) steve.root.scale.setScalar(1.1);
   const f1 = L.actor('claudia', { name: '朋友' });
   const callahan = L.actor('brenner', { name: '卡拉汉' }), powell = L.actor('brenner', { name: '鲍威尔' });
-  const hopper = L.actor('eric', { name: '霍普' }), joyce = L.actor('carla', { name: '乔伊斯' });
+  const hopper = L.actor('hopper', { name: '霍普' }), joyce = L.actor('joyce', { name: '乔伊斯' });
   const bull = L.actor('eric', { name: '巴勒帮成员' });
-  tint(steve, 0.85, 0xc8d0e0); tint(f1, 0.9, 0xd0a8b8); tint(callahan, 0.85, 0xb8a888); tint(powell, 0.8, 0xa8b898); tint(joyce, 0.95, 0xd8c8b8); tint(bull, 0.55, 0x5a4a3a);
+  tint(steve, 0.85, 0xc8d0e0); tint(f1, 0.9, 0xd0a8b8); tint(callahan, 0.85, 0xb8a888); tint(powell, 0.8, 0xa8b898);tint(bull, 0.55, 0x5a4a3a);
   L.setPlayer(nancy); L.speakers = { '南希': nancy, '乔纳森': jon, '霍普': hopper, '乔伊斯': joyce, '鲍威尔': powell, '卡拉汉': callahan, '史蒂夫': steve };
   const NR = armRig(nancy, 'r'), PR = armRig(powell, 'r');
   const mark = makeMarker(L);
@@ -968,10 +968,10 @@ function levelM34(api) {
   cfg.run = chain(L, K, api, CPS, [beatEvidence, beatTalk, beatPage, beatSign], 'm35', 'm34');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
-  const joyce = L.actor('carla', { name: '乔伊斯' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
+  const joyce = L.actor('joyce', { name: '乔伊斯' });
   const brenner = L.actor('brenner', { name: '布伦纳' });
-  tint(joyce, 0.95, 0xd8c8b8);
+
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '乔伊斯': joyce, '布伦纳': brenner };
   const HR = armRig(hopper, 'r'), BR = armRig(brenner, 'r');
   const mark = makeMarker(L);

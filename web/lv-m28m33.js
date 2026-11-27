@@ -90,7 +90,7 @@ function levelM28(api) {
   cfg.run = chain(L, K, api, CPS, [beatDesk, beatDrive, beatSeg2, beatSeg3, beatPark], 'm29', 'm28');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state, keys } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const disp = L.actor('claudia', { name: '调度' });
   tint(disp, 0.85, 0xa8b8d0);
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '调度': disp };
@@ -407,7 +407,7 @@ function levelM29(api) {
   cfg.run = chain(L, K, api, CPS, [beatField, beatMarks, beatHatch, beatStairs], 'm30', 'm29');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper };
   const HR = armRig(hopper, 'r');
   const mark = makeMarker(L);
@@ -614,7 +614,7 @@ function levelM30(api) {
   cfg.run = chain(L, K, api, CPS, [beatLadder, beatWatch, beatRetreat], 'm31', 'm30');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au, cam = api.camera;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper };
   const HR = armRig(hopper, 'r'), HL = armRig(hopper, 'l');
   const wound = forearmWrap(hopper, 0x5a0a0a, 0.045, 0.85); if (wound) wound.visible = false;
@@ -849,7 +849,7 @@ function levelM31(api) {
   cfg.run = chain(L, K, api, CPS, [beatMedic, beatPlan, beatCall, beatLeave], 'm32', 'm31');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const medic = L.actor('claudia', { name: '医护' });
   tint(medic, 1.0, 0xe8f0f0);
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '医护': medic };
@@ -1054,7 +1054,7 @@ function levelM32(api) {
   cfg.run = chain(L, K, api, CPS, [beatGate, beatFight, beatSeal2, beatDocs], 'm33', 'm32');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au, cam = api.camera;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const keeper = L.actor('claudia', { name: '值守员' });
   const county = L.actor('claudia', { name: '县方接应员' });
   tint(keeper, 0.95, 0xd8c8a8); tint(county, 0.9, 0xa8b0c0);
@@ -1391,7 +1391,7 @@ function levelM33(api) {
   cfg.run = chain(L, K, api, CPS, [beatDoor, beatTable, beatTalk, beatPorch], 'm33a', 'm33');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const holland = L.actor('brenner', { name: '霍兰德' });
   const nancy = L.actor('nancy', { name: '南希' });
   tint(holland, 0.9, 0xb89a78);

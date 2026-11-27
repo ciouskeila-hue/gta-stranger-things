@@ -1229,7 +1229,7 @@ function levelM18(api) {
   const B = { next: 'm19' }, beats = [];
   const L = mission(api, 'm18', CPS, B, beats, { cfg: { expoOut: 2.9, fillOut: 0.45, camOut: 2.7, walkSpeed: 1.45 } });
   const S = L.S, au = L.au, state = api.state;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const clerk = L.actor('carla', { name: '记录员' });
   const carA = L.actor('claudia', { name: '救援队员' }), carB = L.actor('eric', { name: '救援队员' });
   const reporter = L.actor('carla', { name: '记者' });
@@ -1506,9 +1506,9 @@ function levelM19(api) {
   const B = { next: 'm20' }, beats = [];
   const L = mission(api, 'm19', CPS, B, beats, { photoMax: FILM, photoMiss: '这张没拍到要的东西 — 靠近一点，把挂签 / 印字放在取景框中间（台灯要斜照）', cfg: { expoIn: 1.55, camIn: 1.8, walkSpeed: 1.4 } });
   const S = L.S, au = L.au, state = api.state;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const mort = L.actor('claudia', { name: '殡仪员' });
-  const joyce = L.actor('carla', { name: '乔伊斯' });
+  const joyce = L.actor('joyce', { name: '乔伊斯' });
   const mike = L.actor('mike', { armDamp: 0.45, name: '麦克' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '殡仪员': mort, '乔伊斯': joyce, '麦克': mike };
   const HR = armRig(hopper, 'r'), OR = armRig(mort, 'r'), OL = armRig(mort, 'l'), JR = armRig(joyce, 'r'), JL = armRig(joyce, 'l'), MR = armRig(mike, 'r');
@@ -1762,7 +1762,7 @@ function levelM20(api) {
   const B = { next: 'm21' }, beats = [];
   const L = mission(api, 'm20', CPS, B, beats, { cfg: { expoIn: 1.7, expoOut: 2.8, fillOut: 0.4, camOut: 2.6, camIn: 1.8, walkSpeed: 1.45, runSpeed: 3.8 } });
   const S = L.S, au = L.au, state = api.state, cam = api.camera;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const gk = [['eric', '保全队长'], ['claudia', '保全队员'], ['carla', '保全队员'], ['eric', '保全队员']];
   const guards = gk.map(([k, n]) => ({ a: L.actor(k, { name: n }), st: 'off', hits: 0, cd: 2, warn: 0, spot: V(), exit: V(), wave: 0, adv: 0 }));
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '保全队长': guards[0].a };

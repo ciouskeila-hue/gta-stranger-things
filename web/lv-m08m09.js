@@ -250,8 +250,8 @@ function levelM08(api) {
   L = createLevel(api, cfg); addCss(L); guardShots(L, api);
   L.tpCam = makeTpCam(L, api, cfg);
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
-  const joyce = L.actor('carla', { name: '乔伊斯' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
+  const joyce = L.actor('joyce', { name: '乔伊斯' });
   // 黑场里预画：办公室、门口、大厅（证物台 / 地图桌 / 接待台）、车库、车库外雨里的停车场
   L.warmViews = views([[2.4, 1.5, 0.8, 2.6, 1.0, 3.2], [3.6, 1.5, 3.2, 1.5, 1.0, 0.8], [4.2, 1.6, 4.4, 2.5, 1.2, 1.8], [6.6, 1.6, 5.3, 4.0, 1.2, 2.5], [5.4, 1.6, 3.4, 7.0, 0.9, 1.2],
     [8.0, 1.7, 6.8, 6.0, 1.0, 1.0], [8.0, 1.7, 1.0, 4.0, 1.0, 6.5], [10.5, 1.7, 3.6, 2.0, 1.2, 3.6], [11.4, 1.7, 4.8, 17.0, 1.0, 4.0], [14.0, 1.7, 6.6, 20.5, 1.0, 1.5],
@@ -693,7 +693,7 @@ function levelM09(api) {
   L = createLevel(api, cfg); addCss(L); guardShots(L, api);
   L.tpCam = makeTpCam(L, api, cfg);
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const lead = L.actor('brenner', { name: '州警领队' });
   // 黑场里预画：远处看界牌和州警车、雨棚里、桌面、往集结棚看、霍普的车边、车里往外、公路两头
   L.warmViews = views([[-2.5, 1.3, 14, 5.4, 1.6, -6], [12.0, 1.5, -3.6, 9.6, 0.8, -6.6], [8.7, 1.6, -5.2, 10.5, 1.2, -6.5], [9.0, 1.75, -6.1, 5.4, 1.0, -6.0], [9.4, 1.6, -5.0, -8.6, 1.5, 2.0],

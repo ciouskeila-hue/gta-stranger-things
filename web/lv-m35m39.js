@@ -20,7 +20,7 @@ const COLORS = { '霍普': '#e8c878', '南希': '#f0b8a0', '技师': '#9fd8e8', 
 function baseCfg(id, CPS, o) { return { id, colors: COLORS, firstCp: CPS[0], build: r => buildSet(id, r), expoIn: 1.3, expoOut: 2.4, camIn: 2.0, walkSpeed: 1.45, runSpeed: 3.8, ...o }; }
 export function createMission(api) { const f = { m35: levelM35, m36: levelM36, m37: levelM37, m38: levelM38, m39: levelM39 }[api.mission] || levelM35; return f(api); }
 function jonathan(L) { const a = L.actor('mike_real', { name: '乔纳森', armDamp: 0.45 }); if (a.ok) a.root.scale.setScalar(1.13); return a; }
-function willActor(L) { const a = L.actor('mike', { name: '威尔' }); tint(a, 0.62, 0x9aa4b0); if (a.ok) a.root.scale.setScalar(0.96); return a; }
+function willActor(L) { const a = L.actor('will', { name: '威尔' }); return a; }
 // 两短一长：E 短按两次 + 长按一次（≥0.45 秒）。返回控制器：feed(down, t) / ok / reset
 function rhythm(L, K) {
   const R = { seq: [], downT: 0, ok: false, on: false };
@@ -55,7 +55,7 @@ function levelM35(api) {
   cfg.run = chain(L, K, api, CPS, [beatValve, beatRecv, beatHotline], 'm36', 'm35');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const duty = L.actor('claudia', { name: '值班员' });
   const w1 = L.actor('eric', { name: '维护员' }), w2 = L.actor('claudia', { name: '维护员' });
   const nancy = L.actor('nancy', { name: '南希' }), tech = L.actor('claudia', { name: '技师' }), brenner = L.actor('brenner', { name: '布伦纳' });
@@ -250,9 +250,9 @@ function levelM36(api) {
   addEventListener('keyup', e => { if (L.active && R.on && e.code === 'KeyE') R.key(false); });
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
-  const joyce = L.actor('carla', { name: '乔伊斯' }), hopper = L.actor('eric', { name: '霍普' }), eleven = L.actor('eleven', { name: '十一' }), _coat = makeCoat(eleven).wear(), jon = jonathan(L);
+  const joyce = L.actor('joyce', { name: '乔伊斯' }), hopper = L.actor('hopper', { name: '霍普' }), eleven = L.actor('eleven', { name: '十一' }), _coat = makeCoat(eleven).wear(), jon = jonathan(L);
   const medic = L.actor('claudia', { name: '医护' });
-  tint(joyce, 0.95, 0xd8c8b8); tint(medic, 1.0, 0xe8f0f0);
+tint(medic, 1.0, 0xe8f0f0);
   L.setPlayer(mike); L.speakers = { '麦克': mike, '乔伊斯': joyce, '霍普': hopper, '十一': eleven, '乔纳森': jon };
   const MR = armRig(mike, 'r'), ER2 = armRig(eleven, 'r'), JR = armRig(joyce, 'r'), JNR = armRig(jon, 'r');
   const mark = makeMarker(L);
@@ -520,8 +520,8 @@ function levelM37(api) {
   addEventListener('keyup', e => { if (L.active && R.on && e.code === 'KeyE') R.key(false); });
   const { state, keys } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
-  const joyce = L.actor('carla', { name: '乔伊斯' }), hopper = L.actor('eric', { name: '霍普' }), eleven = L.actor('eleven', { name: '十一' }), _coat = makeCoat(eleven).wear(), jon = jonathan(L);
-  tint(joyce, 0.95, 0xd8c8b8);
+  const joyce = L.actor('joyce', { name: '乔伊斯' }), hopper = L.actor('hopper', { name: '霍普' }), eleven = L.actor('eleven', { name: '十一' }), _coat = makeCoat(eleven).wear(), jon = jonathan(L);
+
   L.setPlayer(mike); L.speakers = { '麦克': mike, '乔伊斯': joyce, '霍普': hopper, '十一': eleven, '乔纳森': jon };
   const MR = armRig(mike, 'r'), JR = armRig(joyce, 'r');
   const mark = makeMarker(L);
@@ -724,8 +724,8 @@ function levelM38(api) {
   addEventListener('keyup', e => { if (L.active && R.on && e.code === 'KeyE') R.key(false); });
   const { state } = api, S = L.S, au = L.au, cam = api.camera, TK = K.tk;
   const eleven = L.actor('eleven', { player: true, name: '十一' }), _coat = makeCoat(eleven).wear();
-  const hopper = L.actor('eric', { name: '霍普' }), jon = jonathan(L), will = willActor(L), joyce = L.actor('carla', { name: '乔伊斯' });
-  tint(joyce, 0.95, 0xd8c8b8);
+  const hopper = L.actor('hopper', { name: '霍普' }), jon = jonathan(L), will = willActor(L), joyce = L.actor('joyce', { name: '乔伊斯' });
+
   L.setPlayer(eleven); L.speakers = { '十一': eleven, '霍普': hopper, '乔纳森': jon, '威尔': will, '乔伊斯': joyce };
   const HR = armRig(hopper, 'r'), WR = armRig(will, 'r'), HL38 = armRig(hopper, 'l');
   const blood = noseBlood(eleven);
@@ -1048,10 +1048,10 @@ function levelM39(api) {
   cfg.run = chain(L, K, api, CPS, [beatCross, beatJon, beatUnlock, beatSeal, beatAfter], 'm40', 'm39');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au, cam = api.camera, TK = K.tk;
-  const hopper = L.actor('eric', { player: true, name: '霍普' }), will = willActor(L), jon = jonathan(L), eleven = L.actor('eleven', { name: '十一' }), _coat = makeCoat(eleven).wear();
-  const mike = L.actor('mike', { armDamp: 0.45, name: '麦克' }), joyce = L.actor('carla', { name: '乔伊斯' }), medic = L.actor('claudia', { name: '医护' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' }), will = willActor(L), jon = jonathan(L), eleven = L.actor('eleven', { name: '十一' }), _coat = makeCoat(eleven).wear();
+  const mike = L.actor('mike', { armDamp: 0.45, name: '麦克' }), joyce = L.actor('joyce', { name: '乔伊斯' }), medic = L.actor('claudia', { name: '医护' });
   const nancy = L.actor('nancy', { name: '南希' }), tech = L.actor('claudia', { name: '控制员' }), brenner = L.actor('brenner', { name: '布伦纳' });
-  tint(joyce, 0.95, 0xd8c8b8); tint(medic, 1.0, 0xe8f0f0); tint(tech, 1.0, 0xe8ece8);
+tint(medic, 1.0, 0xe8f0f0); tint(tech, 1.0, 0xe8ece8);
   L.setPlayer(hopper); L.speakers = { '霍普': hopper, '威尔': will, '乔纳森': jon, '十一': eleven, '麦克': mike, '乔伊斯': joyce, '南希': nancy, '控制员': tech, '布伦纳': brenner };
   const MR = armRig(mike, 'r');
   const blood = noseBlood(eleven);

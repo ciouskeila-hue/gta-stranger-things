@@ -1148,6 +1148,9 @@ const SCAN_FILES = {
   // 麦克：和十一同一做法 —— MakeHuman 男孩身体 + Mixamo 骨架和权重（MPFB 插件），只用 Tripo v4 的头（tools/blender/build_mike.py）
   //   旧的 Tripo 整身模型留在 mike_real.glb
   mike: 'assets/models/people/mike_mh.glb',
+  // 乔纳森（m33a–m39）用旧的 Tripo 整身模型（lv-m33a-m34.js / lv-m35m39.js 里 L.actor('mike_real')）；
+  //   之前没在这张表里，乔纳森整段都不显示
+  mike_real: 'assets/models/people/mike_real.glb',
   eric: 'assets/models/people/eric.glb',
   claudia: 'assets/models/people/claudia.glb',
   carla: 'assets/models/people/carla.glb',

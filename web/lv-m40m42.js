@@ -14,7 +14,7 @@ import { makeDriver } from './kit-action.js';
 const COLORS = { '麦克': '#9fd0ff', '威尔': '#b8e0a0', '乔伊斯': '#ffb0a6', '霍普': '#e8c878' };
 function baseCfg(id, CPS, o) { return { id, colors: COLORS, firstCp: CPS[0], build: r => buildSet(id, r), expoIn: 1.5, expoOut: 2.4, fillOut: 0.2, camIn: 1.9, walkSpeed: 1.4, runSpeed: 3.6, ...o }; }
 export function createMission(api) { const f = { m40: levelM40, m41: levelM41, m42: levelM42 }[api.mission] || levelM40; return f(api); }
-function willActor(L) { const a = L.actor('mike', { name: '威尔' }); tint(a, 0.85, 0xb8c8d8); if (a.ok) a.root.scale.setScalar(0.96); return a; }
+function willActor(L) { const a = L.actor('will', { name: '威尔' }); return a; }
 function setWorld(o, v) { if (o.parent) { o.parent.updateMatrixWorld(true); o.position.copy(o.parent.worldToLocal(v.clone())); } else o.position.copy(v); }
 function rhythm(L, K) {
   const R = { seq: [], downT: 0, ok: false, on: false };
@@ -44,8 +44,8 @@ function levelM40(api) {
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
-  const will = willActor(L), joyce = L.actor('carla', { name: '乔伊斯' });
-  tint(joyce, 0.95, 0xc8a888);
+  const will = willActor(L), joyce = L.actor('joyce', { name: '乔伊斯' });
+
   L.setPlayer(mike); L.speakers = { '麦克': mike, '威尔': will, '乔伊斯': joyce };
   const MR = armRig(mike, 'r'), ML = armRig(mike, 'l'), WR = armRig(will, 'r'), WL = armRig(will, 'l'), JR = armRig(joyce, 'r');
   const mark = makeMarker(L);
@@ -281,7 +281,7 @@ function levelM41(api) {
   cfg.run = chain(L, K, api, CPS, [beatRoad, beatCheck, beatBox, beatBack], 'm42', 'm41');
   guardShots(L); L.tpCam = makeTpCam(L, api, cfg); L.K = K; L.W = W; L.api = api;
   const { state } = api, S = L.S, au = L.au;
-  const hopper = L.actor('eric', { player: true, name: '霍普' });
+  const hopper = L.actor('hopper', { player: true, name: '霍普' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper };
   const HR = armRig(hopper, 'r');
   const mark = makeMarker(L);

@@ -107,7 +107,7 @@ function level(api, M) {
   L.fx = fx; L.blockedShots = []; L.m6 = { SLOT };
   { const st = document.createElement('style'); st.textContent = CSS; L.ui.appendChild(st); }
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
-  const joyce = L.actor('carla', { name: '乔伊斯' });
+  const joyce = L.actor('joyce', { name: '乔伊斯' });
   L.setPlayer(mike); L.speakers = { '麦克': mike, '乔伊斯': joyce };
   // 不等的 tween / wait（门、灯、杯子 …）在重来 / 结束时会被整批作废：吃掉作废，其他错误照常报
   const bg = p => { if (p && p.catch) p.catch(e => { if (!e || !e.abort) console.error(e); }); return p; };
