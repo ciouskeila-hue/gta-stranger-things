@@ -16,7 +16,6 @@ import { Stage, roundedBox, canvas, tex, normalFrom, speckle, grime, signTexture
 import { propMaterials, crtMonitor, rackPanel, cable, knob, toggle } from './prologue-props.js';
 import { makeLightRig } from './levelkit.js';
 import { addProp, scatter, resolveProps } from './props.js';
-import { addFarWorld } from './world-far.js';
 
 const TAU = Math.PI * 2;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -573,14 +572,11 @@ export function buildTown(renderer, opt = {}) {
   const guv = gGeo.attributes.uv; for (let i = 0; i < guv.count; i++) guv.setXY(i, guv.getX(i) * gw / 5, guv.getY(i) * gd / 5);
   const ground = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ map: leavesTex(), vertexColors: true, roughness: rainy ? 0.45 : 0.9, envMapIntensity: rainy ? 0.6 : 0.2 }));
   ground.receiveShadow = true; scene.add(ground);
-  S.groundMat = ground.material;   // world-far.js 的远景地面用同一个材质（同一张落叶贴图、同一套顶点色），接缝处亮度才对得上
   // 草坪（镇区）：惠勒家房子的占地（x[−7.9, 4.1] z[−6.1, 3.7]，地下室在里面）挖掉，不然草皮盖在地下室地毯上
   {
     const lawnM = new THREE.MeshStandardMaterial({ map: grassTex(), roughness: 0.9, color: 0xb0b8a0 });
-    S.lawnMat = lawnM;   // world-far.js：地图边界外的开阔地用同一张草地贴图、同一个颜色接上
-    // 南边的草坪铺到地图边界（z = 60，原来到 52.5，中间露一条 7.5 m 的落叶地，和边界外的草地接不上）；只是地面贴图，不影响走路和碰撞
-    const LX0 = -30, LX1 = 120, LZ0 = -22.5, LZ1 = 60, HX0 = -7.9, HX1 = 4.1, HZ0 = -6.1, HZ1 = 3.7;
-    for (const [x0, x1, z0, z1] of [[LX0, LX1, LZ0, HZ0], [LX0, LX1, HZ1, LZ1], [LX0, HX0, HZ0, HZ1], [HX1, LX1, HZ0, HZ1], [LX1, 230, LZ0, LZ1]]) {   // 最后一块：县道东边的空地（禁区图里没人走），以前是光秃的落叶地
+    const LX0 = -30, LX1 = 120, LZ0 = -22.5, LZ1 = 52.5, HX0 = -7.9, HX1 = 4.1, HZ0 = -6.1, HZ1 = 3.7;
+    for (const [x0, x1, z0, z1] of [[LX0, LX1, LZ0, HZ0], [LX0, LX1, HZ1, LZ1], [LX0, HX0, HZ0, HZ1], [HX1, LX1, HZ0, HZ1]]) {
       const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2);
       const uv = g.attributes.uv, p = g.attributes.position;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getX(i) + (x0 + x1) / 2) / 3, -(p.getZ(i) + (z0 + z1) / 2) / 3);
@@ -591,7 +587,6 @@ export function buildTown(renderer, opt = {}) {
   // ---------------------------------------------------------------- 路
   const asp = asphaltTexture();
   const roadM = new THREE.MeshStandardMaterial({ map: asp, roughness: rainy ? 0.16 : 0.55, color: 0x8e8e8e, envMapIntensity: rainy ? 1.4 : 0.5 });
-  S.roadMat = roadM;   // world-far.js：地图外的真实道路用同一个沥青材质，出口处接得上
   const street = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(150, 7).rotateX(-Math.PI / 2), 150 / 7, 1), roadM); street.position.set(45, 0.02, T.streetZ); street.receiveShadow = true; scene.add(street);
   const county = new THREE.Mesh(uvScale(new THREE.PlaneGeometry(6, 90).rotateX(-Math.PI / 2), 1, 15), roadM); county.position.set(RX, 0.021, (T.streetZ + 3.5 + T.forkZ) / 2); county.rotation.y = 0; county.receiveShadow = true; scene.add(county);
   for (const zz of [T.streetZ - 4.6, T.streetZ + 4.6]) { const sw = new THREE.Mesh(uvScale(new THREE.BoxGeometry(150, 0.12, 1.6), 75, 1), M.concrete); sw.position.set(45, 0.06, zz); sw.receiveShadow = true; scene.add(sw); }
@@ -688,7 +683,6 @@ export function buildTown(renderer, opt = {}) {
     S.treeFace = face;
   }
   S.ready = plantTrees(S, spots);
-  S.treeSpots = spots;   // world-far.js：真树按 12 m 一格、70 m 外整块隐藏，隐藏的那几格用面片树补上
 
   // ---------------------------------------------------------------- 惠勒家地下室（x[−4,4] z[−3.4,3.4]，东墙落地门通侧院）
   // 室内壳（胡桃木纹墙板、矿棉板吊顶 + T 形龙骨、长毛地毯、设备间的煤渣砖 + 水泥地、带扶手的楼梯和楼梯井、门框 / 窗洞、
@@ -876,8 +870,6 @@ export function buildTown(renderer, opt = {}) {
   };
   // 室内的静态网格不含会动的：标出来
   for (const o of [cup, d20, d6]) o.userData.dyn = true;
-  // 地图边界外的远景环带（world-far.js）：放在最后、不用本文件的 rnd()，所以镇子里的树 / 道具的随机布置一棵不变
-  try { addFarWorld(S, opt); } catch (e) { console.warn('far world failed', e && e.message); }
   return S;
 }
 
