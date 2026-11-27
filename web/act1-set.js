@@ -862,7 +862,7 @@ export function buildTown(renderer, opt = {}) {
   S.bakeRegion = opt.bake === false ? null : { x0: B.x0 - 0.4, x1: B.x1 + 0.4, z0: B.z0 - 0.4, z1: B.z1 + 0.4, y0: -0.2, y1: B.h + 0.2 };
   S.ambIn = { hemi: 0.18, sky: 0xc8b8a0, gnd: 0x3a2a1a, moon: 0, fog: [0x0b0908, 0.01] };
   // 夜景：月光做冷色轮廓 / 补光，让剪影和路面读得出来（原来 hemi 0.1 / moon 0.2，离开路灯就全黑）
-  S.ambOut = rainy ? { hemi: 0.2, sky: 0x64768c, gnd: 0x1e211c, moon: 0.42, fog: [0x121a22, 0.034] } : { hemi: 0.24, sky: 0x6a80a0, gnd: 0x24271f, moon: 0.6, fog: [0x0f1620, 0.017] };
+  S.ambOut = rainy ? { hemi: 0.22, sky: 0x64768c, gnd: 0x1e211c, moon: 0.5, fog: [0x202a38, 0.032] } : { hemi: 0.24, sky: 0x6a80a0, gnd: 0x24271f, moon: 0.6, fog: [0x0f1620, 0.017] };
   if (rainy) makeRain(S);
   // 每帧：远处的树 / 林地道具整块隐藏（雾里 50 m 外本来就看不见），只有近处的投影；雨
   const _cp = V3();
@@ -951,7 +951,58 @@ export function buildByers(renderer) {
     for (const [x0, x1] of [[-3.2, 4.05], [5.0, 9.2]]) { const w = x1 - x0; const f = new THREE.Mesh(uvScale(new THREE.BoxGeometry(w, 2.75, 0.2), w / 1.6, 1.7), extM); f.position.set((x0 + x1) / 2, 1.375, 6.12); scene.add(f); }
   }
   const shellReady = loadShell(S, './assets/act1/m02/byers.glb', { name: 'byers-shell', pivots: { front_leaf: doorPivot } })
-    .then(r => { S.shell = r; }).catch(e => { console.warn('byers.glb failed — procedural fallback', e && e.message); legacyByers(); });
+    .then(r => { S.shell = r; windowGlow(r); }).catch(e => { console.warn('byers.glb failed — procedural fallback', e && e.message); legacyByers(); });
+  // 窗户透出屋里的暖光：外墙窗玻璃（by_glass，不透明）朝外的那一面，往外 6 mm 贴一层自发光面。
+  //   只朝外（FrontSide，从屋里被玻璃挡住）；userData.dyn 让它不进烘焙（不改哈希，也不往屋里加光）。
+  //   每扇窗单独算 UV，贴一张“隔着纱帘看屋里灯”的图：中下部暖、边上暗，纱帘有竖褶。
+  function glowTex() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = 'rgb(58,32,14)'; g.fillRect(0, 0, 128, 128);
+    const r = g.createRadialGradient(64, 82, 6, 64, 78, 92); r.addColorStop(0, 'rgba(255,184,104,1)'); r.addColorStop(0.45, 'rgba(214,128,58,0.75)'); r.addColorStop(1, 'rgba(90,48,18,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    for (let x = 0; x < 128; x++) { const k = 0.5 + 0.5 * Math.sin(x * 0.55 + Math.sin(x * 0.13) * 2); g.fillStyle = `rgba(0,0,0,${(0.05 + 0.1 * k).toFixed(3)})`; g.fillRect(x, 0, 1, 128); }
+    const top = g.createLinearGradient(0, 0, 0, 40); top.addColorStop(0, 'rgba(0,0,0,0.45)'); top.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = top; g.fillRect(0, 0, 128, 40);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function windowGlow(root) {
+    root.updateMatrixWorld(true);
+    const tris = [], a = V3(), b = V3(), c = V3(), e1 = V3(), e2 = V3(), n = V3(), m = V3(), up = V3(0, 1, 0);
+    root.traverse(o => {
+      if (!o.isMesh || !/(^|_)glass$/.test(o.material.name || '') || /ext_glass/.test(o.material.name)) return;
+      for (let d = o; d; d = d.parent) if (d === doorPivot) return;   // 门扇上的小窗跟着门转，不贴
+      const P = o.geometry.attributes.position, I = o.geometry.index, nt = (I ? I.count : P.count) / 3;
+      for (let t = 0; t < nt; t++) {
+        const ix = q => (I ? I.getX(t * 3 + q) : t * 3 + q);
+        a.fromBufferAttribute(P, ix(0)).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P, ix(1)).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P, ix(2)).applyMatrix4(o.matrixWorld);
+        n.crossVectors(e1.subVectors(b, a), e2.subVectors(c, a)).normalize();
+        if (Math.abs(n.y) > 0.5) continue;
+        m.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+        const outF = !S.indoor(m.x + n.x * 0.3, m.z + n.z * 0.3, m.y), outB = !S.indoor(m.x - n.x * 0.3, m.z - n.z * 0.3, m.y);
+        if (outF === outB) continue;
+        const s = outF ? 1 : -1;
+        const no = n.clone().multiplyScalar(s), h = V3().crossVectors(up, no).normalize();
+        const vs = (s > 0 ? [a, b, c] : [a, c, b]).map(v => v.clone().addScaledVector(no, 0.006));
+        const us = vs.map(v => v.dot(h));
+        tris.push({ vs, us, no, key: `${Math.round(no.x * 10)},${Math.round(no.z * 10)},${Math.round(m.dot(no) * 20)}`, u0: Math.min(...us), u1: Math.max(...us), y0: Math.min(a.y, b.y, c.y), y1: Math.max(a.y, b.y, c.y) });
+      }
+    });
+    if (!tris.length) return;
+    // 同一平面上、外框挨着的三角形归成一扇窗
+    const wins = [];
+    for (const t of tris) {
+      let w = wins.find(w => w.key === t.key && t.u0 < w.u1 + 0.03 && t.u1 > w.u0 - 0.03 && t.y0 < w.y1 + 0.03 && t.y1 > w.y0 - 0.03);
+      if (!w) { w = { key: t.key, u0: t.u0, u1: t.u1, y0: t.y0, y1: t.y1, tris: [] }; wins.push(w); }
+      w.u0 = Math.min(w.u0, t.u0); w.u1 = Math.max(w.u1, t.u1); w.y0 = Math.min(w.y0, t.y0); w.y1 = Math.max(w.y1, t.y1); w.tris.push(t);
+    }
+    const pos = [], uv = [];
+    for (const w of wins) for (const t of w.tris) t.vs.forEach((v, i) => { pos.push(v.x, v.y, v.z); uv.push((t.us[i] - w.u0) / Math.max(0.05, w.u1 - w.u0), (v.y - w.y0) / Math.max(0.05, w.y1 - w.y0)); });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    // 亮度：color 乘在贴图上（线性值）；出门 expoOut 2.2 下大约是门廊灯照亮的护墙板那么亮，比灯泡本身暗得多
+    const glow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: glowTex(), color: new THREE.Color(0.18, 0.18, 0.18), side: THREE.FrontSide }));
+    glow.name = 'window-glow'; glow.castShadow = false; glow.receiveShadow = false; glow.userData.dyn = true;
+    scene.add(glow); S.windowGlow = glow; glow.userData.wins = wins.length;
+  }
   // 碰撞：外墙、分隔墙（电话那截 + 北段）、威尔的房间、厨房地柜 / 冰箱 / 烟囱、书架、茶几、躺椅、床、书桌
   S.solids.push([-3.2, -0.2, 9.2, 0], [9.0, -0.2, 9.2, 6.2], [-3.2, 6.0, 4.0, 6.24], [4.95, 6.0, 9.2, 6.24], [-0.12, 0, 0, 4.35], [-0.12, 5.2, 0, 6.0],
     [-3.2, 2.88, -0.12, 3.0], [-3.2, 3.0, -3.0, 6.2],
@@ -1005,8 +1056,9 @@ export function buildByers(renderer) {
   addProp(S, 'throw_pillows_01', { x: 2.4, z: 0.75, y: 0.42, ry: 0, fit: { w: 1.2 }, solid: false });
   const tvs = null;
   // 灯：沙发边台灯、餐桌上的玻璃吊灯、水槽上的吸顶灯、威尔书桌上的小台灯、小夜灯
-  lampFixture(S, V3(0.6, 0.97, 1.9), { kind: 'table', color: 0xffbe78, I: 1.3, lensE: 2.2, shadeCol: 0x6a5030 });
-  lampFixture(S, V3(7.0, 1.85, 3.9), { kind: 'pendant', color: 0xffe2b0, I: 2.6, lensE: 1.8, ceil: H, r: 0.3, angle: 1.2 });
+  // （平衡：吊灯 2.6 时离桌面只有 1.1 m，桌面几乎死白；客厅只靠一盏 1.3 的台灯，西墙和角落发黑 —— 吊灯降到 1.7，台灯提到 2.0）
+  lampFixture(S, V3(0.6, 0.97, 1.9), { kind: 'table', color: 0xffbe78, I: 2.0, lensE: 2.2, shadeCol: 0x6a5030 });
+  lampFixture(S, V3(7.0, 1.85, 3.9), { kind: 'pendant', color: 0xffe2b0, I: 1.7, lensE: 1.8, ceil: H, r: 0.3, angle: 1.2 });
   lampFixture(S, V3(7.1, 2.36, 0.55), { kind: 'bulb', color: 0xfff2d8, I: 0.7, lensE: 5 });
   lampFixture(S, V3(-0.55, 1.17, 5.7), { kind: 'table', color: 0xffc888, I: 0.45, lensE: 1.6, shadeCol: 0x2a3a5a });
   S.fixtures.push({ pos: V3(4.82, 0.4, 5.9), color: 0xffd8a0, I: 0.12, r: 0.05, nightLight: true });
