@@ -14,4 +14,6 @@ for (const f of process.argv.slice(2)) {
   console.log('==', f.split(/[\\/]/).pop(), '| nodes', (J.nodes || []).length, '| skins', (J.skins || []).length);
   console.log('   meshes:', meshes.join('  '));
   console.log('   face bones:', bones.join(', ') || '(none)');
+  const nm = (J.meshes || []).map(m => m.name); const keys = new Set(); (J.meshes || []).forEach(m => ((m.extras && m.extras.targetNames) || []).forEach(k => keys.add(k)));
+  console.log('   BONESEYE keys:', [...keys].join(',') || '-', '| meshes:', nm.join(','));
 }

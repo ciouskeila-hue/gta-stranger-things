@@ -4,8 +4,12 @@
 #     mouthWide  嘴角往两边拉、稍微往后（e / i）
 #     mouthRound 嘴角往中间收、嘴唇往前嘟（o / u）
 #   坐标（Blender，导入后）：x 左右、y 前后（脸朝 −y）、z 向上。全部按牙齿和嘴缝的位置量出来，换角色不用改数。
-import bpy, bmesh, math
+import bpy, bmesh, math, os
 from mathutils import Vector, Matrix
+# 露牙的三个量（米，jawOpen = 1 时）：上唇抬起、下唇多翻下去、上排牙往下垂。可以用环境变量试别的值
+LIFT = float(os.environ.get('RPM_LIFT', 0.0065))
+LL_DROP = float(os.environ.get('RPM_LLDROP', 0.0045))
+UT_DROP = float(os.environ.get('RPM_UTDROP', 0.0025))
 
 def smooth(a, b, x):
     t = max(0.0, min(1.0, (x - a) / (b - a))) if b != a else (1.0 if x >= b else 0.0)
@@ -63,12 +67,15 @@ def add(scene, jaw_deg=18.0, log=print):
         #   不到嘴角（嘴角上下唇是连着的）的范围里，从嘴缝下面 4 mm 往外漫。上唇和下唇在嘴缝处不相连，漫不过去。
         #   （按高度、法线去猜嘴缝那一圈重合的顶点会猜错几个，张嘴时嘴里拉出一排尖刺）
         front = lambda p: p.y < tc.y - 0.002 and abs(p.x - tc.x) < cx * 0.9 and p.z < Lz + 0.014 and p.z > Lz - 0.03
+        # 漫的时候不越过嘴缝上面 1 mm：嘴缝中间上下唇内侧有几个点是连着的（威尔有 4 个），原来从那里漫进上唇，
+        #   上唇正中间那块跟着下巴往下走，张嘴时正好挡住两颗上门牙
+        flood_ok = lambda p: front(p) and p.z < Lz + 0.001
         reached = set(i for i, p in enumerate(W) if front(p) and p.z < Lz - 0.004 and abs(p.x - tc.x) < cx * 0.8) if flood else set()
         todo = list(reached)
         while todo:
             i = todo.pop()
             for j in nb[i]:
-                if j not in reached and front(W[j]): reached.add(j); todo.append(j)
+                if j not in reached and flood_ok(W[j]): reached.add(j); todo.append(j)
         if flood: log('MOUTH lower-lip flood: %d verts, %d above seam+3mm (should be ~0)' % (len(reached), sum(1 for i in reached if W[i].z > Lz + 0.003)))
         m = []
         for i, p in enumerate(W):
@@ -113,13 +120,28 @@ def add(scene, jaw_deg=18.0, log=print):
             else: wj = jaw_weight(p, m[i]) * (1.0 if flood else smooth(Lz - 0.012, Lz - 0.022, p.z))   # 胡子：八字胡长在上唇上，垂下来的两头也不跟下巴走；只有下巴上的胡子才走
             co = o.data.vertices[i].co
             lift = 0.0
-            if not teeth_mode and m[i] < 0.5 and p.y < tc.y - 0.004:
-                # 上唇跟着抬一点点（发 a 的时候上唇会往上走），露出上排牙的下沿；原来上唇不动，张嘴时上排牙全被上唇挡住、只看见一个黑洞
+            if teeth_mode and wj == 0.0:
+                # 上排牙跟着张嘴往下垂一点（嘴唇松开时上门牙的下沿本来就在上唇下面 1–2 mm）：闭嘴不变，张嘴才露出来
+                kj.data[i].co = co + inv @ Vector((0, 0, -UT_DROP)); moved += 1
+                continue
+            if not teeth_mode and m[i] < 0.5 and p.y < tc.y + 0.002:
+                # 上唇跟着抬（发 a 的时候上唇会往上走），露出上排牙的下沿。原来只抬牙齿前面 4 mm 以外的那层、8 mm 高、3.2 mm，
+                #   嘴唇内侧（贴着牙那层）不动，张嘴时上排牙还是全被挡住，只看见一个黑洞和两个嘴角的犬齿（像獠牙）
                 ax = abs(p.x - tc.x)
-                lift = 0.0032 * smooth(Lz + 0.008, Lz + 0.0004, p.z) * smooth(Lz - 0.0004, Lz + 0.0004, p.z) * (1 - smooth(cx * 0.45, cx * 1.05, ax))
-            if wj > 1e-4 or lift > 1e-5:
+                # 嘴前面那层（上下唇已经按网格分开了）：上唇一直抬到唇边。原来唇边那一排正好在嘴缝高度、按高度渐变只抬 1–2 mm，
+                #   上面一排抬 6 mm，唇边被拉长垂下来，还是挡住门牙
+                edge = 1.0 if (p.y < tc.y - 0.002 and ax < cx * 0.9 and p.z > Lz - 0.004) else smooth(Lz - 0.0004, Lz + 0.0004, p.z)
+                lift = LIFT * smooth(Lz + 0.011, Lz + 0.0004, p.z) * edge * (1 - smooth(cx * 0.5, cx * 1.08, ax))
+            drop = 0.0
+            if not teeth_mode and flood and m[i] > 0.5 and p.y < tc.y + 0.002:
+                # 下唇比下巴多往下翻一点，露出下排牙的上沿（下唇和下排牙一起转，原来下排牙一直藏在下唇后面）
+                ax = abs(p.x - tc.x)
+                drop = LL_DROP * m[i] * smooth(Lz - 0.013, Lz - 0.0006, p.z) * (1 - smooth(cx * 0.5, cx * 1.08, ax))
+            if wj > 1e-4 or lift > 1e-5 or drop > 1e-5:
                 d = (R @ (p - piv) + piv) - p
-                kj.data[i].co = co + inv @ (d * wj + Vector((0, 0, lift))); moved += 1
+                kj.data[i].co = co + inv @ (d * wj + Vector((0, 0, lift - drop))); moved += 1
+            if os.environ.get('RPM_DEBUG') and not teeth_mode and flood and abs(p.x - tc.x) < 0.0045 and abs(p.z - Lz) < 0.007:
+                log('MOUTH dbg z %.4f y %.4f x %.4f  m %.2f wj %.2f lift %.4f drop %.4f' % (p.z, p.y, p.x, m[i], wj, lift, drop))
             if teeth_mode: continue
             # 嘴唇区：以嘴为中心、半径约一个牙宽的一圈
             dx, dz = p.x - tc.x, p.z - Lz

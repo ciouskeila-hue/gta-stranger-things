@@ -9,7 +9,11 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 a = sys.argv[sys.argv.index('--') + 1:]
 SRC, OUT = os.path.abspath(a[0]), os.path.abspath(a[1])
-JAW_DEG = float(os.environ.get('JAW_DEG', 14))
+JAW_DEG = float(os.environ.get('JAW_DEG', 17))
+# 露牙（米，jawOpen = 1 时）：上唇抬起、下唇比下巴多翻下去、上排牙往下垂（和 rpm_mouth.py 同一个办法）
+LIFT = float(os.environ.get('LIFT', 0.0042))
+LL_DROP = float(os.environ.get('LL_DROP', 0.0035))
+UT_DROP = float(os.environ.get('UT_DROP', 0.002))
 log = lambda *x: print('MM', *x, flush=True)
 
 def smooth(a, b, x):
@@ -176,7 +180,7 @@ def inside(p, gap=0.0015):
 R = half * 0.86
 def build_teeth(ty, a1):
     tb = bmesh.new()
-    arc_band(tb, R, ty, Lz - 0.0006, Lz + 0.0072, 0.0026, -a1, a1)                     # 上排
+    arc_band(tb, R, ty, Lz - 0.0010, Lz + 0.0080, 0.0026, -a1, a1)                     # 上排（原来 Lz−0.6…+7.2 mm，张嘴时露出来的太少）
     arc_band(tb, R - 0.0012, ty, Lz - 0.0068, Lz - 0.0002, 0.0024, -a1 + 0.08, a1 - 0.08)  # 下排（稍往里、稍短）
     bmesh.ops.recalc_face_normals(tb, faces=tb.faces)
     return tb
@@ -191,8 +195,8 @@ for it in range(40):
     tb.free()
 log('MOUTH teeth: arc front %.1f mm behind lip front, half-angle %.2f rad, %d tries' % ((ty - R - lipFront) * 1000, a1, it + 1))
 tm = bpy.data.meshes.new('mike_teeth'); tb.to_mesh(tm); tb.free()
-# 牙齿颜色：嘴里背光，原来 0.86 + 亮面在游戏里像一条发光的白线
-teeth = bpy.data.objects.new('mike_teeth', tm); sc.collection.objects.link(teeth); tm.materials.append(matl('mike_Teeth', (0.6, 0.56, 0.48), 0.55))
+# 牙齿颜色：嘴里背光，原来 0.86 + 亮面在游戏里像一条发光的白线；0.6 又太暗（游戏里张嘴看着是灰黄的一条），取中间
+teeth = bpy.data.objects.new('mike_teeth', tm); sc.collection.objects.link(teeth); tm.materials.append(matl('mike_Teeth', (0.62, 0.58, 0.5), 0.55))
 # 口腔：一个包住牙的“口袋”，法线朝里、单面 —— 从外面看到的都是它的背面（不画），只有隔着张开的嘴才看得到里面那层暗红
 #   所以它穿出脸皮也看不见，不用往里推（原来是朝外的实心球，有的地方挡在牙前面）
 bm_ = bmesh.new(); bmesh.ops.create_uvsphere(bm_, u_segments=24, v_segments=14, radius=1.0)
@@ -201,7 +205,7 @@ for v in bm_.verts: v.co = Vector((cav.x + v.co.x * rad.x, cav.y + v.co.y * rad.
 bmesh.ops.reverse_faces(bm_, faces=bm_.faces)
 mm_ = bpy.data.meshes.new('mike_mouth'); bm_.to_mesh(mm_); bm_.free()
 mouth = bpy.data.objects.new('mike_mouth', mm_); sc.collection.objects.link(mouth)
-mmat = matl('mike_Mouth', (0.13, 0.028, 0.03), 0.65); mmat.use_backface_culling = True; mm_.materials.append(mmat)
+mmat = matl('mike_Mouth', (0.32, 0.085, 0.08), 0.6); mmat.use_backface_culling = True; mm_.materials.append(mmat)
 hb.free()
 for o in (teeth, mouth):
     for p in o.data.polygons: p.use_smooth = True   # 平滑着色：口腔原来一格一格的方块很显眼
@@ -241,13 +245,17 @@ def keys_main(o):
     n = 0
     for i, p in enumerate(Wo):
         co = o.data.vertices[i].co
-        wj = jaw_w(p, s[i]); lift = 0.0
+        wj = jaw_w(p, s[i]); lift = 0.0; drop = 0.0
         if s[i] < 0.5 and p.y < inY - 0.004:
-            # 上唇整片往上抬一点（12 mm 里慢慢变小），原来只抬嘴缝上 8 mm 那一圈，网格稀（4 mm 一个点），抬出来一高一低像锯齿
-            lift = 0.0022 * smooth(Lz + 0.013, Lz - 0.0002, p.z) * (1 - smooth(half * 0.1, half * 1.02, abs(p.x - cx0)))
-        if wj > 1e-4 or lift > 1e-5:
+            # 上唇整片往上抬（12 mm 里慢慢变小），原来只抬嘴缝上 8 mm 那一圈，网格稀（4 mm 一个点），抬出来一高一低像锯齿
+            #   原来抬 2.2 mm、下巴转 14°，游戏里张嘴只看见一条细白线
+            lift = LIFT * smooth(Lz + 0.013, Lz - 0.0002, p.z) * (1 - smooth(half * 0.1, half * 1.02, abs(p.x - cx0)))
+        if s[i] > 0.5 and front(p):
+            # 下唇比下巴多往下翻一点，露出下排牙的上沿
+            drop = LL_DROP * s[i] * smooth(Lz - 0.013, Lz - 0.0006, p.z) * (1 - smooth(half * 0.15, half * 1.02, abs(p.x - cx0)))
+        if wj > 1e-4 or lift > 1e-5 or drop > 1e-5:
             d = (Rj @ (p - piv) + piv) - p
-            kj.data[i].co = co + inv @ (d * wj + Vector((0, 0, lift))); n += 1
+            kj.data[i].co = co + inv @ (d * wj + Vector((0, 0, lift - drop))); n += 1
         dx, dz = p.x - cx0, p.z - Lz
         lips = smooth(half * 2.1, half * 0.9, math.hypot(dx, dz * 1.6)) * smooth(inY - 0.004, lipFront + 0.006, p.y)
         if lips > 1e-4:
@@ -256,17 +264,18 @@ def keys_main(o):
             kw.data[i].co = co + inv @ (Vector((sg * 0.005 * corner, 0.002 * corner, 0.0005 * corner)) * lips)
             kr.data[i].co = co + inv @ (Vector((-dx * 0.26, -0.0038, -dz * 0.12)) * lips)
     return n
-def keys_inner(o, wfn):
+def keys_inner(o, wfn, up_drop=None):
     o.shape_key_add(name='Basis', from_mix=False)
     kj = o.shape_key_add(name='jawOpen', from_mix=False); inv = o.matrix_world.inverted().to_3x3()
     for i, v in enumerate(o.data.vertices):
         p = o.matrix_world @ v.co; w = wfn(i, p)
         if w > 1e-4: kj.data[i].co = v.co + inv @ (((Rj @ (p - piv) + piv) - p) * w)
+        elif up_drop: kj.data[i].co = v.co + inv @ Vector((0, 0, -up_drop))   # 上排牙张嘴时往下垂一点
 n = keys_main(mo)
 # 下排牙 = 第二条弧（两条弧顶点数一样，编号在上排后面）。原来按高度分，上排牙的下沿（嘴缝下 0.6 mm）也被当成下排、
 #   跟着下巴走，上排牙被拉成一整块白板挡住整个嘴
 NUP = len(teeth.data.vertices) // 2
-keys_inner(teeth, lambda i, p: 1.0 if i >= NUP else 0.0)
+keys_inner(teeth, lambda i, p: 1.0 if i >= NUP else 0.0, UT_DROP)
 keys_inner(mouth, lambda i, p: smooth(Lz + 0.003, Lz - 0.006, p.z))
 log('MOUTH keys: face %d verts move' % n)
 

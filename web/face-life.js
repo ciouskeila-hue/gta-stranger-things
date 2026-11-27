@@ -25,6 +25,10 @@ export function makeFace(model, actor) {
     if (o.isBone && EYE_RE.test(o.name)) eyes.push({ bone: o, q0: null, fe: null });
   });
   if (!lids.length && !eyes.length) return null;
+  // RenderPeople 的低模（克劳迪娅、埃里克、卡拉：有 eye_l / eye_r 骨）眼皮只有一两圈顶点，全闭时上眼皮拉出一条暗带、合不严；
+  //   眨到 0.8 就回去（眨眼只有 0.15 秒，看起来就是闭上了）
+  const RP = eyes.some(e => /^eye_[lr]$/i.test(e.bone.name));
+  const LID_MAX = RP ? 0.8 : 1;
 
   const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion(), _qr = new THREE.Quaternion();
   const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _f = new THREE.Vector3(), _ax = new THREE.Vector3();
@@ -160,7 +164,7 @@ export function makeFace(model, actor) {
       // 往下看时上眼皮跟着落一点
       const lidT = eyes.length ? clamp(-st.pitch / PITCH_DN, 0, 1) * 0.28 : 0;
       st.lid += (lidT - st.lid) * (1 - Math.exp(-dt * 12));
-      const val = Math.max(v, st.lid);
+      const val = Math.max(v, st.lid) * LID_MAX;
       for (const x of lids) {
         const inf = x.m.morphTargetInfluences;
         if (x.l != null) inf[x.l] = val; if (x.r != null) inf[x.r] = val; if (x.b != null) inf[x.b] = val;

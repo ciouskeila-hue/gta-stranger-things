@@ -15,6 +15,15 @@ kv = dict(x.split(':') for x in os.environ.get('KEYS', '').split(',') if ':' in 
 for o in sc.objects:
     if o.type == 'MESH' and o.data.shape_keys:
         for k in o.data.shape_keys.key_blocks[1:]: k.value = float(kv.get(k.name, 0))
+# 摆骨骼（可选：环境里给 POSE=mixamorig:LeftEye:Z:25;mixamorig:RightEye:Z:25 —— 骨骼局部轴、角度）
+for spec in [x for x in os.environ.get('POSE', '').split(';') if x.count(':') >= 2]:
+    *nm, ax, deg = spec.split(':'); nm = ':'.join(nm)
+    for arm in [o for o in sc.objects if o.type == 'ARMATURE']:
+        pb = arm.pose.bones.get(nm)
+        if pb:
+            pb.rotation_mode = 'XYZ'; e = list(pb.rotation_euler); e['XYZ'.index(ax.upper())] = math.radians(float(deg)); pb.rotation_euler = e
+            print('POSED', nm, ax, deg)
+bpy.context.view_layer.update()
 # 没贴图的材质：视图颜色用原理化 BSDF 的基色（Workbench 的纹理模式下，没贴图的材质画的是视图颜色，默认是灰的）
 for m in bpy.data.materials:
     if m.use_nodes:
