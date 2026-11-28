@@ -1,0 +1,52 @@
+name: chapter1-anim-probe
+
+# 第一章 (m01-m05) 动画体检：过场照常播放（不跳），自动通关推进，
+# 期间每 0.1s 采样所有演员骨骼，每 4s 截图。
+# 复用仓库里已有的 tests/anim_probe.js（检测：脚穿地/悬空、滑步、瞬移、骨骼跳帧、T-pose、头颈反折、不看说话人）
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: chapter1-anim-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: anim-probe ${{ matrix.level }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [m01, m02, m03, m04, m05]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            web
+            tests
+            tools/ci
+            serve.js
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: CJK fonts (Chinese subtitles in screenshots)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - name: serve
+        run: |
+          nohup node serve.js 8080 web > serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8080/ > /dev/null && break; sleep 1; done
+      - name: animation probe (${{ matrix.level }})
+        env:
+          URL: http://127.0.0.1:8080/?act1=${{ matrix.level }}
+          OUT: ci-out
+          GL: swiftshader
+        run: node tools/ci/driver.js anim-${{ matrix.level }} tests/anim_probe.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chapter1-anim-${{ matrix.level }}
+          path: ci-out/
+          retention-days: 7
