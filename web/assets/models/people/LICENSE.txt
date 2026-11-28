@@ -26,8 +26,14 @@ not grant or describe rights for mike.glb, mike_real.glb, or other assets.
 Stranger Things character models by ygsmoke69 (https://sketchfab.com/ygsmoke69), CC BY 4.0
 (http://creativecommons.org/licenses/by/4.0/). Bones renamed to Mixamo names (tools/blender/import_rpm_char.py); mesh and weights unchanged.
   will_st.glb: "Will Byers" — https://sketchfab.com/3d-models/will-byers-c188ba112c7b49fd85143645eb92ac80
-  hopper_st.glb: "Jim Hopper 2" — https://sketchfab.com/3d-models/jim-hopper-2-99198ac1ff1545e1bd08b03e21b2e872
   joyce_st.glb: "Joyce Byers" — https://sketchfab.com/3d-models/joyce-byers-4fbb11cbf77f4c8ebb7f68c6ba6d5bca
   lucas_st.glb: "lucas sinclair" — https://sketchfab.com/3d-models/lucas-sinclair-1435259658674eb2a99fa5644ffd4a69
   dustin_st.glb: "dustin henderson" — https://sketchfab.com/3d-models/dustin-henderson-c11ae2076cb84728939f5978d2505aeb
+
+Chief Jim Hopper by sealandair (https://sketchfab.com/sealandair), CC BY 4.0
+(http://creativecommons.org/licenses/by/4.0/).
+  hopper.glb: "Chief Jim Hopper" — https://sketchfab.com/3d-models/chief-jim-hopper-af0d2503545a4b3fa0fb443304da0939
+  Auto-rigged with Uthana (https://uthana.com), Mixamo-compatible skeleton (mixamorig: names),
+  confidence 1.0. Belly widened +25% in Blender after rigging. Replaces hopper_st.glb (ygsmoke69),
+  kept in the repo but no longer referenced by SCAN_FILES.
 

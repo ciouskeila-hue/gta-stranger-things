@@ -1160,7 +1160,9 @@ const SCAN_FILES = {
   brenner: 'assets/models/people/brenner.glb',
   // 《怪奇物语》角色（ygsmoke69，Sketchfab，CC BY 4.0；骨骼改名成 Mixamo 名：tools/blender/import_rpm_char.py）
   will: 'assets/models/people/will_st.glb',
-  hopper: 'assets/models/people/hopper_st.glb',
+  // 霍普：Sketchfab sealandair 做的《Chief Jim Hopper》，Uthana 自动绑骨（52 根 mixamorig: 骨架，走下面
+  //   usedMixamo 那条身高归一化逻辑，MIXAMO_HEIGHT.hopper = 1.88）。换掉 ygsmoke69 的卡通版 hopper_st
+  hopper: 'assets/models/people/hopper.glb',
   joyce: 'assets/models/people/joyce_st.glb',
   // 卢卡斯 / 达斯汀：第一章开场 D&D 的另外两个玩家（模型在做，文件不在时只是警告、角色不显示）
   lucas: 'assets/models/people/lucas_st.glb',
