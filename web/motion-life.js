@@ -25,7 +25,7 @@ let LIFE_ON = true;
 export function setMotionLife(on) { LIFE_ON = !!on; }
 export function motionLifeOn() { return LIFE_ON; }
 // 分项开关（改前 / 改后对比截图用：同一机位、同一时刻把某一项关掉再拍一张）。游戏里全开；测试里 window.__lifeFix.seatFeet = false
-export const LIFE_FIX = { seatFeet: true, seatHips: true, seatLife: true, grip: true, plant: true, avoid: true, rise: true, stand: true, elbow: true, actPlant: true, standHands: true };
+export const LIFE_FIX = { seatFeet: true, seatHips: true, seatLife: true, grip: true, plant: true, avoid: true, rise: true, stand: true, elbow: true, actPlant: true, standHands: true, actGround: true };
 if (typeof window !== 'undefined') window.__lifeFix = LIFE_FIX;
 // 留意目标（主角的头）：游戏每帧调用 setMotionAttention(out => Vector3)，超过 0.25 秒没更新就当没有
 // （切到序章 / 关卡后不会留着一个过期的目标）
@@ -222,6 +222,30 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     for (const [m, i] of soles[k]) { _sv.fromBufferAttribute(m.geometry.attributes.position, i); m.applyBoneTransform(i, _sv); _sv.applyMatrix4(m.matrixWorld); if (_sv.y < lo) lo = _sv.y; }
     return lo;
   };
+  // 小腿 / 脚的顶点（单次动作贴地用）：蒙皮权重最大的骨是小腿、脚、脚尖的顶点，每条腿最多 90 个
+  let shinV = null;
+  const pickShins = () => {
+    const want = new Map();
+    for (const l of legs) { want.set(l.calf, 1); want.set(l.foot, 1); for (const c of l.foot.children) if (c.isBone) want.set(c, 1); }
+    const out = [];
+    model.traverse(m => {
+      if (!m.isSkinnedMesh || !m.visible || !m.applyBoneTransform || !m.skeleton) return;
+      const SI = m.geometry.attributes.skinIndex, SW = m.geometry.attributes.skinWeight, P = m.geometry.attributes.position;
+      if (!SI || !SW) return;
+      for (let i = 0; i < P.count; i += 3) {
+        let bi = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > bw) { bw = w; bi = SI.getComponent(i, k); } }
+        if (want.has(m.skeleton.bones[bi])) out.push([m, i]);
+      }
+    });
+    while (out.length > 180) out.splice(Math.floor(Math.random() * out.length), 1);
+    return out;
+  };
+  // 小腿 / 脚最低的那个顶点离它正下方地面多高（负 = 陷进地里）
+  const shinClear = gfn => {
+    let lo = Infinity;
+    for (const [m, i] of shinV) { _sv.fromBufferAttribute(m.geometry.attributes.position, i); m.applyBoneTransform(i, _sv); _sv.applyMatrix4(m.matrixWorld); const d = _sv.y - gfn(_sv.x, _sv.z); if (d < lo) lo = d; }
+    return lo;
+  };
 
   // 原始场景（静止姿态）坐标 → 模型局部坐标
   targetScene.updateMatrixWorld(true);
@@ -353,6 +377,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       return { ikW: +S.ikW.toFixed(2), drop: +S.drop.toFixed(3), tilt: +(S.tilt / DEG).toFixed(1), yawRate: +S.yawRate.toFixed(2), shift: +S.shift.toFixed(2),
         look: !!(S.look || S.convLook), lookW: +S.lookW.x.toFixed(2), lookDeg: S.dbgLook, attend: !!S.attend, steps: S.steps, stale: S.stale, rateAdj: +S.rateAdj.toFixed(3), talking: S.t < S.talkUntil, nods: S.nods.length,
         gesture: gest.id, gW: +gest.w.toFixed(2), stance: stance.id, sW: +stance.w.toFixed(2),
+        act: [+(S.actLift || 0).toFixed(3), S.actWhy || ''],
         feet: legs.map(l => ({ c: +l.contact.toFixed(2), lock: l.locked, lw: +l.lw.toFixed(2), step: !!l.step, dr: +l.drift.toFixed(3), y: l.dbg, gy: l.gy, gok: l.gok, ankleH: +S.ankleH.toFixed(3), tg: [l.tgt.x, l.tgt.z].map(v => +v.toFixed(3)) })) };
     },
   };
@@ -462,6 +487,30 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       }
     }
     if (!LIFE_ON) { api.warpOK = false; return; }
+    // ---- 0) 单次动作贴地（跪下搜地面、蹲下捡东西）：素材按 UE5 小人的腿长做的，换到我们的人身上跪下时小腿陷进地里
+    //   （m04 / m05 霍普跪下：平地上小腿穿地 11 cm，坡上 25 cm）。这时 IK 是关的（stillBody = 0）。
+    //   量小腿 / 脚的网格顶点离它正下方地面多高，陷进去多少就把整个人往上抬多少（只抬不压，最多 25 cm）
+    //   用脚下的地面基准 plane0（localToWorld 量脚尖骨），不能直接拿 _p.y 比：Mixamo 绑的模型（南希/十一/
+    //   布伦纳/新霍普）bindScanned 里 model.position.y 把模型整体往上抬了（站立姿势量出来的脚到模型原点的距离，
+    //   新霍普这里有 1.06 m），model 原点本来就不在地面上，_p.y 和地面差一截是正常的，不是真的「离地」
+    if (LIFE_FIX.actGround && opts.groundY && hips && !(st.seatW > 0.01) && st.aw > 0.05 && !(CAM && CAM.position.distanceToSquared(_p) > 30 * 30)) {
+      model.localToWorld(_g.set(0, toeY, 0)); const plane0 = _g.y;
+      const gr = opts.groundY(_p.x, _p.z);
+      let need = 0;
+      S.actWhy = 'dy ' + (gr - plane0).toFixed(3);
+      if (Math.abs(gr - plane0) < 0.12) {
+        if (!shinV) shinV = pickShins();
+        S.actWhy += ' v' + shinV.length;
+        if (shinV.length) {
+          model.updateMatrixWorld(true);
+          need = Math.max(0, 0.006 - shinClear(opts.groundY));   // 量的是这一帧动画原样的姿势（抬高在下面才加）
+          S.actWhy += ' need ' + need.toFixed(3);
+        }
+      }
+      need = Math.min(need, 0.25) * clamp(st.aw * 1.5, 0, 1);
+      S.actLift = (S.actLift || 0) + (need - (S.actLift || 0)) * dk(need > (S.actLift || 0) ? 14 : 4, dt);
+    } else if (S.actLift) S.actLift += (0 - S.actLift) * dk(4, dt);
+    if (S.actLift > 1e-4 && hips) { moveWorld(hips, _v.set(0, S.actLift, 0)); }
     const far = !!CAM && CAM.position.distanceToSquared(_p) > 30 * 30;
     const idleW = st.w.idle;
     const stillBody = clamp(1 - st.aw * 1.6, 0, 1);          // 单次动作 / 坐着时关掉腿和倾斜
