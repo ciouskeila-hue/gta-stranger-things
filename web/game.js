@@ -1162,6 +1162,7 @@ const SCAN_FILES = {
   will: 'assets/models/people/will_st.glb',
   // 霍普：Sketchfab sealandair 做的《Chief Jim Hopper》，Uthana 自动绑骨（52 根 mixamorig: 骨架，走下面
   //   usedMixamo 那条身高归一化逻辑，MIXAMO_HEIGHT.hopper = 1.88）。换掉 ygsmoke69 的卡通版 hopper_st
+  //   （嘴 / 牙 / 眨眼：cut_mouth.py + add_face.py，hopper_s1 配方；低面数脸，眨眼幅度小）
   hopper: 'assets/models/people/hopper.glb',
   joyce: 'assets/models/people/joyce_st.glb',
   // 卢卡斯 / 达斯汀：第一章开场 D&D 的另外两个玩家（模型在做，文件不在时只是警告、角色不显示）

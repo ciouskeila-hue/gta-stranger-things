@@ -28,6 +28,7 @@ CFG = {
     'brenner': dict(mat=None, mesh=None, bone='mixamorig:Head', fwd='-y', height=1.85, open=False, groove=0.012, band=(1.598, 1.634), cand=(1.612, 1.632), half=0.025, cx=0.0, neck=1.5, img='AUTO'),
     'nancy':   dict(mat=None, mesh='Mesh_4_22', bone='mixamorig:Head', fwd='+x', height=1.68, open=False, groove=0.012, band=(1.49, 1.52), cand=(1.500, 1.512), half=0.0235, cx=-0.007, lipwin=0.02, neck=1.4, img='AUTO'),
     'mike_real': dict(mat=None, mesh=None, bone='head', fwd='-y', height=None, open=False, groove=0.012, band=(1.245, 1.271), cand=(1.255, 1.267), half=0.018, cx=-0.042, lipwin=0.02, neck=1.2, img='AUTO'),
+    'hopper_s1': dict(mat=None, mesh=None, bone='mixamorig:Head', fwd='-y', height=1.88, open=False, groove=0.012, band=(1.60, 1.655), cand=(1.615, 1.648), half=0.028, cx=0.01, neck=1.45, img='AUTO'),
 }
 C = dict(CFG[NAME])
 for k in ('band', 'cand'):

@@ -38,6 +38,8 @@ CFG = {
                     eyes=[(-0.0352, 1.7000, 0.0150, 0.0042, 0.0038), (0.0316, 1.6988, 0.0135, 0.0042, 0.0038)]),
     'mike_real': dict(kind='scan', fwd='-y', height=None, mat=None, mesh=None, r=0.0115, img='AUTO',
                       eyes=[(-0.0683, 1.3132, 0.0137, 0.0046, 0.0044), (-0.0089, 1.3142, 0.0143, 0.0046, 0.0044)]),
+    'hopper_s1': dict(kind='scan', fwd='-y', height=1.88, mat=None, mesh=None, r=0.0078, bone='mixamorig:Head', img='AUTO',
+                      eyes=[(-0.0138, 1.702, 0.0078, 0.0050, 0.0042), (0.0324, 1.702, 0.0078, 0.0050, 0.0042)]),
 }
 C = dict(CFG[NAME])
 if os.environ.get('EYES'):   # EYES="x,z,w,hu,hl;x,z,w,hu,hl"
