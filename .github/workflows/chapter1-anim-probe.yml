@@ -14,7 +14,7 @@ jobs:
   probe:
     name: anim-probe ${{ matrix.level }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +43,11 @@ jobs:
           URL: http://127.0.0.1:8080/?act1=${{ matrix.level }}
           OUT: ci-out
           GL: swiftshader
+          # CI 是纯软件渲染（SwiftShader），帧率很低（实测均值 ~1.8fps，还有大量卡顿到 0fps 的瞬间），
+          # 而游戏主循环每帧游戏内时间最多推进 0.05s（web/game.js dt 上限），所以真实时间:游戏内时间远不是 1:1。
+          # 默认 AP_MAX=420s 的真实时间预算在这种慢环境下不够把 m02 推进到 m02-4（乔伊斯把听筒递给麦克）阶段，
+          # 上次就卡在了 m02-3。这里只调大自动推进脚本的真实挂钟时间预算，不改任何游戏/测试逻辑本身。
+          AP_MAX: 3000
         run: node tools/ci/driver.js anim-${{ matrix.level }} tests/anim_probe.js
       - uses: actions/upload-artifact@v4
         if: always()
