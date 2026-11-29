@@ -93,6 +93,10 @@ export const STANCES = [
 const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES, ...BODY_POSES, ...GESTURES, ...STANCES].map(a => [a.id, a])) };
 // 上半身叠加时不碰的骨：胯、腿、脚
 const LOWER_BODY = /hip|pelvis|leg|thigh|calf|knee|foot|ball|toe/i;
+// POWER_POSES 叠加轨道专用过滤器：在 LOWER_BODY 基础上再排除颈/头——
+// 与 motion-life.js 的手势/站姿叠加层 UPPER 过滤器保持一致（头颈交给“看向”系统 life.post()，
+// 叠加姿态自带的头颈旋转不应该再叠一层，参见 tests/node_probe/REPORT.md「改动后复测」一节）。
+const OVERLAY_EXCLUDE = /hip|pelvis|leg|thigh|calf|knee|foot|ball|toe|neck|head/i;
 
 // ---------------------------------------------------------------- skeleton profiles
 // map:     目标骨 ← 源骨（UE5 Manny）
@@ -683,7 +687,7 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   const ovActs = {}, ovBones = {};
   for (const def of POWER_POSES) {
     if (!R[def.id]) continue;
-    const tracks = R[def.id].clip.tracks.filter(t => t.name.endsWith('.quaternion') && !LOWER_BODY.test(t.name.split('.')[0]));
+    const tracks = R[def.id].clip.tracks.filter(t => t.name.endsWith('.quaternion') && !OVERLAY_EXCLUDE.test(t.name.split('.')[0]));
     const clip = new THREE.AnimationClip('ov_' + def.id, R[def.id].dur, tracks);
     const a = ovMixer.clipAction(clip);
     a.setLoop(THREE.LoopPingPong, Infinity);
@@ -916,6 +920,34 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       } else if (ovId && ovTarget === 0) { ovStop(ovId); ovId = null; ovW = 0; }
       // 单次动作（捡东西、拍照……）本身就要弯腰，校正减半；叠加姿态（念力 / 举枪）照常校正
       applyPosture(1 - aw * 0.5);
+      // search_ground_v1（跪地搜索）素材重定向后头相对胸口会探得过深（head-chest 竖直分量
+      // 实测可低至 0.06-0.19，探针阈值 0.25——其他动作如 pickup 不会跌破），只对这一条动作、
+      // 这一帧的头/颈做上限夹紧，不改动画素材本身、不影响任何其他 clip 或角色
+      // （严格用 curId==='search' 门控，其余路径完全不执行这段代码）。迭代而不是单次旋转，
+      // 保证无论原始低头幅度多深都能收敛到安全线，角度全程限幅，不会单帧转太猛。
+      // 参见 tests/node_probe/REPORT.md「改动后复测」一节的量化前后对比。
+      if (curId === 'search' && headB && spineChain.length) {
+        const chestB2 = spineChain[spineChain.length - 1];
+        const SAFE_UP = 0.30; // 留余量，确保稳定 >= 0.25 的探测阈值（含浮点误差）
+        const MAX_STEP = 10 * DEG; // 单次迭代最大旋转角，避免瞬间甩头
+        for (let iter = 0; iter < 18; iter++) {
+          model.updateMatrixWorld(true);
+          const hp = wp(headB), cp = wp(chestB2);
+          const dist = Math.max(1e-6, hp.distanceTo(cp));
+          const upVal = (hp.y - cp.y) / dist;
+          if (upVal >= SAFE_UP) break;
+          const lat = _lat.copy(wp(MB[RR.thighR] || headB)).sub(wp(MB[RR.thighL] || cp))
+            .add(wp(MB[RR.armR] || headB).sub(wp(MB[RR.armL] || cp)));
+          lat.addScaledVector(_up, -lat.dot(_up));
+          if (lat.lengthSq() < 1e-8) break;
+          lat.normalize();
+          const deficit = THREE.MathUtils.clamp(SAFE_UP - upVal, 0, 1);
+          const angle = THREE.MathUtils.clamp(deficit * 1.6, 0, MAX_STEP);
+          if (angle <= 0) break;
+          if (neckB) rotWorld(neckB, lat, angle * 0.5);
+          rotWorld(headB, lat, angle * 0.5);
+        }
+      }
       if (life) { lifeSt.ovW = ovW; life.post(dt, lifeSt); }
       if (life && life.hands) life.hands(dt);
     },

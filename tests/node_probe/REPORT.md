@@ -88,3 +88,54 @@ posture(idle): lean 9.5°, gaze -13.7°, neck 21.9°
 ## 后续想证实可以怎么做
 1. 头颈反折：如果想修，最小改动方向是把 `act(printPts[ix].x, printPts[ix].z, 'search', 2.6)` 的等待时长对齐到动作片段实际抬头回正的时间点（实测约 5 秒），或者在 `anim_probe.js` 里把 `search`/`kneel` 类动作单独放宽阈值——这两条路线本次都没有动，需要先确认改时长不会影响 m04/m05 的节奏手感。
 2. 双脚悬空：建议在真实浏览器/游戏里加一次临时 console 打点（在 `motion-life.js` L683 `l.locked=false` 分支和 `jumped` 判定处打印时间戳+状态），对照探针日志的 `t0` 精确到 0.1 秒级，才能真正锁定触发瞬间；本次 Node 环境没有游戏的完整关卡状态机（`L.canMove`/`act()`/摄像机切换时序），无法在不接入关卡脚本的情况下精确复现。
+
+## 6）改动后复测（本次新增，2025 节点时间顺序：先滤镜一致性修复，再头颈反折专项夹紧）
+
+本节是对上面第 4）节结论的更新：**这次确实改了代码**，分两处，范围都严格限定，用 `measure_hopper.mjs`（未改动其测试逻辑本身）在改前/改后分别跑出数值对比，另外新增 `measure_other_poses.mjs` 做跨角色/跨姿态回归，全程仍然无浏览器、无渲染、纯 Node。
+
+### 改动 1：`hero-motion.js` POWER_POSES 叠加过滤器与 `motion-life.js` 的 `UPPER` 对齐
+
+**背景**：`motion-life.js` L273 的手势/站姿叠加层 `UPPER` 过滤器排除 `hip|pelvis|leg|thigh|calf|knee|foot|ball|toe|neck|head`（头颈交给“看向”系统）；但 `hero-motion.js` L95/L686 的 `POWER_POSES`（含 `flashlight`）叠加过滤器 `LOWER_BODY` 只排除下半身，没排除 `neck|head`，两套叠加系统不一致。
+
+**改动**：新增 `OVERLAY_EXCLUDE = /hip|pelvis|leg|thigh|calf|knee|foot|ball|toe|neck|head/i`，只用在 `POWER_POSES` 叠加轨道构建处（原 L686，现调用处），`LOWER_BODY` 原定义保留不删（避免影响任何引用它的地方——实测确认目前只有这一处引用，改动后已无其他引用）。这一步**不影响** `search` 单独播放（那条路径根本不走叠加层），只影响同时开着 `flashlight`/`tk_hold`/`wave_up`/`aim_pistol` 叠加时头颈轨道是否被叠加动作本身的旋转污染。
+
+**量化（霍普 hopper.glb，mixamo 分支）**：
+
+| 场景 | 改前 min up | 改前跌破 0.25 时长 | 改后（仅改动1）min up | 改后跌破时长 |
+|---|---|---|---|---|
+| search 单独播放 | 0.079 | 3.38 s (81/160帧) | 0.076 | 3.33 s (80/160帧，基本不变，符合预期——该路径不经过叠加层) |
+| search + flashlight 叠加（m04/m05 实际路径） | 0.124 | 1.79 s (43/160帧) | **0.190** | **0.58 s (14/160帧)，变轻但仍未达标** |
+| 对照 pickup（无叠加） | 0.316 | 0 | 0.293 | 0（无回归，在跑间噪声范围内） |
+
+结论：改动 1 单独做，方向正确（手电叠加头颈污染确实加重了反折），但**不足以让 search+flashlight 稳定 ≥0.25**，因为 `search` 这条底层动作数据本身低头幅度就很深，不开叠加也已经跌到 0.076。所以还需要改动 2。
+
+**跨角色/跨姿态回归（`measure_other_poses.mjs`，改动 1 落地后立即跑的）**：对霍普和 `brenner.glb` 两个角色分别测了 `aim_pistol`/`tk_hold`/`wave_up`/`flashlight` 四种叠加姿态 + `pickup`/`wave` 两条独立 clip，全部结果都在 idle 附近正常范围（0.85–0.99），无 NaN、无姿态崩塌，和改动前数值一致（差异在跑间噪声内）——确认过滤器统一化没有破坏其他叠加姿态或其他角色。
+
+### 改动 2：`search` 专用头颈夹紧（只影响 `search_ground_v1`，不改动画素材本身）
+
+**方案选择依据**：按任务要求，只考虑“改动范围小且只影响 `search_ground_v1`”的方案。排除了：
+- 直接改 `retargetClip()` 里逐帧烘焙的本地旋转数组——会牵涉未经充分验证的 FK 积分/swing-twist 分解，且作用在素材烘焙阶段，出错时无法在 Node 里用现成的 `postureOf` 公式交叉验证姿态是否合理。
+- 放宽探针阈值 0.25——会影响所有角色/所有动作的判定基准，不符合“只影响 search_ground_v1”的要求。
+- 改 `act(..., 'search', 2.6)` 的等待时长——探针显示低头远在 2.6 秒窗口之外也会发生（TEST B/E 显示单独播放、不受 2.6 秒窗口影响时也跌破），改等待时长治标不治本，而且会动 `act1.js` 关卡节奏，范围不算“小”。
+
+**采用方案**：复用 `hero-motion.js` 里已有的、逐帧在**世界空间**对头/颈做闭环校正的机制（`applyPosture`/`applyFixTo`/`rotWorld`，createHeroMotion 内部闭包，和 `postureOf` 用的是同一套世界空间测量口径）。在 `update(dt, speed)` 的 `applyPosture(...)` 调用之后、`life.post(...)` 之前，新增一段严格用 `curId === 'search'` 门控的迭代夹紧：每帧最多迭代 18 次，每次用和探针完全一致的公式测 `(head.y - chest.y) / |head-chest|`，若低于安全线 `SAFE_UP = 0.30`（比探针阈值 0.25 留出余量），绕世界 lateral 轴把 `neck`/`head` 各转一半角度顶回去，单次迭代限幅 10°，直到达标或迭代上限。只读 `RR.head`/`RR.neck`/`RR.spine`（角色无关的角色 role，不是硬编码骨名），不改变 `search` 以外任何 `curId`，不写回动画片段数据本身。
+
+**量化（霍普，改动 1 + 改动 2 都生效后）**：
+
+| 场景 | 改前（无任何改动）min up / 跌破时长 | 改动1+2 后 min up / 跌破时长 |
+|---|---|---|
+| search 单独播放 | 0.079 / 3.38 s | **0.285 / 0.00 s** |
+| search + flashlight 叠加（m04/m05 实际路径） | 0.124 / 1.79 s | **0.285 / 0.00 s** |
+| search 在 `act()` 2.6s canMove 释放瞬间（TEST E） | 跌破窗口 36/60 帧 | **0/60 帧** |
+| search→走动 立即淡出（TEST G，player 2.6s 后立刻走开） | 0/48（这个场景改前也没问题） | 0/48（不变） |
+| 对照 pickup（未被 `curId==='search'` 门控覆盖） | 0.316 | 0.305（无回归，跑间噪声内） |
+
+**跨角色/跨姿态二次回归**：`measure_other_poses.mjs` 在改动 2 落地后重跑，霍普与 `brenner.glb` 的 `aim_pistol`/`tk_hold`/`wave_up`/`flashlight` 叠加 + `pickup`/`wave` 独立 clip 数值与改动前几乎一致（0.85–0.99 / pickup 0.30 左右 / wave 0.91–0.93），因为这些路径的 `curId` 都不等于 `'search'`，新增代码对它们是死代码，不会执行。
+
+**结论**：霍普 m04/m05 的头颈反折在 Node 实测里已验证可稳定修复（两种触发场景 min up 都 ≥ 0.25，且有余量），跨角色/跨 clip 回归无异常。**仍未在真实浏览器/游戏里用渲染画面肉眼确认头部转动是否自然不突兀**——本任务禁止渲染和启动游戏，这一步留给后续人工在游戏里过一遍 m04/m05 的 search 段确认视觉效果（迭代夹紧每帧限幅 10°、总迭代上限 18 次，理论上不会有肉眼可见的瞬间甩头，但没有画面验证过）。
+
+### 新增文件
+
+- `tests/node_probe/measure_other_poses.mjs`（跨角色/跨姿态回归探针，复用 `measure_hopper.mjs` 同一套 fetch/Request shim）。
+- 本次运行产生的若干 `*_output.txt` 日志文件（`baseline_run_output.txt`、`after_filterfix_output.txt`、`after_clamp_output.txt`、`after_clamp_final_output.txt`、`other_poses_output.txt`、`other_poses_after_output.txt`）留在 `tests/node_probe/` 目录下作为原始运行记录，不提交 git（按任务要求只提交 `hero-motion.js`、本报告、新增的 node_probe 脚本）。
+
