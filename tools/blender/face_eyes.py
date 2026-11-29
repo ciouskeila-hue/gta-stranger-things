@@ -87,12 +87,13 @@ def build(sc, arm, mo, eyes, W, bvh, C, log):
     bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
     cn = [tuple(c.vector) for c in me.corner_normals]
     kill = set()
+    cutEps = C.get('cutEps', 0.008)   # 面中心离眼球开口表面的深度容差：低面数模型三角形大，缝太紧会一个面都剪不到
     for e in eyes:
         ex, ez, aw, hu, hl = e['ell']; ys = e['ys']
         for f in bm.faces:
             if HI is not None and f.material_index != HI: continue
             cc = sum((W[v.index] for v in f.verts), Vector()) / len(f.verts)
-            if abs(cc.y - ys) > 0.008: continue
+            if abs(cc.y - ys) > cutEps: continue
             h = hu if cc.z > ez else hl
             if ((cc.x - ex) / (aw * C.get('cutW', 0.92))) ** 2 + ((cc.z - ez) / (h * C.get('cutH', 0.95))) ** 2 < 1: kill.add(f)
     keep_cn = [cn[li] for p in me.polygons if bm.faces[p.index] not in kill for li in p.loop_indices]
