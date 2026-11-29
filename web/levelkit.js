@@ -235,6 +235,9 @@ export function createLevel(api, cfg) {
     handBusy() {
       let l = false, r = false;
       for (const p of this.props) {
+        // 挂在头骨上、由某只手用 IK 握着的道具（电话听筒）：父骨不是手骨，按 userData.holder / side 记账
+        const u = p.userData;
+        if (u && u.holder === this && (u.side === 'L' || u.side === 'R')) { if (u.side === 'L') l = true; else r = true; continue; }
         const n = p.parent && p.parent.isBone ? p.parent.name : '';
         if (/left|_l$|\.l$/i.test(n)) l = true; else if (/right|_r$|\.r$/i.test(n)) r = true;
       }

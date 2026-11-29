@@ -110,21 +110,24 @@ function earPose(a, side, outP, outQ) {
 }
 function phoneHome(rec) {
   const s = rec.userData; if (!s.home) return;
-  if (s.holder) s.holder.reach(s.side, null, { dur: 0.01 });
+  if (s.holder) { s.holder.reach(s.side, null, { dur: 0.01 }); unregProp(s.holder, rec); }
   s.home.parent.attach(rec); rec.position.copy(s.home.p); rec.quaternion.copy(s.home.q); s.holder = null;
 }
+// 听筒登记到拿着它的人的 props：handBusy() 才知道那只手在忙，说话 / 听的手势不会去驱动它（原来漏了这一步，递听筒的一瞬间被压住的手势突然生效，跟收手动作撞出一帧约 90° 的右臂跳变）
+const regProp = (a, rec) => { if (a.props && !a.props.includes(rec)) a.props.push(rec); };
+const unregProp = (a, rec) => { const i = a.props ? a.props.indexOf(rec) : -1; if (i >= 0) a.props.splice(i, 1); };
 function phoneUp(L, a, rec, o = {}) {
   const s = rec.userData;
   if (!s.home) s.home = { parent: rec.parent, p: rec.position.clone(), q: rec.quaternion.clone() };
   if (!a.bones || !a.bones.head) return Promise.resolve();
   const side = o.side || handNear(a);
-  if (s.holder && s.holder !== a) s.holder.reach(s.side, null, { dur: 0.35 });
+  if (s.holder && s.holder !== a) { s.holder.reach(s.side, null, { dur: 0.35 }); unregProp(s.holder, rec); }
   L.scene.attach(rec);
   const p0 = rec.position.clone(), q0 = rec.quaternion.clone(), P = V(), Q = new THREE.Quaternion();
   // 手腕在听筒外侧、偏下（手背朝外），手指朝前包住听筒
   const sg = side === 'R' ? 1 : -1;
   a.reach(side, () => rec.localToWorld(V(0.012 * sg, -0.045, -0.045)), { dur: o.instant ? 0.01 : 0.35, lean: 0.3, keepRot: 0, aim: () => rec.localToWorld(V(-0.07, -0.01, -0.01)), grip: 0.8 });
-  s.holder = a; s.side = side;
+  s.holder = a; s.side = side; regProp(a, rec);
   const fin = () => { earPose(a, side, P, Q); rec.position.copy(P); rec.quaternion.copy(Q); a.bones.head.attach(rec); };
   if (o.instant || L.skipping) { fin(); return Promise.resolve(); }
   return L.wait(o.delay ?? 0.3).then(() => L.tween(o.dur ?? 0.55, k => { earPose(a, side, P, Q); rec.position.lerpVectors(p0, P, k); rec.quaternion.slerpQuaternions(q0, Q, k); })).then(fin);
@@ -136,7 +139,7 @@ function phoneDown(L, rec, o = {}) {
   const p0 = rec.position.clone(), q0 = rec.quaternion.clone(), hp = s.home.parent;
   hp.updateWorldMatrix(true, false);
   const P = s.home.p.clone().applyMatrix4(hp.matrixWorld), Q = hp.getWorldQuaternion(new THREE.Quaternion()).multiply(s.home.q);
-  const done = () => { hp.attach(rec); rec.position.copy(s.home.p); rec.quaternion.copy(s.home.q); a.reach(s.side, null, { dur: 0.35 }); s.holder = null; };
+  const done = () => { hp.attach(rec); rec.position.copy(s.home.p); rec.quaternion.copy(s.home.q); a.reach(s.side, null, { dur: 0.35 }); unregProp(a, rec); s.holder = null; };
   if (L.skipping) { done(); return Promise.resolve(); }
   return L.tween(o.dur ?? 0.6, k => { rec.position.lerpVectors(p0, P, k); rec.quaternion.slerpQuaternions(q0, Q, k); }).then(done);
 }
