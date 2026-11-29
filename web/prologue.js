@@ -17,6 +17,7 @@ import { createPost } from './prologue-post.js';
 import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
 import { warmShaders } from './shader-warm.js';
+import { makeFace } from './face-life.js';
 
 const FIX_I = 5;                                           // 一盏格栅灯盘正下方的发光强度（坎德拉；绝对值只和曝光有关）
 const RT_GAIN = 1, LENS_GAIN = 1, HEMI_IN = 0.35;          // 实时灯（只照角色 / 会动的东西）相对烘焙的比例、灯罩亮度、角色的环境补光
@@ -263,6 +264,8 @@ export function createPrologue(api) {
       s.model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       const src = api.scanCache.get(key);
       this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, groundY }) : null;
+      // 眨眼 / 眼神：有 blinkL / blinkR 形态键或眼骨的模型才有（face-life.js）；失败不能拖垮整个序章
+      try { this.faceLife = makeFace(s.model, this); } catch (err) { this.faceLife = null; console.warn('makeFace failed', key, err); }
       this.root.updateMatrixWorld(true);
       this.headH = s.bones.head ? s.bones.head.getWorldPosition(_a).y : 1.5;
       this.speed = 0; this.want = null; this.yawT = null; this.vis = true;
@@ -303,6 +306,7 @@ export function createPrologue(api) {
       }
       this.pos.y += (groundY(this.pos.x, this.pos.z) - this.pos.y) * Math.min(1, dt * 12);
       if (this.motion && this.vis) this.motion.update(dt, this.speed);
+      if (this.faceLife && this.vis) this.faceLife.update(dt);   // 必须在动画更新之后：眼骨 / 形态键叠在动画结果上
     }
   }
   const eleven = new Actor('eleven', { player: true });
@@ -764,6 +768,7 @@ export function createPrologue(api) {
     const ty = TK.holding ? state.yaw + Math.PI : (wl > 0 ? Math.atan2(wx, wz) : null);
     if (ty != null) { let d = ty - eleven.root.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; eleven.root.rotation.y += d * Math.min(1, dt * 9); }
     if (eleven.motion) eleven.motion.update(dt, eleven.speed);
+    if (eleven.faceLife && eleven.vis) eleven.faceLife.update(dt);
     // 赤脚 / 拖鞋的脚步
     ply.stepAcc += moved;
     const stride = run ? 1.05 : 0.58;

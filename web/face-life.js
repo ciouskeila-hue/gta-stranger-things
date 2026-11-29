@@ -152,9 +152,12 @@ export function makeFace(model, actor) {
       if (!st.b && st.t >= st.next) { if (st.second) { st.second = false; startBlink(false, true); } else startBlink(); scheduleNext(); }
       let v = 0;
       if (st.b) {
-        const b = st.b; b.t += dt;
+        const b = st.b, t0 = b.t; b.t += dt;
         const c = b.dur * 0.4, x = b.t;
-        if (x < c) { const u = x / c; v = u * u; }
+        // 眨眼只有 0.12–0.18 秒，闭合顶点只在 x = c 一瞬：帧率低 / 卡顿帧（dt 0.05–0.1）时采样会跨过顶点，只闭到 0.4–0.65，看起来眨得又浅又虚。
+        //   经过顶点的那一帧一定显示完全闭合（下一帧开始睁开）
+        if (t0 < c && x >= c) v = 1;
+        else if (x < c) { const u = x / c; v = u * u; }
         else if (x < b.dur) { const u = (x - c) / (b.dur - c); v = 1 - u * (2 - u); }
         else {
           st.b = null;

@@ -33,6 +33,7 @@ import { LEVELS, CHAIN, hasLevel } from './level-registry.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import { loadHeroMotions, createHeroMotion, HERO_ACTIONS, setMotionCamera, setMotionAttention } from './hero-motion.js';
 import { createRagdoll } from './ragdoll.js';
+import { makeFace } from './face-life.js';
 import { spawnDebris, updateDebris, debrisCount, spawnProp } from './debris.js';
 import { sfx } from './sfx.js';
 import { initGunFx, makePistol, muzzleFlash, tracer, decal, updateGunFx, gunFxStats } from './gunfx.js';
@@ -1804,6 +1805,9 @@ class NPC {
       try { this.motion = createHeroMotion(mesh, scanCache.get(scanKey).scene, 'scan', { randomPhase: true, groundY: surfaceY }); }
       catch (err) { console.warn('npc motion retarget failed', scanKey, err); }
     }
+    // 路人也眨眼（face-life.js）：只有带 blinkL / blinkR 形态键或眼骨的扫描模型才有，程序化假人是 null
+    this.faceLife = null;
+    if (scanned) { try { this.faceLife = makeFace(mesh, this); } catch (err) { console.warn('npc makeFace failed', scanKey, err); } }
   }
 
   hurt(point, dir, power) {
@@ -2046,6 +2050,8 @@ class NPC {
       if (this.rising) applyRising(this, dt);
       overlay(this.bones);
       if (this.gun) updateGunPose(this, dt);
+      // 眨眼：离玩家 45 m 以内才更新（远处看不见，省 CPU）；死了、布娃娃时不眨
+      if (this.faceLife && !this.dead && playerPos && this.root.position.distanceToSquared(playerPos) < 2025) this.faceLife.update(dt);
     } else {
       poseRig(this.bones, this.t, this.speed, overlay);
       if (this.rising) applyRising(this, dt);
