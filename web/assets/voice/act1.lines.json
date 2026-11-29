@@ -1,0 +1,671 @@
+{
+ "src": "web/act1.js",
+ "speakers": {
+  "麦克": {
+   "voice": "",
+   "note": ""
+  },
+  "达斯汀": {
+   "voice": "",
+   "note": ""
+  },
+  "卢卡斯": {
+   "voice": "",
+   "note": ""
+  },
+  "威尔": {
+   "voice": "",
+   "note": ""
+  },
+  "惠勒太太": {
+   "voice": "",
+   "note": ""
+  },
+  "乔伊斯": {
+   "voice": "",
+   "note": ""
+  },
+  "": {
+   "voice": "",
+   "note": ""
+  },
+  "警局接线员": {
+   "voice": "",
+   "note": ""
+  },
+  "霍普": {
+   "voice": "",
+   "note": ""
+  },
+  "值班副手": {
+   "voice": "",
+   "note": ""
+  }
+ },
+ "lines": [
+  {
+   "id": "588db4b583",
+   "who": "麦克",
+   "zh": "你们在地道里走了很久。火把一根接一根地灭，墙里面有东西跟着你们在爬。",
+   "en": "You've been in the tunnels a long time. The torches go out one by one... and something inside the walls is crawling along with you.",
+   "line": 462,
+   "bg": false
+  },
+  {
+   "id": "192a0faa92",
+   "who": "达斯汀",
+   "zh": "“有东西”是什么？给个大小。比狗大，还是比狗小？",
+   "en": "Define 'something.' Give me a size. Bigger than a dog, or smaller than a dog?",
+   "line": 464,
+   "bg": false
+  },
+  {
+   "id": "08e7c8780b",
+   "who": "卢卡斯",
+   "zh": "别问了，问了它就是真的。我们退回岔路口，现在就退。",
+   "en": "Don't ask! If you ask, it's real. We fall back to the fork. Right now.",
+   "line": 466,
+   "bg": false
+  },
+  {
+   "id": "fb8186808f",
+   "who": "麦克",
+   "zh": "来不及了。它从黑暗里站起来，比天花板还高。它没有脸。",
+   "en": "Too late. It rises out of the dark, taller than the ceiling. It has no face.",
+   "line": 488,
+   "bg": false
+  },
+  {
+   "id": "61fbeacd3c",
+   "who": "达斯汀",
+   "zh": "没有脸？那它拿什么吃东西？！",
+   "en": "No face? Then what does it eat with?!",
+   "line": 491,
+   "bg": false
+  },
+  {
+   "id": "eeef5478aa",
+   "who": "麦克",
+   "zh": "它闻到你了，威尔。你的回合。",
+   "en": "It smells you, Will. Your turn.",
+   "line": 496,
+   "bg": false
+  },
+  {
+   "id": "43b2a3ad19",
+   "who": "卢卡斯",
+   "zh": "火球！一下烧干净！",
+   "en": "Fireball! Burn it all down!",
+   "line": 498,
+   "bg": false
+  },
+  {
+   "id": "3762c93f80",
+   "who": "达斯汀",
+   "zh": "火球要掷到十三以上！先上护盾，活下来再说！",
+   "en": "Fireball needs a thirteen or better! Shield first, stay alive!",
+   "line": 500,
+   "bg": false
+  },
+  {
+   "id": "c353db5342",
+   "who": "威尔",
+   "zh": "两短一长。要是哪天听见这个，就是我。",
+   "en": "Two short, one long. If you ever hear that... it's me.",
+   "line": 520,
+   "bg": false
+  },
+  {
+   "id": "7d1373ad26",
+   "who": "麦克",
+   "zh": "记下了。现在决定：火球，还是护盾？",
+   "en": "Noted. Now decide. Fireball, or shield?",
+   "line": 523,
+   "bg": false
+  },
+  {
+   "id": "346beb17b5",
+   "who": "达斯汀",
+   "zh": "你笔记上写的什么？给我们看一眼！",
+   "en": "What's in your notes? Let us see, just one look!",
+   "line": 557,
+   "bg": true
+  },
+  {
+   "id": "32187e2ed4",
+   "who": "威尔",
+   "zh": "……它就在我旁边一格。",
+   "en": "...It's right next to me. One square.",
+   "line": 570,
+   "bg": true
+  },
+  {
+   "id": "0c1ee12190",
+   "who": "威尔",
+   "zh": "……火球。",
+   "en": "...Fireball.",
+   "line": 578,
+   "bg": false
+  },
+  {
+   "id": "9f17db3d68",
+   "who": "达斯汀",
+   "zh": "掉哪儿去了？沙发底下？",
+   "en": "Where'd it go? Under the couch?",
+   "line": 618,
+   "bg": false
+  },
+  {
+   "id": "de9c25a8f1",
+   "who": "卢卡斯",
+   "zh": "不算！没看见点数就不算！",
+   "en": "Doesn't count! If nobody saw it, it doesn't count!",
+   "line": 619,
+   "bg": false
+  },
+  {
+   "id": "3086f46c8a",
+   "who": "惠勒太太（楼上）",
+   "zh": "麦克！十点多了，让大家回家，明天还要上学！",
+   "en": "Mike! It's after ten! Send everyone home, you've got school tomorrow!",
+   "line": 630,
+   "bg": false
+  },
+  {
+   "id": "70db42e3d2",
+   "who": "麦克",
+   "zh": "下周接着打。谁都不许偷看我的笔记。",
+   "en": "We finish next week. Nobody touches my notes.",
+   "line": 633,
+   "bg": false
+  },
+  {
+   "id": "10a467f4f3",
+   "who": "威尔",
+   "zh": "……我看见了。点数不够。它抓到我了。",
+   "en": "...I saw it. It wasn't enough. It got me.",
+   "line": 637,
+   "bg": false
+  },
+  {
+   "id": "ca11344310",
+   "who": "麦克",
+   "zh": "只是个游戏。明天学校见。",
+   "en": "It's just a game. See you at school.",
+   "line": 640,
+   "bg": false
+  },
+  {
+   "id": "cfe208a78a",
+   "who": "达斯汀",
+   "zh": "明天学校见！别忘了还我那本怪物手册！",
+   "en": "See you tomorrow! And I want my Monster Manual back!",
+   "line": 672,
+   "bg": true
+  },
+  {
+   "id": "92b9b4f374",
+   "who": "卢卡斯",
+   "zh": "威尔，路上骑快点。",
+   "en": "Will, ride fast on the way home.",
+   "line": 673,
+   "bg": true
+  },
+  {
+   "id": "be808082cb",
+   "who": "麦克",
+   "zh": "我陪你到门口？",
+   "en": "Want me to walk you out?",
+   "line": 733,
+   "bg": false
+  },
+  {
+   "id": "8668d116f6",
+   "who": "威尔",
+   "zh": "两个路口。我连哪块砖会晃都知道。",
+   "en": "It's two blocks. I know which bricks wobble.",
+   "line": 733,
+   "bg": false
+  },
+  {
+   "id": "d4e068bf27",
+   "who": "威尔",
+   "zh": "那个怪物……下周你真让它站起来？",
+   "en": "That monster... are you really gonna make it stand up next week?",
+   "line": 736,
+   "bg": false
+  },
+  {
+   "id": "b11cb5d1ee",
+   "who": "麦克",
+   "zh": "城主不剧透。",
+   "en": "The Dungeon Master doesn't do spoilers.",
+   "line": 737,
+   "bg": false
+  },
+  {
+   "id": "402e493604",
+   "who": "威尔",
+   "zh": "那我下周带两颗骰子。",
+   "en": "Then I'm bringing two dice.",
+   "line": 738,
+   "bg": false
+  },
+  {
+   "id": "07ac7ceb1a",
+   "who": "麦克",
+   "zh": "明天把棋子还给我！",
+   "en": "Bring my figure back tomorrow!",
+   "line": 747,
+   "bg": false
+  },
+  {
+   "id": "1c13d46b7a",
+   "who": "威尔",
+   "zh": "看你下周活不活着回来！",
+   "en": "If you survive till next week!",
+   "line": 749,
+   "bg": false
+  },
+  {
+   "id": "40f4434842",
+   "who": "威尔",
+   "zh": "谁在那儿？",
+   "en": "Who's there?",
+   "line": 790,
+   "bg": false
+  },
+  {
+   "id": "ff1efce1bd",
+   "who": "乔伊斯（对电话）",
+   "zh": "哦，他不在你们那儿。好，谢谢。要是他过去了，不管几点，都给我打电话。",
+   "en": "Oh. He's not with you. Okay, thank you. If he shows up, I don't care what time it is, you call me.",
+   "line": 875,
+   "bg": false
+  },
+  {
+   "id": "a233bcc8c3",
+   "who": "麦克",
+   "zh": "他刚才没回我家。你在电话里说，他也没回来？",
+   "en": "He didn't come back to my house. And he's not home either?",
+   "line": 884,
+   "bg": false
+  },
+  {
+   "id": "429c822057",
+   "who": "乔伊斯",
+   "zh": "他答应九点零五前进门。钥匙他带着。",
+   "en": "He promised he'd be in the door by five past nine. He has his key.",
+   "line": 886,
+   "bg": false
+  },
+  {
+   "id": "8b553bae66",
+   "who": "",
+   "zh": "书包挂在门后。鞋垫边上是干的 — 他没回来过。",
+   "en": "His backpack's on the door hook. The mat's dry. He never came home.",
+   "line": 902,
+   "bg": true
+  },
+  {
+   "id": "ab9cded860",
+   "who": "乔伊斯",
+   "zh": "先看看门后。他的书包还在不在。",
+   "en": "Check behind the door first. See if his backpack's there.",
+   "line": 906,
+   "bg": true
+  },
+  {
+   "id": "095fa9e58d",
+   "who": "麦克",
+   "zh": "我跟到白牌这儿。他在这儿拐进去，往北。没别的人跟着他。",
+   "en": "I followed him to the white sign. He turned in there, heading north. Nobody was following him.",
+   "line": 926,
+   "bg": false
+  },
+  {
+   "id": "6c922e227a",
+   "who": "乔伊斯",
+   "zh": "从那里骑回家，六分钟。所以他没走完这段。",
+   "en": "From there it's six minutes home on the bike. So he never made it through.",
+   "line": 928,
+   "bg": false
+  },
+  {
+   "id": "9fcb5920cf",
+   "who": "麦克",
+   "zh": "我可以现在骑回去看看。",
+   "en": "I can ride back right now and look.",
+   "line": 930,
+   "bg": false
+  },
+  {
+   "id": "6b7c42fe91",
+   "who": "乔伊斯",
+   "zh": "电话先打出去。你把刚才那几句原样再说一遍。",
+   "en": "The call comes first. Say exactly what you just told me, word for word.",
+   "line": 932,
+   "bg": false
+  },
+  {
+   "id": "7008e19061",
+   "who": "乔伊斯（对电话）",
+   "zh": "威尔？你先别挂。你在哪儿？",
+   "en": "Will? Don't hang up. Where are you?",
+   "line": 948,
+   "bg": false
+  },
+  {
+   "id": "bc95799e8a",
+   "who": "麦克",
+   "zh": "他说话了吗？",
+   "en": "Did he say anything?",
+   "line": 954,
+   "bg": false
+  },
+  {
+   "id": "6cca0648d9",
+   "who": "乔伊斯",
+   "zh": "我只听见有人喘气。",
+   "en": "All I heard was someone breathing.",
+   "line": 959,
+   "bg": false
+  },
+  {
+   "id": "74d98e5fd4",
+   "who": "乔伊斯",
+   "zh": "我姓拜尔斯。报我儿子失踪。他骑单车在北边林道上失联。",
+   "en": "My name's Byers. I'm reporting my son missing. He was on his bike on the north trail road.",
+   "line": 968,
+   "bg": false
+  },
+  {
+   "id": "6f598da0a7",
+   "who": "麦克（接话筒）",
+   "zh": "从我这里看，是他自己往北拐。我最后看见的是他车后的红反光片。",
+   "en": "From where I was, he turned north on his own. Last thing I saw was the red reflector on his bike.",
+   "line": 974,
+   "bg": false
+  },
+  {
+   "id": "b149549161",
+   "who": "警局接线员（电话）",
+   "zh": "我叫警长出来。带上你们刚刚看的图，他当面问。",
+   "en": "I'm getting the Chief. Bring the map you were just looking at. He'll ask you himself.",
+   "line": 976,
+   "bg": false
+  },
+  {
+   "id": "a2ea04761d",
+   "who": "霍普",
+   "zh": "从转弯那个地方说。你是看见他进去了，还是他告诉你要进去？",
+   "en": "Start at the turn. Did you see him go in, or did he tell you he was going in?",
+   "line": 1061,
+   "bg": false
+  },
+  {
+   "id": "d4dab4115a",
+   "who": "麦克",
+   "zh": "看见了。他过白牌以后才踩的踏板。",
+   "en": "I saw him. He started pedaling after the white sign.",
+   "line": 1064,
+   "bg": false
+  },
+  {
+   "id": "57c2c50572",
+   "who": "乔伊斯",
+   "zh": "我家没开过门。他也没给任何人打过电话。",
+   "en": "Nobody opened my door. And he didn't call anyone.",
+   "line": 1066,
+   "bg": false
+  },
+  {
+   "id": "e8fceb1487",
+   "who": "霍普",
+   "zh": "后面这句先写“没有已知通话”。有件事说得准，就先把那件事写准。",
+   "en": "Put that last part down as 'no known calls.' If you know one thing for sure, write that one thing down right.",
+   "line": 1068,
+   "bg": false
+  },
+  {
+   "id": "20b1fe4f7e",
+   "who": "值班副手",
+   "zh": "先往同学家问？会不会跟人吵了架，临时不想回去？",
+   "en": "Check his friends' houses first? Maybe he got in a fight, didn't feel like going home?",
+   "line": 1104,
+   "bg": false
+  },
+  {
+   "id": "9c875532e1",
+   "who": "霍普",
+   "zh": "你照样去问。林道我现在去。有孩子会出走，也有孩子连一段路都没走完。",
+   "en": "Ask anyway. I'm taking the trail road now. Some kids run away. Some kids never make it to the end of the road.",
+   "line": 1106,
+   "bg": false
+  },
+  {
+   "id": "faf0f2821c",
+   "who": "麦克",
+   "zh": "他车铃有胶带。黄的。他缠了好几圈，因为车铃一直响。",
+   "en": "His bell has tape on it. Yellow. He wrapped it around a bunch of times, 'cause it kept ringing.",
+   "line": 1133,
+   "bg": false
+  },
+  {
+   "id": "5d7746ef41",
+   "who": "霍普",
+   "zh": "好。我要是看见这个颜色，会打电话。",
+   "en": "Okay. If I see that color, I'll call.",
+   "line": 1135,
+   "bg": false
+  },
+  {
+   "id": "c2c344c870",
+   "who": "乔伊斯",
+   "zh": "打我家里。留一个电话给他。",
+   "en": "Call the house. Leave him a phone to call.",
+   "line": 1138,
+   "bg": false
+  },
+  {
+   "id": "5ac2b4923e",
+   "who": "霍普",
+   "zh": "你回去守。我找得到你，威尔也找得到你。",
+   "en": "You go home and wait. I can find you there. So can Will.",
+   "line": 1140,
+   "bg": false
+  },
+  {
+   "id": "8ed5619a49",
+   "who": "霍普（无线电）",
+   "zh": "我从白牌进。灯照过的路边也算搜过，离路两步的沟底不算。每次转换路段都报位置。",
+   "en": "Going in at the white sign. Roadside under the lights counts as searched. Ditch two steps off the road doesn't. I'll call in every new stretch.",
+   "line": 1165,
+   "bg": false
+  },
+  {
+   "id": "9937f7d7fe",
+   "who": "值班副手（无线电）",
+   "zh": "收到。居民区先问有没有孩子借电话。",
+   "en": "Copy. I'll ask the houses if any kid borrowed a phone.",
+   "line": 1167,
+   "bg": false
+  },
+  {
+   "id": "8dbc7dc474",
+   "who": "值班副手（无线电）",
+   "zh": "屋前屋后都问过了。没有人见到孩子。",
+   "en": "Asked front and back of every house. Nobody's seen the kid.",
+   "line": 1274,
+   "bg": false
+  },
+  {
+   "id": "59459e262b",
+   "who": "霍普",
+   "zh": "路肩上没有刹车印。要是他摔了，车会往沟那边滑。",
+   "en": "No skid marks on the shoulder. If he fell, the bike would've slid toward the ditch.",
+   "line": 1290,
+   "bg": true
+  },
+  {
+   "id": "98fbd8e285",
+   "who": "霍普",
+   "zh": "我看见反光片了。先别叫人过来，泥里有东西。",
+   "en": "I see the reflector. Don't send anybody yet. There's something in the mud.",
+   "line": 1296,
+   "bg": false
+  },
+  {
+   "id": "f6f1f08776",
+   "who": "霍普",
+   "zh": "白牌往北，沟里一辆车。黄色车铃，和孩子说的一样。发现时间二十二点零五。",
+   "en": "North of the white sign, a bike in the ditch. Yellow bell, just like the kid said. Found at twenty-two-oh-five.",
+   "line": 1308,
+   "bg": true
+  },
+  {
+   "id": "5ff579aad9",
+   "who": "值班副手（无线电）",
+   "zh": "写下了。要我叫拜尔斯太太过来认吗？",
+   "en": "Got it. Want me to bring Mrs. Byers out to identify it?",
+   "line": 1309,
+   "bg": true
+  },
+  {
+   "id": "330d913b5c",
+   "who": "霍普",
+   "zh": "先告诉她是车。一定把这句说清楚。",
+   "en": "Tell her it's the bike first. Make sure she hears that part.",
+   "line": 1309,
+   "bg": true
+  },
+  {
+   "id": "a9251c19d6",
+   "who": "霍普（低声记述）",
+   "zh": "车是滑下去的。人下了车，有一串脚印离开路。",
+   "en": "Bike slid down. He got off. One set of tracks leaving the road.",
+   "line": 1320,
+   "bg": false
+  },
+  {
+   "id": "f35d4cdf4c",
+   "who": "值班副手（无线电）",
+   "zh": "他自己走进林子？",
+   "en": "He walked into the woods on his own?",
+   "line": 1321,
+   "bg": false
+  },
+  {
+   "id": "53ffab6587",
+   "who": "霍普",
+   "zh": "知道方向。还不知道为什么。",
+   "en": "I know which way. I don't know why.",
+   "line": 1322,
+   "bg": false
+  },
+  {
+   "id": "b7307c0d1f",
+   "who": "霍普（无线电）",
+   "zh": "备用灯留在林道口。鞋印拐进去了，我往里面走一段。",
+   "en": "Leaving the spare lamp at the trailhead. Tracks turn in. I'm going in a ways.",
+   "line": 1362,
+   "bg": false
+  },
+  {
+   "id": "b4c3495543",
+   "who": "值班副手（无线电）",
+   "zh": "我让下一车的人在白牌等你。别让天线离公路太远。",
+   "en": "I'll have the next car wait at the white sign. Don't let the antenna get too far from the road.",
+   "line": 1363,
+   "bg": false
+  },
+  {
+   "id": "ccefe26fd4",
+   "who": "霍普（无线电）",
+   "zh": "鞋印从走变成了跑。林道口再加一个人，留神听见什么。",
+   "en": "Tracks went from walking to running. Put another man at the trailhead. Tell him to listen.",
+   "line": 1380,
+   "bg": false
+  },
+  {
+   "id": "a9b5a13600",
+   "who": "值班副手（无线电）",
+   "zh": "有人去了。你现在离白牌多远？",
+   "en": "Someone's on the way. How far are you from the sign?",
+   "line": 1381,
+   "bg": false
+  },
+  {
+   "id": "ee10e74b9f",
+   "who": "霍普",
+   "zh": "不到一百米。能看见车灯。",
+   "en": "Under a hundred yards. I can see the headlights.",
+   "line": 1382,
+   "bg": false
+  },
+  {
+   "id": "5d2b5ec877",
+   "who": "霍普",
+   "zh": "四道。最高快两米。没看见第二套脚印。",
+   "en": "Four marks. The tallest almost two meters up. No second set of tracks.",
+   "line": 1400,
+   "bg": false
+  },
+  {
+   "id": "f21165d794",
+   "who": "值班副手（无线电）",
+   "zh": "要叫猎场的人来吗？",
+   "en": "Want me to call the game warden?",
+   "line": 1401,
+   "bg": false
+  },
+  {
+   "id": "728149626a",
+   "who": "霍普",
+   "zh": "让他来看痕迹。别在电话里说是什么动物。",
+   "en": "Have him come look at the marks. Don't say what kind of animal over the phone.",
+   "line": 1402,
+   "bg": false
+  },
+  {
+   "id": "825376e0a9",
+   "who": "霍普",
+   "zh": "威尔？我叫吉姆·霍普。你听得见，就让手边什么东西响一下。",
+   "en": "Will? My name's Jim Hopper. If you can hear me, make something near you make a sound.",
+   "line": 1415,
+   "bg": false
+  },
+  {
+   "id": "a99fc7ef5e",
+   "who": "霍普",
+   "zh": "鞋印断了。林子再往里今晚看不清，得从外侧沿线来。",
+   "en": "Tracks end here. Can't see any deeper tonight. We'll sweep it from the outside in.",
+   "line": 1419,
+   "bg": false
+  },
+  {
+   "id": "dabf5eb4af",
+   "who": "霍普",
+   "zh": "先给拜尔斯家回个电话。让她知道我们在找，还没找到威尔。",
+   "en": "Call the Byers house back first. Let her know we're searching. We haven't found Will yet.",
+   "line": 1449,
+   "bg": false
+  },
+  {
+   "id": "f2bc143889",
+   "who": "值班副手",
+   "zh": "你还要出队？",
+   "en": "You're going back out?",
+   "line": 1450,
+   "bg": false
+  },
+  {
+   "id": "26adeb2b9d",
+   "who": "霍普",
+   "zh": "第一缕光的时候。谁愿意来，让他们带灯，到白牌报到。",
+   "en": "First light. Anyone who wants to come, tell 'em to bring a flashlight and report at the white sign.",
+   "line": 1451,
+   "bg": false
+  }
+ ]
+}
