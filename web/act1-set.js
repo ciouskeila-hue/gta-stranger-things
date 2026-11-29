@@ -738,6 +738,18 @@ export function buildTown(renderer, opt = {}) {
   const screenT = signTexture([{ text: 'DUNGEON', font: 'bold 44px serif' }, { text: 'MASTER', font: 'bold 44px serif' }], { w: 256, h: 160, bg: '#6a2a1c', fg: '#e8c870', border: '#2a1008' });
   // 城主屏风立在麦克（城主，坐南边 z+）面前，三折，挡住他的笔记
   for (const s of [-1, 0, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.006), new THREE.MeshStandardMaterial({ map: screenT, roughness: 0.7 })); p.position.set(s * 0.245, 0.84, 0.36 + Math.abs(s) * 0.06); p.rotation.y = -s * 0.35; table.add(p); }
+  // 屏风两面的画（动态贴片，userData.dyn，不进烘焙；底下的三块板原样留在烘焙里，哈希不变）：
+  //   真的城主屏风外面（朝玩家）是一整幅横跨三折的插画，里面（朝城主）是查表用的规则表；原来三面都只写着 DUNGEON MASTER
+  {
+    const art = dmScreenArt(), rules = dmScreenRules();
+    for (const s of [-1, 0, 1]) {
+      const pv = new THREE.Group(); pv.position.set(s * 0.245, 0.84, 0.36 + Math.abs(s) * 0.06); pv.rotation.y = -s * 0.35; pv.userData.dyn = true; table.add(pv);
+      const slice = (tex, i) => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(1 / 3, 1); t.offset.set(i / 3, 0); return t; };
+      const mk = (tex, i, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.252, 0.192), new THREE.MeshStandardMaterial({ map: slice(tex, i), roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.z = z; m.rotation.y = ry; pv.add(m); return m; };
+      mk(art, 1 - s, -0.0034, Math.PI);   // 外面：从玩家那边看，左边那折（x +）是第一段
+      mk(rules, s + 1, 0.0034, 0);        // 里面：城主看，左边那折（x −）是第一张表
+    }
+  }
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.09, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7, side: THREE.DoubleSide })); cup.position.set(0.24, 0.86, 0.02); table.add(cup);
   // 红骰（d20，磕掉半角）、白骰（d6）、棋子、纸门
   const d20 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014, 0), new THREE.MeshStandardMaterial({ color: 0xb01818, roughness: 0.25, metalness: 0.05, flatShading: true })); d20.position.set(0.38, 0.757, 0.3); table.add(d20);
@@ -1041,6 +1053,7 @@ export function buildByers(renderer) {
     const pts = []; const N = 260;
     for (let i = 0; i <= N; i++) { const t = i / N, a = t * 70 * TAU, sag = Math.sin(t * Math.PI); pts.push(V3(Math.cos(a) * 0.012 + Math.sin(t * Math.PI) * 0.03, -0.1 - sag * 0.62, 0.03 + Math.sin(a) * 0.012 + t * 0.03)); }
     const cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), N * 2, 0.0028, 4, false), mustard); phone.add(cord);
+    S.phoneCord = cord;   // act1.js 换成一根连着听筒的动态卷线（这根留在烘焙里，运行时压掉）
   }
   S.phone = phone; S.receiver = receiver; receiver.userData.dyn = true;
   // 小夜灯（客厅南墙踢脚线上）
@@ -1186,4 +1199,75 @@ export function buildStation(renderer) {
   S.ambOut = { hemi: 0.14, sky: 0x5a6c82, gnd: 0x181a17, moon: 0.3, fog: [0x0e151c, 0.036] };
   S.update = (dt, cam) => { if (S.updateRain) S.updateRain(dt, cam); };
   return S;
+}
+
+// ---------------------------------------------------------------- 城主屏风两面的画（m01 开场 D&D）
+// 外面：横跨三折的一整幅插画（火光里的地下城，一条龙展开翅膀，左边战士举剑、法师搓火球，右边远处城堡），中间那折顶上一条标题。
+//   不照搬任何真实出版物的画，按 80 年代奇幻插画的构图自己画（剪影 + 火光渐变）。每折 256 × 197 px，三折并排一张 768 宽的图
+function dmScreenArt() {
+  const W = 768, H = 197, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#24090a'); sky.addColorStop(0.42, '#7a2410'); sky.addColorStop(0.74, '#c85a1a'); sky.addColorStop(1, '#3a1206');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(430, 118, 8, 430, 118, 250); glow.addColorStop(0, 'rgba(255,210,110,.6)'); glow.addColorStop(1, 'rgba(255,110,30,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  // 远处的城堡（右折）
+  g.fillStyle = '#1e0b08';
+  for (const [x, w, h] of [[610, 26, 92], [642, 40, 64], [690, 22, 104], [718, 30, 70]]) {
+    g.fillRect(x, H - 30 - h, w, h + 30);
+    g.beginPath(); g.moveTo(x - 3, H - 30 - h); g.lineTo(x + w / 2, H - 52 - h); g.lineTo(x + w + 3, H - 30 - h); g.fill();
+  }
+  g.fillStyle = '#ffcf7a'; for (const [x, y] of [[620, 110], [700, 98], [652, 132]]) g.fillRect(x, y, 3, 5);
+  // 龙：身子、脖子、头、两只翅膀、尾巴（中折 → 右折）
+  g.fillStyle = '#120505'; g.strokeStyle = '#120505'; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(385, 112); g.lineTo(300, 26); g.lineTo(334, 70); g.lineTo(272, 52); g.lineTo(318, 94); g.lineTo(256, 98); g.lineTo(380, 128); g.fill();
+  g.beginPath(); g.moveTo(440, 108); g.lineTo(548, 18); g.lineTo(524, 62); g.lineTo(596, 46); g.lineTo(546, 90); g.lineTo(606, 100); g.lineTo(452, 128); g.fill();
+  g.beginPath(); g.ellipse(414, 128, 62, 24, -0.08, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 15; g.beginPath(); g.moveTo(452, 118); g.quadraticCurveTo(488, 104, 500, 70); g.stroke();
+  g.beginPath(); g.moveTo(494, 58); g.lineTo(540, 66); g.lineTo(548, 74); g.lineTo(512, 80); g.lineTo(492, 78); g.fill();
+  g.beginPath(); g.moveTo(498, 58); g.lineTo(492, 44); g.lineTo(506, 57); g.fill();
+  g.lineWidth = 9; g.beginPath(); g.moveTo(362, 136); g.quadraticCurveTo(300, 168, 236, 150); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(236, 150); g.lineTo(212, 140); g.stroke();
+  g.fillStyle = '#ffb030'; g.beginPath(); g.arc(524, 66, 2.4, 0, Math.PI * 2); g.fill();
+  // 左折：战士举剑、法师举杖搓火球
+  g.fillStyle = '#0e0504'; g.strokeStyle = '#0e0504';
+  g.beginPath(); g.moveTo(80, 170); g.lineTo(88, 120); g.lineTo(80, 100); g.lineTo(96, 90); g.lineTo(112, 100); g.lineTo(106, 122); g.lineTo(114, 170); g.fill();
+  g.beginPath(); g.arc(96, 82, 9, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 4; g.beginPath(); g.moveTo(110, 98); g.lineTo(128, 64); g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#d8c8a8'; g.beginPath(); g.moveTo(128, 64); g.lineTo(146, 22); g.stroke();
+  g.fillStyle = '#0e0504'; g.strokeStyle = '#0e0504';
+  g.beginPath(); g.moveTo(160, 172); g.lineTo(170, 118); g.lineTo(166, 104); g.lineTo(180, 96); g.lineTo(194, 106); g.lineTo(192, 124); g.lineTo(204, 172); g.fill();
+  g.beginPath(); g.moveTo(170, 98); g.lineTo(181, 70); g.lineTo(192, 98); g.fill();
+  g.lineWidth = 3; g.beginPath(); g.moveTo(198, 172); g.lineTo(210, 70); g.stroke();
+  const fb = g.createRadialGradient(214, 58, 2, 214, 58, 26); fb.addColorStop(0, 'rgba(255,250,200,1)'); fb.addColorStop(0.35, 'rgba(255,170,40,.95)'); fb.addColorStop(1, 'rgba(255,80,10,0)');
+  g.fillStyle = fb; g.beginPath(); g.arc(214, 58, 26, 0, Math.PI * 2); g.fill();
+  // 地面的乱石剪影
+  g.fillStyle = '#0a0403'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 22) g.lineTo(x, H - 16 - rnd() * 20); g.lineTo(W, H); g.fill();
+  // 颜料颗粒
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(0,0,0,${(rnd() * 0.2).toFixed(3)})`; g.fillRect(rnd() * W, rnd() * H, 1.6, 1.6); }
+  for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(255,220,160,${(rnd() * 0.08).toFixed(3)})`; g.fillRect(rnd() * W, rnd() * H, 1.4, 1.4); }
+  // 标题（中折顶上）
+  g.fillStyle = 'rgba(18,6,3,.8)'; g.fillRect(282, 8, 204, 28); g.strokeStyle = '#c8a050'; g.lineWidth = 1.5; g.strokeRect(284, 10, 200, 24);
+  g.fillStyle = '#ecc874'; g.font = 'bold 14px Georgia, serif'; g.textAlign = 'center'; g.fillText("DUNGEON MASTER'S SCREEN", 384, 27);
+  for (let i = 0; i < 3; i++) { g.strokeStyle = '#2a0e06'; g.lineWidth = 6; g.strokeRect(i * 256 + 3, 3, 250, H - 6); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// 里面：三张查表（攻击表、豁免表、遭遇反应 / 游荡怪物），羊皮纸底、红色表头
+function dmScreenRules() {
+  const W = 768, H = 197, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, W, H);
+  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(90,60,20,${(rnd() * 0.07).toFixed(3)})`; g.fillRect(rnd() * W, rnd() * H, 2, 2); }
+  const table = (x0, title, head, rows) => {
+    g.fillStyle = '#7a1a10'; g.fillRect(x0 + 10, 10, 236, 20); g.fillStyle = '#f2e6c8'; g.font = 'bold 12px Georgia, serif'; g.textAlign = 'center'; g.fillText(title, x0 + 128, 24);
+    const cw = 236 / head.length, rh = (H - 46) / (rows.length + 1);
+    g.font = 'bold 10px Georgia, serif'; g.fillStyle = '#3a1a10';
+    head.forEach((h, i) => g.fillText(h, x0 + 10 + cw * (i + 0.5), 44));
+    g.font = '10px Georgia, serif';
+    rows.forEach((r, j) => { const y = 36 + rh * (j + 1); if (j % 2 === 0) { g.fillStyle = 'rgba(122,26,16,.08)'; g.fillRect(x0 + 10, y - rh * 0.5 - 1, 236, rh); } g.fillStyle = '#2a1a10'; r.forEach((v, i) => g.fillText(String(v), x0 + 10 + cw * (i + 0.5), y + 3)); });
+    g.strokeStyle = 'rgba(58,26,16,.45)'; g.lineWidth = 0.8; g.strokeRect(x0 + 10, 32, 236, H - 42);
+    for (let i = 1; i < head.length; i++) { g.beginPath(); g.moveTo(x0 + 10 + cw * i, 32); g.lineTo(x0 + 10 + cw * i, H - 10); g.stroke(); }
+  };
+  table(0, 'ATTACK MATRIX', ['LV', 'AC9', '7', '5', '3', '1', '-1'], [['1-3', 10, 12, 14, 16, 18, 20], ['4-6', 8, 10, 12, 14, 16, 18], ['7-9', 6, 8, 10, 12, 14, 16], ['10+', 4, 6, 8, 10, 12, 14], ['MON', 9, 11, 13, 15, 17, 19]]);
+  table(256, 'SAVING THROWS', ['', 'F', 'C', 'M', 'T', 'D'], [['DEATH', 12, 11, 13, 13, 10], ['WANDS', 13, 12, 14, 14, 11], ['PARAL.', 14, 14, 13, 13, 12], ['BREATH', 15, 16, 16, 16, 13], ['SPELLS', 16, 15, 15, 15, 14]]);
+  table(512, 'REACTION  2d6', ['ROLL', 'RESULT'], [['2', 'hostile, attacks'], ['3-5', 'unfriendly'], ['6-8', 'uncertain'], ['9-11', 'no attack'], ['12', 'friendly']]);
+  for (let i = 0; i < 3; i++) { g.strokeStyle = '#6a2a1c'; g.lineWidth = 5; g.strokeRect(i * 256 + 2.5, 2.5, 251, H - 5); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }

@@ -24,7 +24,13 @@ const RHYTHM_CSS = `#lvl .rh{position:absolute;left:50%;top:13.5vh;transform:tra
 #lvl .mapbox canvas{display:block;cursor:crosshair}
 #lvl .chk{background:#efe8d4;color:#2a2418;padding:16px 22px;border-radius:3px;box-shadow:0 10px 40px rgba(0,0,0,.7);font:14px "Microsoft YaHei";min-width:420px}
 #lvl .chk h3{margin:0 0 10px;font-size:16px}#lvl .chk div{padding:7px 8px;border-bottom:1px dashed #b8a888;cursor:pointer}#lvl .chk div.ok{color:#2a6a2a}#lvl .chk div.ok::before{content:"✓ ";font-weight:700}
-#lvl .chk div:hover{background:rgba(0,0,0,.05)}`;
+#lvl .chk div:hover{background:rgba(0,0,0,.05)}
+#lvl .gd{position:absolute;left:0;top:0;transform:translate(-50%,-100%);opacity:0;transition:opacity .35s;text-align:center;font:600 11px/1.2 "Microsoft YaHei";color:#ffe6a0;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap}
+#lvl .gd i{display:block;margin:0 auto 4px;width:10px;height:10px;background:#ffd24a;transform:rotate(45deg);border:1px solid rgba(70,45,0,.7);box-shadow:0 0 9px rgba(255,190,60,.75)}
+#lvl .gd.sm i{width:7px;height:7px;margin-bottom:0}#lvl .gd.sm span{display:none}
+#lvl .gd.edge i{width:0;height:0;background:none;border:7px solid transparent;border-bottom:12px solid #ffd24a;border-top:0;box-shadow:none;transform:rotate(var(--a))}
+#lvl .obj .os{display:block;margin-top:2px}#lvl .obj .os span{display:block;font-size:12.5px;color:#cfd6d0}#lvl .obj .os span.ok{color:#8fae94;text-decoration:line-through}
+#lvl .hint{bottom:24.5vh}`;
 
 export function createAct1(api) {
   const mission = api.mission || 'm01';
@@ -45,6 +51,48 @@ function rhythm(L) {
   const beat = (i, t) => setTimeout(() => { dots[i].classList.add('on'); if (i < 2) au.ev.tap(1); else au.ev.drag(); L.shake = Math.max(L.shake, 0.012); }, t);
   beat(0, 0); beat(1, 300); beat(2, 640);
   setTimeout(() => { el.style.opacity = '0'; }, 2300);
+}
+// ---------------------------------------------------------------- 共用：任务标记、分项目标
+// 任务标记：屏幕上一颗黄色菱形 + 距离（GTA / 荒野大镖客的做法：目标在世界里标出来，不用玩家照着目标文字猜方向）。
+//   默认跟着“下一个能按 E 的东西”（L.interact 里 on() 为真、离主角最近的那个）；G.set(位置 / 函数) 指定，G.set(false) 收起。
+//   目标在画外时贴到屏幕边上，变成一个指过去的箭头；过场、地图 / 核对单面板、取景器、离目标不到 near 米（E 提示接手）时收起。
+//   坐着（m01 城主视角）时只标一颗小点，不写距离
+function guide(L, api) {
+  const el = document.createElement('div'); el.className = 'gd'; el.innerHTML = '<i></i><span></span>'; L.ui.appendChild(el);
+  const sp = el.querySelector('span'), cam = api.camera, P = V(), Q = V();
+  const G = { tgt: undefined, near: 1.7, lift: 0.35, label: '' };
+  G.set = (t, o = {}) => { G.tgt = t; G.near = o.near ?? 1.7; G.lift = o.lift ?? 0.35; G.label = o.label || ''; };
+  const autoT = () => {
+    const pl = L.player; if (!pl) return null; let best = null, bd = 1e9;
+    for (const it of L.interact) { if (!it.on()) continue; const p = typeof it.pos === 'function' ? it.pos(V()) : it.pos.clone(); const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < bd) { bd = d; best = p; } }
+    return best || (L.__markT ? L.__markT() : null);
+  };
+  G.tick = () => {
+    const ovl = L.el.ovl && L.el.ovl.style.display === 'flex';
+    let p = null;
+    if (G.tgt !== false && L.player && !L.inCine && !ovl && L.mode !== 'vf' && L.canMove && L.active !== false) p = G.tgt === undefined ? autoT() : (typeof G.tgt === 'function' ? G.tgt() : G.tgt);
+    if (!p) { el.style.opacity = '0'; return; }
+    const src = L.mode === 'bike' && L.myBike ? Q.set(L.myBike.x, 0, L.myBike.z) : Q.copy(L.player.pos);
+    const d = Math.hypot(p.x - src.x, p.z - src.z), seated = L.mode === 'seated';
+    if (!seated && d < G.near) { el.style.opacity = '0'; return; }
+    P.set(p.x, p.y || 0, p.z); if (!p.y) P.y = L.player.pos.y + 1.0; P.y += seated ? 0.06 : G.lift;
+    cam.updateMatrixWorld(); P.project(cam);
+    const behind = P.z > 1; let x = behind ? -P.x : P.x, y = behind ? -P.y : P.y;
+    const mx = 0.9, my = 0.78, edge = behind || Math.abs(x) > mx || Math.abs(y) > my;
+    if (edge) { const k = Math.max(Math.abs(x) / mx, Math.abs(y) / my, 1e-6); x /= k; y /= k; }
+    el.className = 'gd' + (seated ? ' sm' : '') + (edge ? ' edge' : '');
+    if (edge) el.style.setProperty('--a', Math.atan2(x, y).toFixed(3) + 'rad');
+    el.style.left = ((x + 1) / 2 * innerWidth).toFixed(1) + 'px'; el.style.top = ((1 - y) / 2 * innerHeight).toFixed(1) + 'px';
+    el.style.transform = edge ? 'translate(-50%,-50%)' : 'translate(-50%,-100%)';
+    sp.textContent = (G.label ? (typeof G.label === 'function' ? G.label() : G.label) + ' · ' : '') + Math.round(d) + ' m';
+    el.style.opacity = seated ? '0.8' : '0.92';
+  };
+  return G;
+}
+// 分项目标：一行总目标，下面每项一行，做完的打勾划掉（原来一句长目标写全几件事，做了哪件、还差哪件看不出来）
+function objSteps(L, head, items, sub = '') {
+  const draw = () => L.objective(head + '<span class="os">' + items.map(i => { const ok = !!i.done(); return `<span class="${ok ? 'ok' : ''}">${ok ? '✓' : '·'} ${i.t}</span>`; }).join('') + '</span>' + (sub ? `<span style="font-size:12px;color:#9fb0aa">${sub}</span>` : ''));
+  draw(); return draw;
 }
 // ---------------------------------------------------------------- 共用：对白镜头、对白时转身、打电话的听筒
 // 过肩镜头：机位在 a 的头后面 back 米、往右偏 side 米（负数往左），看 b 的脸。按两个人这一刻的位置算（之后机位不动，镜头跟着 b 的头摇）。
@@ -142,6 +190,50 @@ function phoneDown(L, rec, o = {}) {
   const done = () => { hp.attach(rec); rec.position.copy(s.home.p); rec.quaternion.copy(s.home.q); a.reach(s.side, null, { dur: 0.35 }); unregProp(a, rec); s.holder = null; };
   if (L.skipping) { done(); return Promise.resolve(); }
   return L.tween(o.dur ?? 0.6, k => { rec.position.lerpVectors(p0, P, k); rec.quaternion.slerpQuaternions(q0, Q, k); }).then(done);
+}
+// 电话卷线（动态道具，userData.dyn，不进烘焙）：从机身底下连到听筒下端。听筒拿到耳边 / 递给别人时线跟着拉长、垂度变小、卷圈拉开；
+//   挂着时垂成一个 U 形。原来的卷线是场景里的静态网格，两头都在机身上，听筒拿起来以后线还垂在墙上，听筒和机身之间什么都没连。
+//   静态那根不能删（删了三角形数 / 图集布局变了，m02 的烘焙光照贴图哈希对不上）：烘焙合批以后把合批网格里它那一段顶点压成一个点
+//   （看不见，哈希不变）；没烘焙时直接藏起来
+function phoneCord(L, S) {
+  if (!S.phone || !S.receiver) return null;
+  const mat = S.receiver.children[0] && S.receiver.children[0].material;
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.userData.dyn = true; mesh.frustumCulled = false; mesh.castShadow = false; L.scene.add(mesh);
+  const hideStatic = () => {
+    const c = S.phoneCord; if (!c) return;
+    if (c.parent) { c.visible = false; return; }
+    for (const e of (L.bake && L.bake.merged) || []) {
+      let off = 0;
+      for (const p of e.pieces) {
+        const n = p.pos.length / 3;
+        if (p.mesh === c) { const a = e.mesh.geometry.attributes.position; for (let i = off; i < off + n; i++) a.setXYZ(i, a.getX(off), a.getY(off), a.getZ(off)); a.needsUpdate = true; return; }
+        off += n;
+      }
+    }
+  };
+  Promise.resolve(L.lmReady).then(hideStatic).catch(() => {});
+  const A = V(), B = V(), lA = V(1e9, 0, 0), lB = V(1e9, 0, 0), dn = V(0, -1, 0), wn = V(), tan = V(), nx = V(), bx = V(), c = V(), up = V(0, 1, 0);
+  const NP = 150, TURNS = 56, R = 0.0085;
+  const bez = (t, P0, P1, P2, P3, out) => { const u = 1 - t; return out.set(0, 0, 0).addScaledVector(P0, u * u * u).addScaledVector(P1, 3 * u * u * t).addScaledVector(P2, 3 * u * t * t).addScaledVector(P3, t * t * t); };
+  return () => {
+    S.phone.localToWorld(A.set(0, -0.105, 0.03));
+    S.receiver.localToWorld(B.set(0, -0.112, 0.004));
+    if (A.distanceToSquared(lA) < 1e-8 && B.distanceToSquared(lB) < 1e-8) return;
+    lA.copy(A); lB.copy(B);
+    const d = A.distanceTo(B), sag = Math.max(0.03, 0.62 - 0.55 * d);
+    S.phone.getWorldDirection(wn);   // 墙的法线（机身朝屋里那面）：U 形往外鼓一点，不贴进墙
+    const P1 = A.clone().addScaledVector(dn, sag).addScaledVector(wn, 0.03), P2 = B.clone().addScaledVector(dn, sag).addScaledVector(wn, 0.03);
+    const pts = [], q = V();
+    for (let i = 0; i <= NP; i++) {
+      const t = i / NP; bez(t, A, P1, P2, B, c); bez(Math.min(1, t + 0.004), A, P1, P2, B, q); tan.copy(q).sub(c);
+      if (tan.lengthSq() < 1e-12) bez(Math.max(0, t - 0.004), A, P1, P2, B, tan).sub(c).negate();
+      tan.normalize(); nx.crossVectors(tan, Math.abs(tan.y) > 0.9 ? wn : up).normalize(); bx.crossVectors(tan, nx);
+      const a = t * TURNS * Math.PI * 2, r = R * Math.min(1, Math.min(t, 1 - t) * 40);   // 两头收成直的一小段插进机身 / 听筒
+      pts.push(c.clone().addScaledVector(nx, Math.cos(a) * r).addScaledVector(bx, Math.sin(a) * r));
+    }
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), NP * 3, 0.0026, 4, false);
+    mesh.geometry.dispose(); mesh.geometry = g;
+  };
 }
 // 地图：节点点选（描路线 / 标点），区域点选（分派搜索）
 const MAPN = {
@@ -241,12 +333,12 @@ function polyline(pts) {
 // =====================================================================
 function levelM01(api) {
   const T = TOWN;
-  let L;
+  let L, G = null;
   const W = { doorOpen: 0, rolled: false, doorLifted: false, piecePushed: false, willRide: null, willS: 0, willState: 'off', said: {} };
   const cfg = {
     id: 'm01', colors: COLORS, build: r => buildTown(r, {}), expoIn: 1.55, expoOut: 2.4, fillOut: 0.18, camIn: 1.9,
     setup(cp) {
-      L.cp = cp;
+      L.cp = cp; if (G) G.set(undefined);
       const S = L.S;
       W.doorOpen = 0; S.basementDoor.rotation.y = 0;
       mike.show(true); will.show(true); lucas.show(true); dustin.show(true);
@@ -293,6 +385,7 @@ function levelM01(api) {
     update(dt) {
       const S = L.S;
       S.update(dt, api.camera.position);
+      if (G) G.tick();
       S.basementDoor.rotation.y = W.doorOpen * 1.4;
       // 地下室电视：屏幕的冷光微微闪
       if (S.tvScreen) S.tvScreen.material.emissiveIntensity = 0.2 + Math.sin(L.t * 7) * 0.04 + Math.sin(L.t * 23) * 0.03;
@@ -300,7 +393,7 @@ function levelM01(api) {
     },
     debug: () => ({ W: { ...W, willRide: undefined }, will: will.pos.toArray().map(v => +v.toFixed(2)), willState: W.willState, willS: +W.willS.toFixed(1) }),
   };
-  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L); G = guide(L, api);
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
   // 威尔：Sketchfab 上 ygsmoke69 的成品模型（will_st.glb）
@@ -450,8 +543,8 @@ function levelM01(api) {
       cam.fov += (fovOf(32) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
       post.uniforms.uAperture.value = 0.35; post.uniforms.uFocus.value = 0.9;
     };
-    // 玩家是城主：翻笔记 → 把怪物推到威尔的棋子跟前 → 让威尔掷骰
-    L.objective('你是城主：翻开屏风后的笔记，把怪物推到威尔面前，让他掷骰');
+    // 玩家是城主：翻笔记 → 把怪物推到威尔的棋子跟前 → 让威尔掷骰（分三项列出来，做完一项划掉一项；任务标记点着下一件东西）
+    const ob = objSteps(L, '你是城主', [{ t: '翻开屏风后的城主笔记', done: () => W.notesDone }, { t: '把怪物推到威尔的棋子跟前', done: () => W.monsterDone }, { t: '让威尔掷骰', done: () => W.willRolled }]);
     L.hint('鼠标看桌面 · 对准东西按 E');
     const near = p => ({ pos: () => p.getWorldPosition(V()), r: 3, cone: 3.2 });
     L.addInteract({ ...near(S.dmNotes), label: '翻开城主笔记', on: () => !W.notes, use: async () => {
@@ -462,7 +555,9 @@ function levelM01(api) {
       await L.tween(0.5, k => { S.notesCover.position.x = k * 0.19; S.notesCover.rotation.z = k * 0.25; });
       mike.reach(nh, null, { dur: 0.4 });
       L.toast('怪物 · 弱点：火');
-      W.notesDone = true;   // 下一步等翻完再开放（原来按下 E 就开放，手快的话提示会在过场里才弹出来）
+      W.notesDone = true; ob();   // 下一步等翻完再开放（原来按下 E 就开放，手快的话提示会在过场里才弹出来）
+      // 桌对面的反应：城主翻笔记，玩家们伸脖子想偷看（给这一下操作一个回应，原来翻完桌上没人有反应）
+      L.sayBg('达斯汀', '你笔记上写的什么？给我们看一眼！');
     } });
     L.addInteract({ ...near(S.monsterFig), label: '把怪物推到威尔面前', on: () => W.notesDone && !W.monsterMoved, use: async () => {
       W.monsterMoved = true; au().ev.drag();
@@ -472,8 +567,10 @@ function levelM01(api) {
       const mh = mike.reach('auto', () => onTable(S.monsterFig)().add(V(0, 0.05, 0.014)), { dur: 0.3, lean: 0.6, rise: 0.1, avoid: dmScreen, aim: () => onTable(S.monsterFig)().add(V(0, 0.03, -0.05)), grip: 0.3, grasp: true });
       await L.wait(0.3);
       await L.tween(0.8, k => { S.monsterFig.position.lerpVectors(a, b, k); });
+      au().ev.tap(0.6); L.shake = Math.max(L.shake || 0, 0.006);   // 棋子落定“嗒”一声
       mike.reach(mh, null, { dur: 0.45 });
-      W.monsterDone = true;
+      W.monsterDone = true; ob();
+      L.sayBg('威尔', '……它就在我旁边一格。');
     } });
     L.addInteract({ ...near(S.d20), label: '“威尔，掷吧。”', on: () => W.monsterDone && !W.willRolled, use: () => { W.willRolled = true; } });
     await L.until(() => W.willRolled);
@@ -617,6 +714,9 @@ function levelM01(api) {
           const nextL = lights.find(s => s > W.willS + 2) ?? W.willS;
           vT = W.willS < nextL - 1 ? Math.min(3.5, (nextL - W.willS) * 0.9) : 0; W.waiting = vT === 0;
         } else { vT = clamp((pb ? pb.speed : 0) + (pp.s - W.willS + 0.3) * 0.9, 0, 8.5); W.waiting = false; }
+        // 刚停下来等的那一下提示一次（原来威尔停在路灯下等，玩家骑偏了不知道他在哪儿）
+        if (W.waiting && !W.wasWaiting) L.hintFlash('威尔停在前面的路灯下等你 — 跟着标记骑', 3.2);
+        W.wasWaiting = W.waiting;
         if (W.willS > forkS - 14 && pp.s > forkS - 30) W.willState = 'fork';
       }
       b.speed += (vT - b.speed) * Math.min(1, dt * 1.6);
@@ -630,7 +730,16 @@ function levelM01(api) {
       if (b.speed > 0.3) b.mesh.userData.lens.material.emissiveIntensity = 2.6;
     };
     // 台词：出车道 / 路灯下转弯 / 岔口
+    //   任务标记：平时标白牌岔口（带距离，GTA 的目的地标记）；麦克骑偏 / 落后太多时改标威尔
+    const forkP = route.at(forkS), lostNow = () => { const pb = L.myBike; if (!pb) return false; const pp = route.project(pb.x, pb.z); return pp.d > 10 || W.willS - pp.s > 18; };
+    G.set(() => W.willState === 'turn' ? null : lostNow() ? will.head(V()) : V(forkP.x, 0, forkP.z), { near: 5, lift: 0.6, label: () => lostNow() ? '威尔' : '白牌岔口' });
     const say1 = L.until(() => W.willS > 22).then(async () => { await L.say('麦克', '我陪你到门口？'); await L.say('威尔', '两个路口。我连哪块砖会晃都知道。'); });
+    //   枫树街东段一百米只有车轮声（原来这一段 15 秒没有一句话）：两个人接着聊刚才那局（不碰主线，只给骑车段一点内容）
+    const say2 = say1.then(() => L.until(() => W.willS > 62)).then(async () => {
+      await L.say('威尔', '那个怪物……下周你真让它站起来？');
+      await L.say('麦克', '城主不剧透。');
+      await L.say('威尔', '那我下周带两颗骰子。');
+    });
     await L.until(() => W.willS > route.project(110, 17).s);
     L.hintFlash('街角路灯 — 北边林道口那块白牌，就是威尔回家的方向', 4);
     await L.until(() => W.willState === 'fork' && W.willS > forkS - 2);
@@ -642,8 +751,8 @@ function levelM01(api) {
     will.overlay('wave_up'); setTimeout(() => will.overlay(null), 1500);
     await L.say('威尔', '看你下周活不活着回来！');
     await L.until(() => W.willS > mirkS + 18);
-    await say1.catch(() => {});
-    L.objective('');
+    await say1.catch(() => {}); await say2.catch(() => {});
+    L.objective(''); G.set(false);
   }
   // ---- 4. 与麦克视点分离：林道（演出）
   async function phaseWoods() {
@@ -716,12 +825,12 @@ function levelM01(api) {
 //  m02 · 最后一通电话
 // =====================================================================
 function levelM02(api) {
-  let L;
+  let L, G = null, cordTick = null;
   const W = { knocked: false, door: 0, sawBag: false, mapped: false };
   const cfg = {
     id: 'm02', colors: COLORS, build: r => buildByers(r), expoIn: 1.05, expoOut: 2.2, camIn: 1.8,
     setup(cp) {
-      W.door = 0; L.S.frontDoor.rotation.y = 0;
+      W.door = 0; L.S.frontDoor.rotation.y = 0; if (G) G.set(undefined);
       // 乔伊斯背靠电话那面墙站、脸朝屋里（yaw π）：听筒拿在耳边、电话线拉到墙上；原来她面朝墙（-π/2），镜头怎么摆都只有后脑勺
       mike.place(4.5, 9.4, Math.PI); joyce.place(5.75, 4.85, Math.PI); joyce.hold('radio', { instant: true, loop: true });   // 玩家到门口之前她就在打电话，不要镜头里一帧切进去
       phoneHome(L.S.receiver);   // 重来时听筒先挂回去（开场 porch() 里黑场时再拿到她耳边）
@@ -734,14 +843,16 @@ function levelM02(api) {
     },
     update(dt) {
       L.S.frontDoor.rotation.y = -W.door * 1.5;
+      if (G) G.tick(); if (cordTick) cordTick();
       if (L.S.nightLight) L.S.nightLight.material.emissiveIntensity = W.flick ? (Math.random() < 0.5 ? 0.2 : 2) : 2;
     },
     debug: () => ({ W }),
   };
-  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L); G = guide(L, api);
   const { state } = api, S = L.S, au = L.au;
   const mike = L.actor('mike', { player: true, armDamp: 0.45, name: '麦克' });
   const joyce = L.actor('joyce', { name: '乔伊斯' });
+  cordTick = phoneCord(L, S);
   L.setPlayer(mike); L.speakers = { '麦克': mike, '乔伊斯': joyce };
   const head = a => () => a.head(V());
   const off = (a, x, y, z) => () => a.head(V()).add(V(x, y, z));
@@ -782,9 +893,22 @@ function levelM02(api) {
   async function kitchen() {
     L.phase = 'm02-2';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
-    L.objective('进屋 — 看看厨房');
-    L.addInteract({ pos: V(3.4, 1.4, 5.7), r: 1.8, label: '威尔的书包', on: () => !W.sawBag, use: async () => { W.sawBag = true; mike.face(3.4, 5.7); mike.play('pickup'); L.sayBg('', '书包挂在门后。鞋垫边上是干的 — 他没回来过。'); } });
-    L.addInteract({ pos: () => S.routeMap.getWorldPosition(V()), r: 1.8, label: '电话簿里的送货路线图', on: () => !W.mapped, use: () => { W.mapped = 'open'; } });
+    // 两件事分开列（原来目标只写“看看厨房”，书包那一下可做可不做，很多人直接去翻路线图，漏掉“他没回来过”这条线索）
+    const ob = objSteps(L, '进屋看看', [{ t: '门后威尔的书包', done: () => W.sawBag }, { t: '餐桌上电话簿里的送货路线图', done: () => W.mapped }]);
+    L.addInteract({ pos: V(3.4, 1.4, 5.7), r: 1.8, label: '威尔的书包', on: () => !W.sawBag, use: async () => {
+      W.sawBag = true; ob(); L.canMove = false; mike.face(3.4, 5.9); await L.wait(0.2);
+      // 手伸过去掀一下书包盖、捏一下鞋垫边（原来播的是弯腰捡地上东西的动作，书包挂在 1.4 m 高的门后）
+      const bp = () => V(3.4, 1.46, 5.84);
+      const h = mike.reach('auto', bp, { dur: 0.4, lean: 0.25, aim: () => V(3.4, 1.42, 5.95), grip: 0.55 });
+      au().ev.papers(); await L.wait(0.9);
+      if (h) mike.reach(h, null, { dur: 0.45 });
+      L.sayBg('', '书包挂在门后。鞋垫边上是干的 — 他没回来过。');
+      L.canMove = true;
+    } });
+    L.addInteract({ pos: () => S.routeMap.getWorldPosition(V()), r: 1.8, label: () => W.sawBag ? '电话簿里的送货路线图' : '电话簿里的送货路线图（乔伊斯：先看看他的书包）', on: () => !W.mapped && (W.sawBag || !W.mapNag), use: () => {
+      if (!W.sawBag) { W.mapNag = true; L.sayBg('乔伊斯', '先看看门后。他的书包还在不在。'); return; }
+      W.mapped = 'open';
+    } });
     await L.until(() => W.mapped === 'open');
     L.clearInteract(); L.canMove = false; L.objective('');
     // 描路线：从惠勒家开始，沿实际骑过的路描到威尔拐弯的那个路口
@@ -878,7 +1002,7 @@ function levelM02(api) {
 //  m03 · 警长
 // =====================================================================
 function levelM03(api) {
-  let L;
+  let L, G = null;
   const W = { mapped: false, checked: false, coat: false, torch: false, carDoor: 0, out: false };
   const cfg = {
     id: 'm03', colors: COLORS, build: r => buildStation(r), expoIn: 1.0, expoOut: 2.2, camIn: 2.0, walkSpeed: 1.6,
@@ -892,12 +1016,13 @@ function levelM03(api) {
     async run() { await interview(); await mapping(); await ledger(); await garage(); L.finish({ next: 'm04' }); },
     update(dt) {
       L.S.update(dt, api.camera.position);
+      if (G) G.tick();
       const c = L.S.car.userData; c.door.rotation.y = (c.doorSign || -1) * W.carDoor * 1.1;
       if (W.out) { c.redM.emissiveIntensity = (Math.sin(L.t * 9) > 0 ? 3 : 0.2); c.bluM.emissiveIntensity = (Math.sin(L.t * 9) > 0 ? 0.2 : 3); }
     },
     debug: () => ({ W }),
   };
-  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L); G = guide(L, api);
   const { state } = api, S = L.S, au = L.au;
   const hopper = L.actor('hopper', { player: true, name: '霍普' });
   const mike = L.actor('mike', { armDamp: 0.45, name: '麦克' });
@@ -1021,10 +1146,20 @@ function levelM03(api) {
   async function garage() {
     L.phase = 'm03-4';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
-    L.objective('去车库：挂架上取手电和防雨衣，上车');
-    L.addInteract({ pos: V(21.4, 1.3, 1.9), r: 1.8, cone: 1.4, label: '防雨衣', on: () => !W.coat, use: async () => { W.coat = true; L.canMove = false; hopper.face(21.7, 1.9); hopper.play('opendoor'); await L.wait(0.7); S.coat.visible = false; au().ev.papers(); await L.wait(0.9); L.canMove = true; } });
-    L.addInteract({ pos: V(21.4, 1.5, 2.55), r: 1.8, cone: 1.4, label: '手电', on: () => !W.torch, use: async () => { W.torch = true; L.canMove = false; hopper.face(21.7, 2.55); hopper.play('opendoor'); await L.wait(0.7); S.torch.visible = false; au().ev.lockClick(); await L.wait(0.9); L.canMove = true; } });
-    L.addInteract({ pos: V(16.5, 1.1, 4.2), r: 1.7, cone: 1.4, label: () => W.coat && W.torch ? '拉开驾驶座车门' : '拉开驾驶座车门（先拿手电和雨衣）', on: () => W.carDoor < 0.5, use: async () => { if (!(W.coat && W.torch)) { L.hintFlash('挂架上的手电和防雨衣还没拿'); return; } au().ev.carDoor(true); await L.tween(0.6, k => { W.carDoor = k; }); } });
+    const ob = objSteps(L, '去车库，出车', [{ t: '挂架上的手电', done: () => W.torch }, { t: '挂架上的防雨衣', done: () => W.coat }, { t: '拉开驾驶座车门', done: () => W.carDoor > 0.5 }]);
+    G.set(() => !W.torch ? V(21.4, 1.5, 2.55) : !W.coat ? V(21.4, 1.3, 1.9) : V(16.5, 1.1, 4.2), { near: 1.6 });
+    // 伸手从挂架上摘下来（原来播开门的动作，手在半空推一下，东西自己消失）：手到了东西才收起来
+    const take = async (obj, snd) => {
+      L.canMove = false; const p = obj.getWorldPosition(V()); hopper.face(p.x, p.z); await L.wait(0.25);
+      const h = hopper.reach('auto', () => obj.getWorldPosition(V()), { dur: 0.4, lean: 0.3, grip: 0.8, grasp: true });
+      if (!h) hopper.play('opendoor');
+      await L.wait(h ? 0.45 : 0.7); obj.visible = false; snd();
+      if (h) hopper.reach(h, null, { dur: 0.45 });
+      ob(); await L.wait(0.55); L.canMove = true;
+    };
+    L.addInteract({ pos: V(21.4, 1.3, 1.9), r: 1.8, cone: 1.4, label: '防雨衣', on: () => !W.coat, use: async () => { W.coat = true; await take(S.coat, () => au().ev.papers()); } });
+    L.addInteract({ pos: V(21.4, 1.5, 2.55), r: 1.8, cone: 1.4, label: '手电', on: () => !W.torch, use: async () => { W.torch = true; await take(S.torch, () => au().ev.lockClick()); } });
+    L.addInteract({ pos: V(16.5, 1.1, 4.2), r: 1.7, cone: 1.4, label: () => W.coat && W.torch ? '拉开驾驶座车门' : '拉开驾驶座车门（先拿手电和雨衣）', on: () => W.carDoor < 0.5, use: async () => { if (!(W.coat && W.torch)) { L.hintFlash('挂架上的手电和防雨衣还没拿'); return; } au().ev.carDoor(true); await L.tween(0.6, k => { W.carDoor = k; }); ob(); } });
     await L.until(() => W.carDoor > 0.9);
     L.clearInteract(); L.objective('');
     await L.cine(async () => {
@@ -1048,13 +1183,13 @@ function levelM03(api) {
 // =====================================================================
 function levelM04(api, from) {
   const T = TOWN;
-  let L;
+  let L, G = null;
   const W = { reflector: false, photos: 0, trackEnd: false, recorded: false, tag: false, lamp: false, prints: [false, false, false], scar: false, called: false, endMark: false, back: false };
   const cfg = {
     id: 'm04', colors: COLORS, build: r => buildTown(r, { rain: true, bake: false, torch: true }), expoIn: 1.0, expoOut: 2.8, fillOut: 0.3, torchI: 48, camOut: 2.7,
     photoMiss: '这张没拍到要的东西 — 退一步，把它放在取景框中间',
     setup(cp) {
-      L.cp = cp;
+      L.cp = cp; if (G) G.set(undefined);
       const S = L.S;
       if (from === 'm05' || cp === 'm05') { hopper.place(T.bikeAt.x + 6, T.bikeAt.z - 3, Math.PI / 2 + 0.3); L.torchOn = true; }
       else hopper.place(T.carAt.x - 1.5, T.carAt.z - 3.2, Math.PI);
@@ -1068,6 +1203,7 @@ function levelM04(api, from) {
     },
     update(dt) {
       L.S.update(dt, api.camera.position);
+      if (G) G.tick();
       const c = car.userData;
       // 前灯自发光：5 的时候镜头里糊成一大团光晕（m05 回车镜头），1.6 能看清是两盏前灯
       c.headM.emissiveIntensity = 1.6; c.tailM.emissiveIntensity = 2;
@@ -1076,7 +1212,7 @@ function levelM04(api, from) {
     },
     debug: () => ({ W, torch: !!L.torchOn }),
   };
-  L = createLevel(api, cfg); addCss(L); faceTalkers(L);
+  L = createLevel(api, cfg); addCss(L); faceTalkers(L); G = guide(L, api);
   const { state } = api, S = L.S, au = L.au;
   const hopper = L.actor('hopper', { player: true, name: '霍普' });
   L.setPlayer(hopper); L.speakers = { '霍普': hopper };
@@ -1147,23 +1283,36 @@ function levelM04(api, from) {
     L.__markT = () => reflector.getWorldPosition(V());
     L.hint('F 开关手电');
     setTimeout(() => L.hint(''), 4000);
+    // 找反光片是这一段的玩法，不直接标出来；找得久了一层层给提示（先是霍普自言自语点出“沟”，再给方向，最后才标沟沿那一片）。
+    //   原来只有一句目标文字，车到单车 42 m 的雨夜路肩上什么都没有，往南走、往林子里走都没人管
+    G.set(false);
+    const t0 = L.t, help = { n: 0 };
     // 反光片：手电照到它（光锥内、10 m 内）它才会亮起来 —— 距离按人（手电）算，方向按镜头算
-    await L.until(() => { const p = reflector.getWorldPosition(V()), d = p.distanceTo(api.camera.position), dp = p.distanceTo(hopper.root.position); const dir = p.clone().sub(api.camera.position).normalize(); const lit = L.torchOn && d < 13 && dir.dot(api.camera.getWorldDirection(V())) > 0.93; reflector.material.emissiveIntensity = lit ? 3.5 : 0.05; return lit && dp < 7.5; });
+    await L.until(() => {
+      const el = L.t - t0;
+      if (help.n === 0 && el > 10) { help.n = 1; L.sayBg('霍普', '路肩上没有刹车印。要是他摔了，车会往沟那边滑。'); }
+      if (help.n === 1 && el > 30) { help.n = 2; L.hintFlash('沟在路的东边 — 往北走，手电往沟底照', 4.5); }
+      if (help.n === 2 && el > 50) { help.n = 3; G.set(V(T.ditchX, 0, bz + 5), { label: '沟沿', near: 5 }); }
+      const p = reflector.getWorldPosition(V()), d = p.distanceTo(api.camera.position), dp = p.distanceTo(hopper.root.position); const dir = p.clone().sub(api.camera.position).normalize(); const lit = L.torchOn && d < 13 && dir.dot(api.camera.getWorldDirection(V())) > 0.93; reflector.material.emissiveIntensity = lit ? 3.5 : 0.05; return lit && dp < 7.5; });
+    G.set(undefined);
     L.__markT = null; au().ev.sting();
     await L.say('霍普', '我看见反光片了。先别叫人过来，泥里有东西。');
   }
   async function photos() {
     L.phase = 'm04-2';
     L.vfAllowed = true;
-    L.objective('拍三张入册照片：车的全景 · 车铃上的黄胶带 · 车辙的末端<br><span style="font-size:12px;color:#9fb0aa">别挪车</span>');
+    const pt = L.photoTargets;
+    const ob = objSteps(L, '拍三张入册照片', [{ t: '沟里的单车全景', done: () => pt[0].done }, { t: '车铃上的黄胶带（凑近）', done: () => pt[1].done }, { t: '车辙的末端（沟沿上那道滑痕）', done: () => pt[2].done }], '别挪车');
+    G.set(() => !pt[0].done ? null : !pt[1].done ? pt[1].pos() : !pt[2].done ? rutEnd : null, { near: 1.2, lift: 0.25 });
     L.hint('右键 / C 举相机 · 左键拍 · 再按一次放下');
-    const said = {};
+    const said = {}; let nDone = 0;
     await L.until(() => {
+      if (W.photos !== nDone) { nDone = W.photos; ob(); }
       if (L.photoTargets[0].done && !said.a) { said.a = 1; L.sayBg('霍普', '白牌往北，沟里一辆车。黄色车铃，和孩子说的一样。发现时间二十二点零五。'); }
       if (L.photoTargets[1].done && !said.b) { said.b = 1; setTimeout(() => { L.sayBg('值班副手（无线电）', '写下了。要我叫拜尔斯太太过来认吗？'); setTimeout(() => L.sayBg('霍普', '先告诉她是车。一定把这句说清楚。'), 4200); }, 4000); }
       return W.photos >= 3;
     });
-    L.setVF(false); L.vfAllowed = false; L.hint('');
+    L.setVF(false); L.vfAllowed = false; L.hint(''); G.set(undefined);
   }
   async function tracks() {
     L.phase = 'm04-3';
@@ -1178,25 +1327,40 @@ function levelM04(api, from) {
   }
   async function markers() {
     L.phase = 'm04-4';
-    L.objective('在靠路的低枝上夹搜救标识，沟沿放一盏备用灯');
-    L.addInteract({ pos: V(bx + 1.8, 1.4, bz - 1.2), r: 1.8, cone: 1.4, label: '夹上搜救标识', on: () => !W.tag, use: () => { W.tag = true; act(bx + 1.8, bz - 1.2, 'opendoor', 1.8); tag.position.set(bx + 1.8, ty(bx + 1.8, bz - 1.2) + 1.45, bz - 1.2); tag.visible = true; au().ev.papers(); } });
-    L.addInteract({ pos: V(bx - 1.1, ty(bx - 1.1, bz + 0.6) + 0.3, bz + 0.6), r: 1.8, cone: 1.4, label: '放下备用灯', on: () => !W.lamp, use: () => {
-      W.lamp = true; act(bx - 1.1, bz + 0.6, 'pickup', 2.2); const p = V(bx - 1.1, ty(bx - 1.1, bz + 0.6) + 0.15, bz + 0.6); spare.visible = true;
-      S.outdoorFix.push({ pos: p.clone().add(V(0, 0.25, 0)), color: 0xffd8a0, I: 3, dist: 0 }); au().ev.lockClick();
+    const ob = objSteps(L, '给后面的人留路标', [{ t: '靠路的低枝上夹搜救标识', done: () => W.tag }, { t: '沟沿放一盏备用灯', done: () => W.lamp }]);
+    const tagP = V(bx + 1.8, ty(bx + 1.8, bz - 1.2) + 1.45, bz - 1.2);
+    L.addInteract({ pos: V(bx + 1.8, 1.4, bz - 1.2), r: 1.8, cone: 1.4, label: '夹上搜救标识', on: () => !W.tag, use: async () => {
+      W.tag = true; L.canMove = false; hopper.face(tagP.x, tagP.z); await L.wait(0.25);
+      // 抬手把标识夹到枝上：手到了枝头标识才出现（原来播开门动作，标识凭空出现在半空）
+      const h = hopper.reach('auto', tagP, { dur: 0.45, lean: 0.2, aim: tagP.clone().add(V(0, 0.05, 0)), grip: 0.7 });
+      if (!h) hopper.play('opendoor');
+      await L.wait(0.5); tag.position.copy(tagP); tag.visible = true; au().ev.papers();
+      await L.wait(0.35); if (h) hopper.reach(h, null, { dur: 0.45 });
+      ob(); await L.wait(0.4); L.canMove = true;
     } });
-    await L.until(() => W.tag && W.lamp);
-    L.clearInteract();
+    L.addInteract({ pos: V(bx - 1.1, ty(bx - 1.1, bz + 0.6) + 0.3, bz + 0.6), r: 1.8, cone: 1.4, label: '放下备用灯', on: () => !W.lamp, use: () => {
+      W.lamp = true; act(bx - 1.1, bz + 0.6, 'pickup', 2.2); const p = V(bx - 1.1, ty(bx - 1.1, bz + 0.6) + 0.15, bz + 0.6);
+      // 蹲下去、灯落地那一下才亮（原来一按 E 灯就亮着出现在脚边）
+      L.wait(0.9).then(() => { spare.visible = true; S.outdoorFix.push({ pos: p.clone().add(V(0, 0.25, 0)), color: 0xffd8a0, I: 3, dist: 0 }); au().ev.lockClick(); ob(); }).catch(() => {});
+    } });
+    await L.until(() => W.tag && W.lamp && spare.visible);
+    L.clearInteract(); L.canMove = false;
     // 等放灯的弯腰动作做完再进过场（原来过场里马上拿对讲机，蹲着的腿一帧弹直）
     await L.until(() => !hopper.motion || !hopper.motion.playing);
+    L.objective('');
     await L.cine(async () => {
-      // 把霍普和沟里的车一起框进来（原来只对准车、机位 0.4 m 高，霍普站在车旁时头被切掉）
-      const mid = () => { const b = willBike.position, h = hopper.head(V()); return V((b.x + h.x) / 2, (ty(b.x, b.z) + 0.3 + h.y - 0.25) / 2, (b.z + h.z) / 2); };
-      // 机位跟着霍普最后站的位置算：从“两人连线中点”往路肩那边（原机位 bx − 3.6, bz − 1.5 的方向）退 D 米，D 随霍普离车的远近变；
-      //   机高降到地面 + 1.25（原来 1.7 m 高、离车 3.9 m，先放灯后夹标识时霍普站到 5.5 m 外，车被压到画面最底下切掉一截）
-      const camAt = () => { const m = mid(), h = hopper.pos, b = willBike.position, s = Math.hypot(h.x - b.x, h.z - b.z), D = Math.max(5.0, s * 1.4 + 3.5);
-        const dx = bx - 3.6 - m.x, dz = bz - 1.5 - m.z, l = Math.hypot(dx, dz) || 1, x = m.x + dx / l * D, z = m.z + dz / l * D; return V(x, ty(x, z) + 1.25, z); };
-      const cp = camAt();
-      await L.shot({ pos: cp, look: mid, mm: 30, dur: 2.4, focus: +cp.distanceTo(mid()).toFixed(2), ap: 0.5 });
+      // 两种交互顺序最后站的地方不一样（先夹标识后放灯：站在路这边的沟沿；先放灯后夹标识：站到沟对岸的林子边），
+      //   原来机位跟着他最后的位置算，后一种顺序霍普在沟对岸、离车 5 m 多，人和车压在画面底下一角。
+      //   改成固定的“入画走位”：机位定死在路肩上，霍普从他站的地方走到鞋印起头那棵挂了标识的树下（鞋印往林子里去的方向），
+      //   转过来对着路这边打无线电。站在路这边时绕过单车的北头走（不从车上跨过去）。两种顺序最后的画面一样
+      const st = V(bx + 1.45, 0, bz - 0.55);
+      const camP = V(bx - 3.7, 0, bz + 1.9); camP.y = ty(camP.x, camP.z) + 1.55;
+      const look = () => { const h = hopper.head(V()), b = willBike.position; return V(lerp(b.x, h.x, 0.55), lerp(ty(b.x, b.z) + 0.35, h.y - 0.2, 0.55), lerp(b.z, h.z, 0.55)); };
+      const shotP = L.shot({ pos: camP, look, mm: 30, dur: 2.6, focus: +camP.distanceTo(V(bx + 0.6, camP.y, bz - 0.2)).toFixed(2), ap: 0.45 });
+      const pts = hopper.pos.x < bx + 0.6 ? [[bx - 0.4, bz + 1.6], [bx + 1.3, bz + 0.7], [st.x, st.z]] : [[st.x, st.z]];
+      if (Math.hypot(hopper.pos.x - st.x, hopper.pos.z - st.z) > 0.3) await hopper.walkPath(pts, 1.1).catch(() => {});
+      hopper.face(camP.x, camP.z);
+      await shotP;
       hopper.play('radio', { fade: 0.6 });
       await L.say('霍普（无线电）', '备用灯留在林道口。鞋印拐进去了，我往里面走一段。');
       await L.say('值班副手（无线电）', '我让下一车的人在白牌等你。别让天线离公路太远。');
@@ -1210,8 +1374,8 @@ function levelM04(api, from) {
     if (from === 'm05') { L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 1200); }
     L.card('第一幕 · 失踪', '两米高的刮痕', '米尔克伍德林深处 · 22:20'); setTimeout(() => L.cardOff(), 3800);
     au().fade('rain', 0.4, 2); au().fade('wind', 0.16, 2);
-    L.objective('比对三处鞋印：大小、鞋底花纹');
-    cmpIdx.forEach((ix, n) => L.addInteract({ pos: printPts[ix], r: 1.6, cone: 1.5, label: `比对鞋印（${n + 1} / 3）`, on: () => !W.prints[n] && (n === 0 || W.prints[n - 1]), use: () => { W.prints[n] = true; act(printPts[ix].x, printPts[ix].z, 'search', 2.6); au().ev.recorder(true); if (n === 2) L.toast('第三个印子朝树根急转，鞋跟像猛蹬过一样掀起一片湿土'); else L.toast('同一双鞋：一样大，一样的横纹鞋底'); } }));
+    const ob = objSteps(L, '比对三处鞋印：大小、鞋底花纹', [0, 1, 2].map(n => ({ t: ['离车最近的一个', '林子里一半的地方', '最远的那一个'][n], done: () => W.prints[n] })));
+    cmpIdx.forEach((ix, n) => L.addInteract({ pos: printPts[ix], r: 1.6, cone: 1.5, label: `比对鞋印（${n + 1} / 3）`, on: () => !W.prints[n] && (n === 0 || W.prints[n - 1]), use: () => { W.prints[n] = true; ob(); act(printPts[ix].x, printPts[ix].z, 'search', 2.6); au().ev.recorder(true); if (n === 2) L.toast('第三个印子朝树根急转，鞋跟像猛蹬过一样掀起一片湿土'); else L.toast('同一双鞋：一样大，一样的横纹鞋底'); } }));
     await L.until(() => W.prints[2]);
     L.clearInteract();
     await L.until(() => !hopper.motion || !hopper.motion.playing);
@@ -1229,7 +1393,9 @@ function levelM04(api, from) {
     L.__markT = () => V(tr.x - 2.5, 0, tr.z); await L.until(() => Math.hypot(hopper.pos.x - tr.x, hopper.pos.z - tr.z) < 4.5); L.__markT = null;
     L.objective('用手电掠照刮痕，连同树身上的标尺拍下来');
     L.hint('右键 / C 举相机 · 左键拍');
-    await L.until(() => W.scar);
+    // 手电关着举相机：拍出来是黑的、判定不过，原来只弹一句通用的“没拍到”。在树跟前举相机时提醒一句
+    let torchNag = false;
+    await L.until(() => { if (!torchNag && L.mode === 'vf' && !L.torchOn && Math.hypot(hopper.pos.x - tr.x, hopper.pos.z - tr.z) < 5) { torchNag = true; L.hintFlash('太黑了 — 先按 F 开手电，斜着照才看得清刮痕', 3.5); } return W.scar; });
     L.setVF(false); L.vfAllowed = false; L.hint('');
     await L.cine(async () => {
       const sp = S.scar.getWorldPosition(V());
@@ -1265,7 +1431,11 @@ function levelM04(api, from) {
   async function back() {
     L.phase = 'm05-4';
     L.objective('沿回程标识退到灯下，回车上');
+    // 回程按路标一站一站标：先是沟沿那盏备用灯，到了灯下再标车（原来一个点直接标车，“沿回程标识”的标识在哪儿没人指）
+    const lampP = V(bx - 1.1, 0, bz + 0.6); let atLamp = !W.lamp;
+    G.set(() => { if (!atLamp && Math.hypot(hopper.pos.x - lampP.x, hopper.pos.z - lampP.z) < 3) atLamp = true; return atLamp ? V(T.carAt.x + 2.2, 0, T.carAt.z + 1.5) : lampP; }, { near: 3, label: () => atLamp ? '警车' : '备用灯' });
     L.__markT = () => V(T.carAt.x + 2.2, 0, T.carAt.z + 1.5); await L.until(() => Math.hypot(hopper.pos.x - T.carAt.x, hopper.pos.z - T.carAt.z) < 4.5); L.__markT = null;
+    G.set(false);
     L.canMove = false;
     await L.cine(async () => {
       // 机位按霍普走到的位置算：在他和车之间、偏一侧 1.1 m，拍他朝车走过来的 3/4 正脸；两侧里挑离车身（2.1 × 4.8 m 的箱子）远的那一侧。
