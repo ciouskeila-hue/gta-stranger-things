@@ -1058,7 +1058,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       const A = arms[s]; if (!A || (!A.tg && A.w <= 0)) continue;
       const rate = 1 / Math.max(A.tw > A.w ? A.inT : A.outT, 0.05);
       A.w = A.tw > A.w ? Math.min(A.tw, A.w + rate * dt) : Math.max(A.tw, A.w - rate * dt);
-      if (A.w <= 0) { A.tg = null; A.w = 0; A.from = null; A.sw = 0; A.gs = 0; A.arcH = 0; continue; }
+      if (A.w <= 0) { A.tg = null; A.w = 0; A.from = null; A.sw = 0; A.gs = 0; A.arcH = 0; A.elbA = undefined; A.elbU = undefined; continue; }
       const p = resolve(A.tg, A.p || (A.p = new THREE.Vector3())); if (!p) continue;
       if (A.from) { A.bt += dt; const k = ease(clamp(A.bt / A.bd, 0, 1)); p.lerpVectors(A.from, p.clone(), k); if (k >= 1) A.from = null; }
       (act || (act = [])).push(A);
@@ -1132,7 +1132,14 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
           if (_sp.lengthSq() > 1e-6 && _sd.lengthSq() > 1e-6) {
             _sp.normalize(); _sd.normalize();
             const ang = Math.atan2(_v2.crossVectors(_sp, _sd).dot(_sax), _sp.dot(_sd));
-            rotWorld(A.up, _sax, ang * 0.5 * e);
+            // atan2 在 ±180°（动画里的肘平面正好跟目标方向相反）翻号，ang × 0.5 就是一帧 ±90° 的跳变（m02 乔伊斯递听筒时右臂）：对这个角度做弹簧平滑，翻号变成约 0.1 s 的过渡
+            // 先把角度接续到上一帧（解缠，翻号处连续地走过 180° 而不是跳到 -180°），再弹簧平滑
+            let u = ang;
+            if (A.elbU !== undefined) { let d = ang - A.elbU; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); u = A.elbU + d; }
+            A.elbU = u;
+            const th = u * 0.5;
+            A.elbA = A.elbA === undefined ? th : A.elbA + (th - A.elbA) * dk(14, dt);
+            rotWorld(A.up, _sax, A.elbA * e);
           }
         }
       }
