@@ -31,3 +31,12 @@ web/_run_log.txt
 /phone_shot*.png
 /wp_*.png
 *.bak
+
+# 调试探针临时产物（已迁到仓库外 C:\Users\pc\gta-debug-archive\，避免再混进工作区）
+tmp_anim/
+tmp_mis/
+tmp_teeth/
+_eyework/
+_facecheck/
+rerun_artifacts/
+tmp_render/
