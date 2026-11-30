@@ -285,6 +285,8 @@ export function createPrologue(api) {
     head(out = new THREE.Vector3()) { return this.bones && this.bones.head ? this.bones.head.getWorldPosition(out) : out.copy(this.pos).setY(this.pos.y + 1.5); }
     update(dt) {
       if (!this.ok) return;
+      // Restore the procedural telekinetic reaction layer before advancing the next motion frame.
+      if (this.tk && this._tkPoseBase) { for (const [b, q] of this._tkPoseBase) b.quaternion.copy(q); this._tkPoseBase = null; }
       // 被念力举着 / 扔飞 / 摔在地上：位置和朝向由念力那边算，这里只推进动画
       if (this.tk) { this.speed = 0; if (this.motion && this.vis) this.motion.update(dt, 0); return; }
       const w = this.want;
@@ -595,6 +597,31 @@ export function createPrologue(api) {
     a.root.quaternion.copy(_lq2).multiply(_lq);
     a.root.position.copy(L.c).sub(_l2.set(0, HIP, 0).applyQuaternion(_lq2));
   }
+  // Layer an asymmetric, escalating struggle over the captured fear motion.
+  // Save each animated bone's base quaternion so the offsets never accumulate frame to frame.
+  function applyHeldBodyPose(a, L) {
+    if (L.mode !== 'held' || !a.bones) { a._tkPoseBase = null; return; }
+    const B = a.bones, t = L.t, c = L.charge;
+    const pulse = Math.sin(t * 7.1 + 0.4), pulse2 = Math.sin(t * 4.3 + 1.2);
+    const struggle = 0.35 + c * 0.65;
+    const pose = [
+      [B.chest, 0.10 + 0.09 * pulse2, 0.025 * pulse, -0.075 * pulse2],
+      [B.neck, -0.07 - 0.06 * pulse, 0.035 * pulse2, 0.045 * pulse],
+      [B.head, 0.035 * pulse, -0.055 * pulse2, -0.035 * pulse],
+      [B.armL, -0.10 + 0.16 * pulse, 0.035 * pulse2, -0.24 * struggle - 0.10 * pulse],
+      [B.armR, -0.16 - 0.12 * pulse2, -0.045 * pulse, 0.28 * struggle + 0.08 * pulse2],
+      [B.forearmL, -0.20 - 0.18 * Math.max(0, pulse), 0, -0.06 * pulse2],
+      [B.forearmR, -0.28 - 0.15 * Math.max(0, -pulse2), 0, 0.07 * pulse],
+    ];
+    const base = [];
+    for (const [b, x, y, z] of pose) {
+      if (!b) continue;
+      const q = b.quaternion.clone(); base.push([b, q]);
+      const dq = new THREE.Quaternion().setFromEuler(new THREE.Euler(x * struggle, y * struggle, z * struggle, 'XYZ'));
+      b.quaternion.copy(q).multiply(dq);
+    }
+    a._tkPoseBase = base;
+  }
   function updateLifted(dt) {
     for (const [a, L] of lifted) {
       L.t += dt;
@@ -609,6 +636,7 @@ export function createPrologue(api) {
         L.ang = Math.sin(L.t * 1.7) * 0.12; L.ax.set(Math.cos(L.yaw), 0, -Math.sin(L.yaw));
         L.yaw += Math.sin(L.t * 0.8) * dt * 0.6;
         placeLifted(a, L);
+        applyHeldBodyPose(a, L);
       } else if (L.mode === 'fly') {
         // 分小步走（每步不超过 6 cm），扔得快也不会一帧穿过 20 cm 厚的墙
         const n = Math.min(12, Math.max(1, Math.ceil(L.v.length() * dt / 0.06)));
@@ -624,6 +652,7 @@ export function createPrologue(api) {
             L.v.x *= -0.25; L.v.z *= -0.25; L.spin *= 0.6; hitWall = true;
           }
         }
+        a._tkPoseBase = null;
         L.ang += L.spin * dt;
         const gy = groundY(L.c.x, L.c.z);
         if (L.c.y - HIP * Math.max(0.3, Math.cos(L.ang)) <= gy && L.v.y <= 0) {
