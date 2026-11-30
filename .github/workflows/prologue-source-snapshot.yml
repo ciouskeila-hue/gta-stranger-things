@@ -1,0 +1,27 @@
+name: prologue-source-snapshot
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/prologue-frame-capture
+    paths:
+      - '.github/workflows/prologue-source-snapshot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: package repository
+        run: git archive --format=tar HEAD | gzip -1 > repository-source.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prologue-source-snapshot
+          path: repository-source.tar.gz
+          retention-days: 3
