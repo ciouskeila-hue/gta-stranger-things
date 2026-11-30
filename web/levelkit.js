@@ -120,11 +120,13 @@ export function createLevel(api, cfg) {
     // 配音：拿到音频时长后就以它为准（字幕 / 口型 / 手势一起拉长），没配音时按字数兜底
     const voiceDur = (cfg.voice && !L.skipping) ? (cfg.voice(who, text) || 0) : 0;
     const dur = Math.max(lineDur(text, extra), voiceDur);
+    // 有配音时，嘴 / 表情 / 说话动作只跟配音时长走（字幕和流程仍按 dur），音频说完人物就闭嘴
+    const talkDur = voiceDur > 0 ? voiceDur : dur;
     // 口型：上一句没说完就被按掉的人先闭嘴，再让这一句的人开口（lipsync.js）
     for (const c of L.cast) if (c.mouth && c !== a) c.mouth.stop();
-    if (a && a.mouth && !L.skipping) a.mouth.speak(text, dur);
-    if (a && a.faceLife) a.faceLife.talk(dur);
-    if (a && a.talk) a.talk(dur, text);
+    if (a && a.mouth && !L.skipping) a.mouth.speak(text, talkDur);
+    if (a && a.faceLife) a.faceLife.talk(talkDur);
+    if (a && a.talk) a.talk(talkDur, text);
     if (a) converse(a, dur);
     if (!L.skipping) await new Promise((res, rej) => { subAdvance = res; L.timers.push({ t: dur, res, rej, ep: L.epoch }); });
     subAdvance = null; hideSub(); if (a && a.mouth) a.mouth.stop();
@@ -152,8 +154,11 @@ export function createLevel(api, cfg) {
   function sayBg(who, text) {
     showSub(who, text); const ep = L.epoch;
     const a = who && L.speakers && L.speakers[who.replace(/（.*）/, '')];
-    if (a && a.mouth) a.mouth.speak(text, lineDur(text, 0.2));
-    setTimeout(() => { if (L.epoch === ep) hideSub(); }, lineDur(text, 0.2) * 1000);
+    // 背景台词也播配音：口型跟配音走，字幕停留取配音和字数估算里较长的
+    const voiceDur = (cfg.voice && !L.skipping) ? (cfg.voice(who, text) || 0) : 0;
+    const dur = Math.max(lineDur(text, 0.2), voiceDur);
+    if (a && a.mouth) a.mouth.speak(text, voiceDur > 0 ? voiceDur : dur);
+    setTimeout(() => { if (L.epoch === ep) hideSub(); }, dur * 1000);
   }
   function flushAll(reason) { for (const list of [L.timers, L.conds, L.tweens]) { for (const x of list) x.rej(reason); list.length = 0; } }
   function flushResolve() {

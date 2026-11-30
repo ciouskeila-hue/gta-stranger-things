@@ -4270,7 +4270,7 @@ function startPrologue(from = 'intro') {
   releaseGPU(scene);
   pro = createPrologue({
     renderer, camera, keys, state, bindScanned, scanCache, createHeroMotion, from,
-    onExit(res) {
+    onExit(res) { clearResume();
       pro = null;
       story.busy = false;
       story.done.add('m00');
@@ -4316,7 +4316,7 @@ async function startAct1(id = 'm01', from) {
   pro = factory({
     renderer, camera, keys, state, bindScanned, scanCache, createHeroMotion, mission: id, from,
     onMission(mid) { story.done.add(mid); saveStory(); },
-    onExit(res) {
+    onExit(res) { clearResume();
       pro = null;
       story.busy = false;
       camera.fov = TP_FOV; camera.near = TP_NEAR; camera.updateProjectionMatrix();
@@ -4860,6 +4860,39 @@ function updateDynRes(dt) {
 function resetDynRes() { if (!owDyn) return; owDyn.t = 0; owDyn.n = 0; if (owDyn.p !== owDyn.base) setDynPR(owDyn.base); }
 
 const startEl = document.getElementById('start');
+
+// ---- 继续游戏：序章检查点 / 关卡进度实时存档 ----
+const RESUME_KEY = 'hawkins.season1.resume';
+function loadResume() { try { const r = JSON.parse(localStorage.getItem(RESUME_KEY)); return r && (r.k === 'pro' || r.k === 'lv') ? r : null; } catch (e) { return null; } }
+function clearResume() { try { localStorage.removeItem(RESUME_KEY); } catch (e) { } }
+let _lastResume = '';
+setInterval(() => {
+  try {
+    if (!pro || !pro.active) return;
+    const r = pro === window.__pro ? { k: 'pro', cp: pro.cp || 'intro' } : (pro.id ? { k: 'lv', id: pro.id, cp: pro.cp || null } : null);
+    if (!r) return;
+    const s = JSON.stringify(r);
+    if (s !== _lastResume) { _lastResume = s; localStorage.setItem(RESUME_KEY, s); }
+  } catch (e) { }
+}, 400);
+const continueBtn = document.getElementById('continueBtn');
+if (continueBtn) {
+  if (!DEV && loadResume()) continueBtn.style.display = '';
+  continueBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (started) return;
+    const r = loadResume();
+    started = true;
+    startEl.classList.add('hidden');
+    state.running = true;
+    lockPointer();
+    log('引擎启动 — WebGL2 ' + (renderer.capabilities.isWebGL2 ? '已启用' : '未启用'));
+    refreshObjective();
+    if (DEV || !r) { if (DEV) enterSandbox(); return; }
+    if (r.k === 'pro') startPrologue(r.cp || 'intro');
+    else startAct1(r.id, r.cp || undefined);
+  });
+}
 startEl.addEventListener('click', () => {
   if (!started) {
     started = true;

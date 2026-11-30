@@ -166,7 +166,7 @@ export function createPrologue(api) {
     showSub(who, text);
     const vs = P.skipping ? 0 : playVoice(who, text);   // 有配音就按配音时长走，没有就按字数估
     const dur = (vs > 0 ? Math.max(1.2, vs + 0.5) : Math.max(1.4, [...text].length * 0.16) + 0.4) + extra;
-    converse(who, text, dur);
+    converse(who, text, vs > 0 ? vs + 0.12 : dur);   // 有配音时，说话动作只跟配音走
     if (!P.skipping) await new Promise((res, rej) => { subAdvance = res; P.timers.push({ t: dur, res, rej, ep: P.epoch }); });
     subAdvance = null;
     hideSub();

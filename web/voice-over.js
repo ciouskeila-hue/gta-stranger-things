@@ -52,7 +52,7 @@ export function playVoice(who, text) {
     a.currentTime = 0;
     current = a;
     const p = a.play();
-    if (p && p.catch) p.catch(() => {});   // 浏览器拦自动播放时静默降级
+    if (p && p.catch) p.catch(() => { if (document.getElementById('vo-unlock')) return; const d = document.createElement('div'); d.id = 'vo-unlock'; d.textContent = '点一下页面开启配音'; d.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);padding:6px 14px;background:#000a;color:#fff;font:14px sans-serif;z-index:99999;pointer-events:none'; document.body.appendChild(d); const off = () => { d.remove(); removeEventListener('pointerdown', off, true); removeEventListener('keydown', off, true); }; addEventListener('pointerdown', off, true); addEventListener('keydown', off, true); });   // 浏览器拦自动播放：提示点一下页面
   } catch (e) {}
   const audioDur = (a.duration && isFinite(a.duration) && a.duration > 0) ? a.duration : sec;
   return audioDur ? audioDur + 0.12 : 0;
