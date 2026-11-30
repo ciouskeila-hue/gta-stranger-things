@@ -6,7 +6,7 @@ on:
     branches:
       - ci/prologue-frame-capture
     paths:
-      - 'tools/ci/prologue-frame-probe.js'
+      - 'prologue-frame-probe.js'
       - '.github/workflows/prologue-frame-probe.yml'
 
 concurrency:
@@ -17,7 +17,7 @@ jobs:
   capture:
     name: 00A–00B per-render-frame animation capture
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +26,7 @@ jobs:
             web
             tools/ci
             serve.js
+            prologue-frame-probe.js
           sparse-checkout-cone-mode: true
       - uses: actions/setup-node@v4
         with:
@@ -42,8 +43,11 @@ jobs:
           URL: http://127.0.0.1:8080/?prologue=1
           OUT: ci-out
           GL: swiftshader
+          W: '640'
+          H: '360'
           SLOW: '2.5'
-        run: node tools/ci/driver.js prologue-frame tools/ci/prologue-frame-probe.js
+          PHASE_TIMEOUT_MS: '1800000'
+        run: node tools/ci/driver.js prologue-frame prologue-frame-probe.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
