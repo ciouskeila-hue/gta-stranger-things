@@ -1,0 +1,52 @@
+name: prologue-per-render-frame-probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/prologue-frame-capture
+    paths:
+      - 'tools/ci/prologue-frame-probe.js'
+      - '.github/workflows/prologue-frame-probe.yml'
+
+concurrency:
+  group: prologue-frame-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: 00A–00B per-render-frame animation capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            web
+            tools/ci
+            serve.js
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: CJK fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - name: serve
+        run: |
+          nohup node serve.js 8080 web > serve.log 2>&1 &
+          for i in $(seq 1 45); do curl -sf http://127.0.0.1:8080/ > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8080/ > /dev/null
+      - name: capture 00A–00B every rendered frame
+        env:
+          URL: http://127.0.0.1:8080/?prologue=1
+          OUT: ci-out
+          GL: swiftshader
+          SLOW: '2.5'
+        run: node tools/ci/driver.js prologue-frame tools/ci/prologue-frame-probe.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prologue-per-render-frame-capture
+          path: ci-out/
+          retention-days: 14
