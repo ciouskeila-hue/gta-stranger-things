@@ -642,6 +642,13 @@ export function createPrologue(api) {
       throwPerson(a, clamp(+charge || 0, 0, 1));
       return true;
     };
+    P.debugLiftState = key => {
+      const a = P.cast && P.cast[key], L = a && lifted.get(a);
+      if (!a || !L) return null;
+      return { mode: L.mode, charge: +L.charge.toFixed(3), actorY: +a.root.position.y.toFixed(3),
+        center: L.c.toArray().map(v => +v.toFixed(3)), actorVisible: !!a.vis,
+        bones: a.bones ? Object.keys(a.bones).filter(k => a.bones[k]).length : 0 };
+    };
   }
   function updateLifted(dt) {
     for (const [a, L] of lifted) {
