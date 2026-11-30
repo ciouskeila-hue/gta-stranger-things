@@ -622,6 +622,27 @@ export function createPrologue(api) {
     }
     a._tkPoseBase = base;
   }
+  // Local/CI animation review hook; only enabled on the explicit ?animtest=1 URL.
+  if (new URLSearchParams(location.search).has('animtest')) {
+    P.debugLiftPerson = key => {
+      const a = P.cast && P.cast[key];
+      if (!a || !a.ok) return false;
+      liftPerson(a); P.exposed = null;
+      return true;
+    };
+    P.debugSetLiftCharge = (key, value) => {
+      const a = P.cast && P.cast[key], L = a && lifted.get(a);
+      if (!L || L.mode !== 'held') return false;
+      L.charge = clamp(+value || 0, 0, 1);
+      return true;
+    };
+    P.debugReleasePerson = (key, charge = 1) => {
+      const a = P.cast && P.cast[key];
+      if (!a || !lifted.has(a)) return false;
+      throwPerson(a, clamp(+charge || 0, 0, 1));
+      return true;
+    };
+  }
   function updateLifted(dt) {
     for (const [a, L] of lifted) {
       L.t += dt;
