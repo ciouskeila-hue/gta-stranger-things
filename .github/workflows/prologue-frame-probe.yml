@@ -48,9 +48,18 @@ jobs:
           SLOW: '2.5'
           PHASE_TIMEOUT_MS: '1800000'
         run: node tools/ci/driver.js prologue-frame prologue-frame-probe.js
+      - name: package full repository source
+        if: always()
+        run: git archive --format=tar HEAD | gzip -1 > repository-source.tar.gz
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: prologue-per-render-frame-capture
           path: ci-out/
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prologue-source-snapshot
+          path: repository-source.tar.gz
+          retention-days: 3
