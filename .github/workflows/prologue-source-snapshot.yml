@@ -18,10 +18,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: package repository
-        run: git archive --format=tar HEAD | gzip -1 > repository-source.tar.gz
+          sparse-checkout: |
+            web
+            tools/ci
+            serve.js
+            prologue-frame-probe.js
+          sparse-checkout-cone-mode: true
+      - name: package runnable source subset
+        run: tar -czf prologue-source-subset.tar.gz web tools/ci serve.js prologue-frame-probe.js
       - uses: actions/upload-artifact@v4
         with:
-          name: prologue-source-snapshot
-          path: repository-source.tar.gz
+          name: prologue-source-subset
+          path: prologue-source-subset.tar.gz
           retention-days: 3
