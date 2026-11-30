@@ -8,6 +8,9 @@ module.exports = async T => {
   await T.ev('window.__pro.skipTo("trial")');
   await T.waitFor('window.__pro && window.__pro.phase === "00B" && !window.__pro.inCine', 180000);
   await T.sleep(2200);
+  // Use a deterministic third-person review angle instead of the seated over-shoulder gameplay camera.
+  await T.ev(`(() => { const P=window.__pro, e=P.cast.eleven.pos, b=P.cast.brenner.pos; const dx=b.x-e.x, dz=b.z-e.z, n=Math.hypot(dx,dz)||1; const x=dx/n, z=dz/n; P.dbgCam={pos:[e.x-x*4, e.y+2.0, e.z-z*4],look:[e.x+x*2.6,e.y+1.15,e.z+z*2.6],mm:35,ap:0}; return true; })()`);
+  await T.sleep(800);
   await T.shot('00 baseline');
   const ready = await T.ev('({hook:typeof window.__pro.debugLiftPerson,actor:window.__pro.cast.brenner.ok})');
   T.note({testHook:ready});
