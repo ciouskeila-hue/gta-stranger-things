@@ -279,6 +279,25 @@ function sampleSource(key) {
   return out;
 }
 
+// overlay loop window: frames [i, j] (at least 20 apart) whose first and last pose are closest
+function seamWindow(tr) {
+  const n = tr.length ? tr[0].times.length : 0, minLen = Math.min(Math.max(n - 1, 0), 20);
+  let bi = 0, bj = Math.max(n - 1, 0), best = Infinity;
+  for (let i = 0; i + minLen < n; i++) {
+    for (let j = i + minLen; j < n; j++) {
+      let m = 0;
+      for (const t of tr) {
+        const v = t.values, a = i * 4, b = j * 4;
+        const d = Math.abs(v[a] * v[b] + v[a + 1] * v[b + 1] + v[a + 2] * v[b + 2] + v[a + 3] * v[b + 3]);
+        m = Math.max(m, 2 * Math.acos(Math.min(1, d)));
+      }
+      const score = m - 0.002 * (j - i);
+      if (score < best) { best = score; bi = i; bj = j; }
+    }
+  }
+  return [bi, bj];
+}
+
 // ---------------------------------------------------------------- retarget one clip
 function retargetClip(key, T, opts) {
   const def = ALL_DEFS[key];
@@ -687,10 +706,27 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
   const ovActs = {}, ovBones = {};
   for (const def of POWER_POSES) {
     if (!R[def.id]) continue;
-    const tracks = R[def.id].clip.tracks.filter(t => t.name.endsWith('.quaternion') && !OVERLAY_EXCLUDE.test(t.name.split('.')[0]));
-    const clip = new THREE.AnimationClip('ov_' + def.id, R[def.id].dur, tracks);
+    // overlay loop: find the window whose first/last pose are closest, spread the residual over it, play with LoopRepeat
+    const srcTracks = R[def.id].clip.tracks.filter(t => t.name.endsWith('.quaternion') && !OVERLAY_EXCLUDE.test(t.name.split('.')[0]));
+    let maxRes = 0; const sw = seamWindow(srcTracks), bi = sw[0], bj = sw[1];
+    const seamed = srcTracks.map(t => {
+      const cnt = bj - bi + 1, vals = t.values.slice(bi * 4, (bj + 1) * 4), times = t.times.slice(bi, bj + 1).map(x => x - t.times[bi]);
+      if (cnt < 3) return t;
+      const q0 = new THREE.Quaternion().fromArray(vals, 0), qN = new THREE.Quaternion().fromArray(vals, (cnt - 1) * 4);
+      const resid = q0.clone().multiply(qN.clone().invert());
+      maxRes = Math.max(maxRes, 2 * Math.acos(Math.min(1, Math.abs(resid.w))));
+      for (let k = 0; k < cnt; k++) {
+        const qk = new THREE.Quaternion().fromArray(vals, k * 4);
+        new THREE.Quaternion().slerp(resid, k / (cnt - 1)).multiply(qk).normalize().toArray(vals, k * 4);
+      }
+      return new THREE.QuaternionKeyframeTrack(t.name, times, vals);
+    });
+    const seamOK = maxRes < 0.35;
+    console.info('overlay seam', def.id, 'maxResidual(rad)=' + maxRes.toFixed(3), seamOK ? 'LoopRepeat' : 'PingPong');
+    const clip = new THREE.AnimationClip('ov_' + def.id, seamOK ? -1 : R[def.id].dur, seamOK ? seamed : srcTracks);
     const a = ovMixer.clipAction(clip);
-    a.setLoop(THREE.LoopPingPong, Infinity);
+    a.setLoop(seamOK ? THREE.LoopRepeat : THREE.LoopPingPong, Infinity);
+    const tracks = srcTracks;
     ovActs[def.id] = a;
     ovBones[def.id] = tracks.map(t => model.getObjectByName(t.name.split('.')[0])).filter(Boolean);
   }
@@ -852,9 +888,9 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       if (cur) {
         curT += dt;
         if (s > 0.6 && !holdCur) leaving = true;
-        if (!holdCur && curT > R[curId].dur - FADE_OUT) leaving = true;
+        const fo = THREE.MathUtils.clamp(R[curId].dur * 0.12, 0.3, 0.6); if (!holdCur && curT > R[curId].dur - fo) leaving = true;
         const target = leaving ? 0 : 1;
-        aw += (target - aw) * Math.min(1, dt * (leaving ? 7 : fadeIn));
+        aw += (target - aw) * Math.min(1, dt * (leaving ? (!holdCur && s <= 0.6 ? 2.5 / fo : 7) : fadeIn));
         if (leaving && aw < 0.02) stopAction();
       }
       if (prev) {

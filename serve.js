@@ -20,6 +20,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.css': 'text/css; charset=utf-8',
   '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg',
 };
 
 http.createServer((req, res) => {

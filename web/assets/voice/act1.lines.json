@@ -49,7 +49,11 @@
    "zh": "你们在地道里走了很久。火把一根接一根地灭，墙里面有东西跟着你们在爬。",
    "en": "You've been in the tunnels a long time. The torches go out one by one... and something inside the walls is crawling along with you.",
    "line": 462,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_588db4b583.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "你们在地道里走了很久。火把一根接一根地灭，墙里面有东西跟着你们在爬。",
+   "voice_sec": 6.53
   },
   {
    "id": "192a0faa92",
@@ -57,7 +61,11 @@
    "zh": "“有东西”是什么？给个大小。比狗大，还是比狗小？",
    "en": "Define 'something.' Give me a size. Bigger than a dog, or smaller than a dog?",
    "line": 464,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_192a0faa92.mp3",
+   "voice_id": "4364bd49284b47b797cb7d80fde562a6",
+   "spoken": "“有东西”是什么？给个大小。比狗大，还是比狗小？",
+   "voice_sec": 5.46
   },
   {
    "id": "08e7c8780b",
@@ -65,7 +73,11 @@
    "zh": "别问了，问了它就是真的。我们退回岔路口，现在就退。",
    "en": "Don't ask! If you ask, it's real. We fall back to the fork. Right now.",
    "line": 466,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_08e7c8780b.mp3",
+   "voice_id": "91da1c988e5541a9858c34d569980679",
+   "spoken": "别问了，问了它就是真的。我们退回岔路口，现在就退。",
+   "voice_sec": 4.88
   },
   {
    "id": "fb8186808f",
@@ -73,7 +85,11 @@
    "zh": "来不及了。它从黑暗里站起来，比天花板还高。它没有脸。",
    "en": "Too late. It rises out of the dark, taller than the ceiling. It has no face.",
    "line": 488,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_fb8186808f.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "来不及了。它从黑暗里站起来，比天花板还高。它没有脸。",
+   "voice_sec": 6.24
   },
   {
    "id": "61fbeacd3c",
@@ -81,7 +97,11 @@
    "zh": "没有脸？那它拿什么吃东西？！",
    "en": "No face? Then what does it eat with?!",
    "line": 491,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_61fbeacd3c.mp3",
+   "voice_id": "4364bd49284b47b797cb7d80fde562a6",
+   "spoken": "没有脸？那它拿什么吃东西？！",
+   "voice_sec": 2.38
   },
   {
    "id": "eeef5478aa",
@@ -89,7 +109,11 @@
    "zh": "它闻到你了，威尔。你的回合。",
    "en": "It smells you, Will. Your turn.",
    "line": 496,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_eeef5478aa.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "它闻到你了，Will。你的回合。",
+   "voice_sec": 3.45
   },
   {
    "id": "43b2a3ad19",
@@ -97,7 +121,11 @@
    "zh": "火球！一下烧干净！",
    "en": "Fireball! Burn it all down!",
    "line": 498,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_43b2a3ad19.mp3",
+   "voice_id": "91da1c988e5541a9858c34d569980679",
+   "spoken": "火球！一下烧干净！",
+   "voice_sec": 2.06
   },
   {
    "id": "3762c93f80",
@@ -105,7 +133,11 @@
    "zh": "火球要掷到十三以上！先上护盾，活下来再说！",
    "en": "Fireball needs a thirteen or better! Shield first, stay alive!",
    "line": 500,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_3762c93f80.mp3",
+   "voice_id": "4364bd49284b47b797cb7d80fde562a6",
+   "spoken": "火球要掷到十三以上！先上护盾，活下来再说！",
+   "voice_sec": 4.94
   },
   {
    "id": "c353db5342",
@@ -113,7 +145,11 @@
    "zh": "两短一长。要是哪天听见这个，就是我。",
    "en": "Two short, one long. If you ever hear that... it's me.",
    "line": 520,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_c353db5342.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "两短一长。要是哪天听见这个，就是我。",
+   "voice_sec": 4.05
   },
   {
    "id": "7d1373ad26",
@@ -121,7 +157,11 @@
    "zh": "记下了。现在决定：火球，还是护盾？",
    "en": "Noted. Now decide. Fireball, or shield?",
    "line": 523,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_7d1373ad26.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "记下了。现在决定：火球，还是护盾？",
+   "voice_sec": 5.22
   },
   {
    "id": "346beb17b5",
@@ -129,7 +169,11 @@
    "zh": "你笔记上写的什么？给我们看一眼！",
    "en": "What's in your notes? Let us see, just one look!",
    "line": 557,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_346beb17b5.mp3",
+   "voice_id": "4364bd49284b47b797cb7d80fde562a6",
+   "spoken": "你笔记上写的什么？给我们看一眼！",
+   "voice_sec": 2.66
   },
   {
    "id": "32187e2ed4",
@@ -137,7 +181,11 @@
    "zh": "……它就在我旁边一格。",
    "en": "...It's right next to me. One square.",
    "line": 570,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_32187e2ed4.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "……它就在我旁边一格。",
+   "voice_sec": 2.12
   },
   {
    "id": "0c1ee12190",
@@ -145,7 +193,11 @@
    "zh": "……火球。",
    "en": "...Fireball.",
    "line": 578,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_0c1ee12190.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "……火球。",
+   "voice_sec": 1.1
   },
   {
    "id": "9f17db3d68",
@@ -153,7 +205,11 @@
    "zh": "掉哪儿去了？沙发底下？",
    "en": "Where'd it go? Under the couch?",
    "line": 618,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_9f17db3d68.mp3",
+   "voice_id": "4364bd49284b47b797cb7d80fde562a6",
+   "spoken": "掉哪儿去了？沙发底下？",
+   "voice_sec": 2.01
   },
   {
    "id": "de9c25a8f1",
@@ -161,7 +217,11 @@
    "zh": "不算！没看见点数就不算！",
    "en": "Doesn't count! If nobody saw it, it doesn't count!",
    "line": 619,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_de9c25a8f1.mp3",
+   "voice_id": "91da1c988e5541a9858c34d569980679",
+   "spoken": "不算！没看见点数就不算！",
+   "voice_sec": 2.77
   },
   {
    "id": "3086f46c8a",
@@ -169,7 +229,11 @@
    "zh": "麦克！十点多了，让大家回家，明天还要上学！",
    "en": "Mike! It's after ten! Send everyone home, you've got school tomorrow!",
    "line": 630,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_3086f46c8a.mp3",
+   "voice_id": "ea68887eac0a4137a907f896d8e4d0b1",
+   "spoken": "Mike！十点多了，让大家回家，明天还要上学！",
+   "voice_sec": 3.92
   },
   {
    "id": "70db42e3d2",
@@ -177,7 +241,11 @@
    "zh": "下周接着打。谁都不许偷看我的笔记。",
    "en": "We finish next week. Nobody touches my notes.",
    "line": 633,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_70db42e3d2.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "下周接着打。谁都不许偷看我的笔记。",
+   "voice_sec": 2.8
   },
   {
    "id": "10a467f4f3",
@@ -185,7 +253,11 @@
    "zh": "……我看见了。点数不够。它抓到我了。",
    "en": "...I saw it. It wasn't enough. It got me.",
    "line": 637,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_10a467f4f3.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "……我看见了。点数不够。它抓到我了。",
+   "voice_sec": 3.74
   },
   {
    "id": "ca11344310",
@@ -193,7 +265,11 @@
    "zh": "只是个游戏。明天学校见。",
    "en": "It's just a game. See you at school.",
    "line": 640,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_ca11344310.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "只是个游戏。明天学校见。",
+   "voice_sec": 2.14
   },
   {
    "id": "cfe208a78a",
@@ -201,7 +277,11 @@
    "zh": "明天学校见！别忘了还我那本怪物手册！",
    "en": "See you tomorrow! And I want my Monster Manual back!",
    "line": 672,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_cfe208a78a.mp3",
+   "voice_id": "4364bd49284b47b797cb7d80fde562a6",
+   "spoken": "明天学校见！别忘了还我那本怪物手册！",
+   "voice_sec": 4.34
   },
   {
    "id": "92b9b4f374",
@@ -209,7 +289,11 @@
    "zh": "威尔，路上骑快点。",
    "en": "Will, ride fast on the way home.",
    "line": 673,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_92b9b4f374.mp3",
+   "voice_id": "91da1c988e5541a9858c34d569980679",
+   "spoken": "Will，路上骑快点。",
+   "voice_sec": 1.93
   },
   {
    "id": "be808082cb",
@@ -217,7 +301,11 @@
    "zh": "我陪你到门口？",
    "en": "Want me to walk you out?",
    "line": 733,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_be808082cb.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "我陪你到门口？",
+   "voice_sec": 1.28
   },
   {
    "id": "8668d116f6",
@@ -225,7 +313,11 @@
    "zh": "两个路口。我连哪块砖会晃都知道。",
    "en": "It's two blocks. I know which bricks wobble.",
    "line": 733,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_8668d116f6.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "两个路口。我连哪块砖会晃都知道。",
+   "voice_sec": 3.81
   },
   {
    "id": "d4e068bf27",
@@ -233,7 +325,11 @@
    "zh": "那个怪物……下周你真让它站起来？",
    "en": "That monster... are you really gonna make it stand up next week?",
    "line": 736,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_d4e068bf27.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "那个怪物……下周你真让它站起来？",
+   "voice_sec": 3.87
   },
   {
    "id": "b11cb5d1ee",
@@ -241,7 +337,11 @@
    "zh": "城主不剧透。",
    "en": "The Dungeon Master doesn't do spoilers.",
    "line": 737,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_b11cb5d1ee.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "城主不剧透。",
+   "voice_sec": 1.28
   },
   {
    "id": "402e493604",
@@ -249,7 +349,11 @@
    "zh": "那我下周带两颗骰子。",
    "en": "Then I'm bringing two dice.",
    "line": 738,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_402e493604.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "那我下周带两颗骰子。",
+   "voice_sec": 2.85
   },
   {
    "id": "07ac7ceb1a",
@@ -257,7 +361,11 @@
    "zh": "明天把棋子还给我！",
    "en": "Bring my figure back tomorrow!",
    "line": 747,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_07ac7ceb1a.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "明天把棋子还给我！",
+   "voice_sec": 2.14
   },
   {
    "id": "1c13d46b7a",
@@ -265,7 +373,11 @@
    "zh": "看你下周活不活着回来！",
    "en": "If you survive till next week!",
    "line": 749,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_1c13d46b7a.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "看你下周活不活着回来！",
+   "voice_sec": 1.96
   },
   {
    "id": "40f4434842",
@@ -273,7 +385,11 @@
    "zh": "谁在那儿？",
    "en": "Who's there?",
    "line": 790,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_40f4434842.mp3",
+   "voice_id": "b6f22ccf201e48349bd76cf557f3490c",
+   "spoken": "谁在那儿？",
+   "voice_sec": 1.23
   },
   {
    "id": "ff1efce1bd",
@@ -281,7 +397,11 @@
    "zh": "哦，他不在你们那儿。好，谢谢。要是他过去了，不管几点，都给我打电话。",
    "en": "Oh. He's not with you. Okay, thank you. If he shows up, I don't care what time it is, you call me.",
    "line": 875,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_ff1efce1bd.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "哦，他不在你们那儿。好，谢谢。要是他过去了，不管几点，都给我打电话。",
+   "voice_sec": 6.79
   },
   {
    "id": "a233bcc8c3",
@@ -289,7 +409,11 @@
    "zh": "他刚才没回我家。你在电话里说，他也没回来？",
    "en": "He didn't come back to my house. And he's not home either?",
    "line": 884,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_a233bcc8c3.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "他刚才没回我家。你在电话里说，他也没回来？",
+   "voice_sec": 4.52
   },
   {
    "id": "429c822057",
@@ -297,7 +421,11 @@
    "zh": "他答应九点零五前进门。钥匙他带着。",
    "en": "He promised he'd be in the door by five past nine. He has his key.",
    "line": 886,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_429c822057.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "他答应九点零五前进门。钥匙他带着。",
+   "voice_sec": 3.68
   },
   {
    "id": "8b553bae66",
@@ -305,7 +433,11 @@
    "zh": "书包挂在门后。鞋垫边上是干的 — 他没回来过。",
    "en": "His backpack's on the door hook. The mat's dry. He never came home.",
    "line": 902,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_8b553bae66.mp3",
+   "voice_id": "d4b3f35076944f6aaa772c133837599a",
+   "spoken": "书包挂在门后。鞋垫边上是干的 — 他没回来过。",
+   "voice_sec": 4.1
   },
   {
    "id": "ab9cded860",
@@ -313,7 +445,11 @@
    "zh": "先看看门后。他的书包还在不在。",
    "en": "Check behind the door first. See if his backpack's there.",
    "line": 906,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_ab9cded860.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "先看看门后。他的书包还在不在。",
+   "voice_sec": 3.79
   },
   {
    "id": "095fa9e58d",
@@ -321,7 +457,11 @@
    "zh": "我跟到白牌这儿。他在这儿拐进去，往北。没别的人跟着他。",
    "en": "I followed him to the white sign. He turned in there, heading north. Nobody was following him.",
    "line": 926,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_095fa9e58d.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "我跟到白牌这儿。他在这儿拐进去，往北。没别的人跟着他。",
+   "voice_sec": 5.54
   },
   {
    "id": "6c922e227a",
@@ -329,7 +469,11 @@
    "zh": "从那里骑回家，六分钟。所以他没走完这段。",
    "en": "From there it's six minutes home on the bike. So he never made it through.",
    "line": 928,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_6c922e227a.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "从那里骑回家，六分钟。所以他没走完这段。",
+   "voice_sec": 3.92
   },
   {
    "id": "9fcb5920cf",
@@ -337,7 +481,11 @@
    "zh": "我可以现在骑回去看看。",
    "en": "I can ride back right now and look.",
    "line": 930,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_9fcb5920cf.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "我可以现在骑回去看看。",
+   "voice_sec": 1.41
   },
   {
    "id": "6b7c42fe91",
@@ -345,7 +493,11 @@
    "zh": "电话先打出去。你把刚才那几句原样再说一遍。",
    "en": "The call comes first. Say exactly what you just told me, word for word.",
    "line": 932,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_6b7c42fe91.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "电话先打出去。你把刚才那几句原样再说一遍。",
+   "voice_sec": 4.28
   },
   {
    "id": "7008e19061",
@@ -353,7 +505,11 @@
    "zh": "威尔？你先别挂。你在哪儿？",
    "en": "Will? Don't hang up. Where are you?",
    "line": 948,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_7008e19061.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "Will？你先别挂。你在哪儿？",
+   "voice_sec": 2.66
   },
   {
    "id": "bc95799e8a",
@@ -361,7 +517,11 @@
    "zh": "他说话了吗？",
    "en": "Did he say anything?",
    "line": 954,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_bc95799e8a.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "他说话了吗？",
+   "voice_sec": 0.89
   },
   {
    "id": "6cca0648d9",
@@ -369,7 +529,11 @@
    "zh": "我只听见有人喘气。",
    "en": "All I heard was someone breathing.",
    "line": 959,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_6cca0648d9.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "我只听见有人喘气。",
+   "voice_sec": 2.01
   },
   {
    "id": "74d98e5fd4",
@@ -377,7 +541,11 @@
    "zh": "我姓拜尔斯。报我儿子失踪。他骑单车在北边林道上失联。",
    "en": "My name's Byers. I'm reporting my son missing. He was on his bike on the north trail road.",
    "line": 968,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_74d98e5fd4.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "我姓拜尔斯。报我儿子失踪。他骑单车在北边林道上失联。",
+   "voice_sec": 5.88
   },
   {
    "id": "6f598da0a7",
@@ -385,7 +553,11 @@
    "zh": "从我这里看，是他自己往北拐。我最后看见的是他车后的红反光片。",
    "en": "From where I was, he turned north on his own. Last thing I saw was the red reflector on his bike.",
    "line": 974,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_6f598da0a7.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "从我这里看，是他自己往北拐。我最后看见的是他车后的红反光片。",
+   "voice_sec": 6.19
   },
   {
    "id": "b149549161",
@@ -393,7 +565,11 @@
    "zh": "我叫警长出来。带上你们刚刚看的图，他当面问。",
    "en": "I'm getting the Chief. Bring the map you were just looking at. He'll ask you himself.",
    "line": 976,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_b149549161.mp3",
+   "voice_id": "4c932d6b779e409d99c3045a2249177a",
+   "spoken": "我叫警长出来。带上你们刚刚看的图，他当面问。",
+   "voice_sec": 4.39
   },
   {
    "id": "a2ea04761d",
@@ -401,7 +577,11 @@
    "zh": "从转弯那个地方说。你是看见他进去了，还是他告诉你要进去？",
    "en": "Start at the turn. Did you see him go in, or did he tell you he was going in?",
    "line": 1061,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_a2ea04761d.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "从转弯那个地方说。你是看见他进去了，还是他告诉你要进去？",
+   "voice_sec": 4.99
   },
   {
    "id": "d4dab4115a",
@@ -409,7 +589,11 @@
    "zh": "看见了。他过白牌以后才踩的踏板。",
    "en": "I saw him. He started pedaling after the white sign.",
    "line": 1064,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_d4dab4115a.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "看见了。他过白牌以后才踩的踏板。",
+   "voice_sec": 3.4
   },
   {
    "id": "57c2c50572",
@@ -417,7 +601,11 @@
    "zh": "我家没开过门。他也没给任何人打过电话。",
    "en": "Nobody opened my door. And he didn't call anyone.",
    "line": 1066,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_57c2c50572.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "我家没开过门。他也没给任何人打过电话。",
+   "voice_sec": 3.97
   },
   {
    "id": "e8fceb1487",
@@ -425,7 +613,11 @@
    "zh": "后面这句先写“没有已知通话”。有件事说得准，就先把那件事写准。",
    "en": "Put that last part down as 'no known calls.' If you know one thing for sure, write that one thing down right.",
    "line": 1068,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_e8fceb1487.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "后面这句先写“没有已知通话”。有件事说得准，就先把那件事写准。",
+   "voice_sec": 6.74
   },
   {
    "id": "20b1fe4f7e",
@@ -433,7 +625,11 @@
    "zh": "先往同学家问？会不会跟人吵了架，临时不想回去？",
    "en": "Check his friends' houses first? Maybe he got in a fight, didn't feel like going home?",
    "line": 1104,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_20b1fe4f7e.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "先往同学家问？会不会跟人吵了架，临时不想回去？",
+   "voice_sec": 4.94
   },
   {
    "id": "9c875532e1",
@@ -441,7 +637,11 @@
    "zh": "你照样去问。林道我现在去。有孩子会出走，也有孩子连一段路都没走完。",
    "en": "Ask anyway. I'm taking the trail road now. Some kids run away. Some kids never make it to the end of the road.",
    "line": 1106,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_9c875532e1.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "你照样去问。林道我现在去。有孩子会出走，也有孩子连一段路都没走完。",
+   "voice_sec": 7.39
   },
   {
    "id": "faf0f2821c",
@@ -449,7 +649,11 @@
    "zh": "他车铃有胶带。黄的。他缠了好几圈，因为车铃一直响。",
    "en": "His bell has tape on it. Yellow. He wrapped it around a bunch of times, 'cause it kept ringing.",
    "line": 1133,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_faf0f2821c.mp3",
+   "voice_id": "ccc4467f0d5c45b5b1005dc42ea62a98",
+   "spoken": "他车铃有胶带。黄的。他缠了好几圈，因为车铃一直响。",
+   "voice_sec": 6.95
   },
   {
    "id": "5d7746ef41",
@@ -457,7 +661,11 @@
    "zh": "好。我要是看见这个颜色，会打电话。",
    "en": "Okay. If I see that color, I'll call.",
    "line": 1135,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_5d7746ef41.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "好。我要是看见这个颜色，会打电话。",
+   "voice_sec": 4.05
   },
   {
    "id": "c2c344c870",
@@ -465,7 +673,11 @@
    "zh": "打我家里。留一个电话给他。",
    "en": "Call the house. Leave him a phone to call.",
    "line": 1138,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_c2c344c870.mp3",
+   "voice_id": "9f7867220ec54854a7f9b5496c1183c2",
+   "spoken": "打我家里。留一个电话给他。",
+   "voice_sec": 2.66
   },
   {
    "id": "5ac2b4923e",
@@ -473,7 +685,11 @@
    "zh": "你回去守。我找得到你，威尔也找得到你。",
    "en": "You go home and wait. I can find you there. So can Will.",
    "line": 1140,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_5ac2b4923e.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "你回去守。我找得到你，Will也找得到你。",
+   "voice_sec": 4.02
   },
   {
    "id": "8ed5619a49",
@@ -481,7 +697,11 @@
    "zh": "我从白牌进。灯照过的路边也算搜过，离路两步的沟底不算。每次转换路段都报位置。",
    "en": "Going in at the white sign. Roadside under the lights counts as searched. Ditch two steps off the road doesn't. I'll call in every new stretch.",
    "line": 1165,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_8ed5619a49.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "我从白牌进。灯照过的路边也算搜过，离路两步的沟底不算。每次转换路段都报位置。",
+   "voice_sec": 9.06
   },
   {
    "id": "9937f7d7fe",
@@ -489,7 +709,11 @@
    "zh": "收到。居民区先问有没有孩子借电话。",
    "en": "Copy. I'll ask the houses if any kid borrowed a phone.",
    "line": 1167,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_9937f7d7fe.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "收到。居民区先问有没有孩子借电话。",
+   "voice_sec": 3.74
   },
   {
    "id": "8dbc7dc474",
@@ -497,7 +721,11 @@
    "zh": "屋前屋后都问过了。没有人见到孩子。",
    "en": "Asked front and back of every house. Nobody's seen the kid.",
    "line": 1274,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_8dbc7dc474.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "屋前屋后都问过了。没有人见到孩子。",
+   "voice_sec": 3.08
   },
   {
    "id": "59459e262b",
@@ -505,7 +733,11 @@
    "zh": "路肩上没有刹车印。要是他摔了，车会往沟那边滑。",
    "en": "No skid marks on the shoulder. If he fell, the bike would've slid toward the ditch.",
    "line": 1290,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_59459e262b.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "路肩上没有刹车印。要是他摔了，车会往沟那边滑。",
+   "voice_sec": 5.49
   },
   {
    "id": "98fbd8e285",
@@ -513,7 +745,11 @@
    "zh": "我看见反光片了。先别叫人过来，泥里有东西。",
    "en": "I see the reflector. Don't send anybody yet. There's something in the mud.",
    "line": 1296,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_98fbd8e285.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "我看见反光片了。先别叫人过来，泥里有东西。",
+   "voice_sec": 4.94
   },
   {
    "id": "f6f1f08776",
@@ -521,7 +757,11 @@
    "zh": "白牌往北，沟里一辆车。黄色车铃，和孩子说的一样。发现时间二十二点零五。",
    "en": "North of the white sign, a bike in the ditch. Yellow bell, just like the kid said. Found at twenty-two-oh-five.",
    "line": 1308,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_f6f1f08776.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "白牌往北，沟里一辆车。黄色车铃，和孩子说的一样。发现时间二十二点零五。",
+   "voice_sec": 8.33
   },
   {
    "id": "5ff579aad9",
@@ -529,7 +769,11 @@
    "zh": "写下了。要我叫拜尔斯太太过来认吗？",
    "en": "Got it. Want me to bring Mrs. Byers out to identify it?",
    "line": 1309,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_5ff579aad9.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "写下了。要我叫拜尔斯太太过来认吗？",
+   "voice_sec": 2.95
   },
   {
    "id": "330d913b5c",
@@ -537,7 +781,11 @@
    "zh": "先告诉她是车。一定把这句说清楚。",
    "en": "Tell her it's the bike first. Make sure she hears that part.",
    "line": 1309,
-   "bg": true
+   "bg": true,
+   "voice_file": "act1_330d913b5c.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "先告诉她是车。一定把这句说清楚。",
+   "voice_sec": 3.5
   },
   {
    "id": "a9251c19d6",
@@ -545,7 +793,11 @@
    "zh": "车是滑下去的。人下了车，有一串脚印离开路。",
    "en": "Bike slid down. He got off. One set of tracks leaving the road.",
    "line": 1320,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_a9251c19d6.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "车是滑下去的。人下了车，有一串脚印离开路。",
+   "voice_sec": 4.44
   },
   {
    "id": "f35d4cdf4c",
@@ -553,7 +805,11 @@
    "zh": "他自己走进林子？",
    "en": "He walked into the woods on his own?",
    "line": 1321,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_f35d4cdf4c.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "他自己走进林子？",
+   "voice_sec": 1.72
   },
   {
    "id": "53ffab6587",
@@ -561,7 +817,11 @@
    "zh": "知道方向。还不知道为什么。",
    "en": "I know which way. I don't know why.",
    "line": 1322,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_53ffab6587.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "知道方向。还不知道为什么。",
+   "voice_sec": 2.66
   },
   {
    "id": "b7307c0d1f",
@@ -569,7 +829,11 @@
    "zh": "备用灯留在林道口。鞋印拐进去了，我往里面走一段。",
    "en": "Leaving the spare lamp at the trailhead. Tracks turn in. I'm going in a ways.",
    "line": 1362,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_b7307c0d1f.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "备用灯留在林道口。鞋印拐进去了，我往里面走一段。",
+   "voice_sec": 5.17
   },
   {
    "id": "b4c3495543",
@@ -577,7 +841,11 @@
    "zh": "我让下一车的人在白牌等你。别让天线离公路太远。",
    "en": "I'll have the next car wait at the white sign. Don't let the antenna get too far from the road.",
    "line": 1363,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_b4c3495543.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "我让下一车的人在白牌等你。别让天线离公路太远。",
+   "voice_sec": 4.23
   },
   {
    "id": "ccefe26fd4",
@@ -585,7 +853,11 @@
    "zh": "鞋印从走变成了跑。林道口再加一个人，留神听见什么。",
    "en": "Tracks went from walking to running. Put another man at the trailhead. Tell him to listen.",
    "line": 1380,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_ccefe26fd4.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "鞋印从走变成了跑。林道口再加一个人，留神听见什么。",
+   "voice_sec": 6.24
   },
   {
    "id": "a9b5a13600",
@@ -593,7 +865,11 @@
    "zh": "有人去了。你现在离白牌多远？",
    "en": "Someone's on the way. How far are you from the sign?",
    "line": 1381,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_a9b5a13600.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "有人去了。你现在离白牌多远？",
+   "voice_sec": 2.56
   },
   {
    "id": "ee10e74b9f",
@@ -601,7 +877,11 @@
    "zh": "不到一百米。能看见车灯。",
    "en": "Under a hundred yards. I can see the headlights.",
    "line": 1382,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_ee10e74b9f.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "不到一百米。能看见车灯。",
+   "voice_sec": 2.53
   },
   {
    "id": "5d2b5ec877",
@@ -609,7 +889,11 @@
    "zh": "四道。最高快两米。没看见第二套脚印。",
    "en": "Four marks. The tallest almost two meters up. No second set of tracks.",
    "line": 1400,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_5d2b5ec877.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "四道。最高快两米。没看见第二套脚印。",
+   "voice_sec": 4.62
   },
   {
    "id": "f21165d794",
@@ -617,7 +901,11 @@
    "zh": "要叫猎场的人来吗？",
    "en": "Want me to call the game warden?",
    "line": 1401,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_f21165d794.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "要叫猎场的人来吗？",
+   "voice_sec": 1.72
   },
   {
    "id": "728149626a",
@@ -625,7 +913,11 @@
    "zh": "让他来看痕迹。别在电话里说是什么动物。",
    "en": "Have him come look at the marks. Don't say what kind of animal over the phone.",
    "line": 1402,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_728149626a.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "让他来看痕迹。别在电话里说是什么动物。",
+   "voice_sec": 4.65
   },
   {
    "id": "825376e0a9",
@@ -633,7 +925,11 @@
    "zh": "威尔？我叫吉姆·霍普。你听得见，就让手边什么东西响一下。",
    "en": "Will? My name's Jim Hopper. If you can hear me, make something near you make a sound.",
    "line": 1415,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_825376e0a9.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "Will？我叫吉姆·Hopper。你听得见，就让手边什么东西响一下。",
+   "voice_sec": 6.06
   },
   {
    "id": "a99fc7ef5e",
@@ -641,7 +937,11 @@
    "zh": "鞋印断了。林子再往里今晚看不清，得从外侧沿线来。",
    "en": "Tracks end here. Can't see any deeper tonight. We'll sweep it from the outside in.",
    "line": 1419,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_a99fc7ef5e.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "鞋印断了。林子再往里今晚看不清，得从外侧沿线来。",
+   "voice_sec": 5.28
   },
   {
    "id": "dabf5eb4af",
@@ -649,7 +949,11 @@
    "zh": "先给拜尔斯家回个电话。让她知道我们在找，还没找到威尔。",
    "en": "Call the Byers house back first. Let her know we're searching. We haven't found Will yet.",
    "line": 1449,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_dabf5eb4af.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "先给拜尔斯家回个电话。让她知道我们在找，还没找到Will。",
+   "voice_sec": 6.01
   },
   {
    "id": "f2bc143889",
@@ -657,7 +961,11 @@
    "zh": "你还要出队？",
    "en": "You're going back out?",
    "line": 1450,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_f2bc143889.mp3",
+   "voice_id": "071223a51fe04b199594ea54ac2982f0",
+   "spoken": "你还要出队？",
+   "voice_sec": 1.23
   },
   {
    "id": "26adeb2b9d",
@@ -665,7 +973,11 @@
    "zh": "第一缕光的时候。谁愿意来，让他们带灯，到白牌报到。",
    "en": "First light. Anyone who wants to come, tell 'em to bring a flashlight and report at the white sign.",
    "line": 1451,
-   "bg": false
+   "bg": false,
+   "voice_file": "act1_26adeb2b9d.mp3",
+   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
+   "spoken": "第一缕光的时候。谁愿意来，让他们带灯，到白牌报到。",
+   "voice_sec": 5.88
   }
  ]
 }

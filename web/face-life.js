@@ -74,7 +74,8 @@ export function makeFace(model, actor) {
     const g = dbg && dbg.lookDeg;
     if (!g || g.length < 7 || g.some(x => !Number.isFinite(x))) return null;
     const [tYaw, tPitch, sy, sp, aYaw, aPitch, Wc] = g;
-    const headYaw = aYaw + clamp(wrap(sy - aYaw), -85, 85) * Wc;
+    const lim = Number.isFinite(g[7]) ? g[7] : 85;   // motion-life 的单次修正上限（坐着时更大）
+    const headYaw = aYaw + clamp(wrap(sy - aYaw), -lim, lim) * Wc;
     const headPitch = aPitch + clamp(sp - aPitch, -40, 40) * Wc;
     return { yaw: wrap(tYaw - headYaw), pitch: tPitch - headPitch, has: !!dbg.look || Math.abs(tYaw) > 0.5, tYaw, tPitch };
   }

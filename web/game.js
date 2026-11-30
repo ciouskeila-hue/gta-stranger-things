@@ -48,6 +48,7 @@ import {
   attachFace, updateFace, applyGesture, voiceOf,
   computePoseAxes, setBoneDelta, addBoneDelta,
 } from './face.js';
+import { attachEyes, updateEyes, lookAt } from './eyes.js';
 
 // ?legacy=1 keeps the old APK-tile overworld (assets/world/world3d.json) for
 // comparison; otherwise the town is generated from hawkins-map.js, and every
@@ -1237,11 +1238,26 @@ function alignArms(model, bones) {
 const scanCache = new Map();
 let scanReady = false;
 
+// The photogrammetry scans are not watertight: the head alone has ~1900
+// boundary edges, so the face is a shell with gaps in it. three.js draws
+// single-sided by default, and looking into one of those gaps shows the dark
+// interior - a black hole across the mouth and cheek. Blender hides this because
+// its materials are double-sided by default. Match that, and the holes close.
+function makeDoubleSided(root) {
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (m.side !== THREE.DoubleSide) { m.side = THREE.DoubleSide; m.needsUpdate = true; }
+    }
+  });
+}
+
 function loadScans() {
   const loader = new GLTFLoader();
   const jobs = Object.entries(SCAN_FILES).map(([key, url]) =>
     new Promise(res => loader.load(url, g => {
       if (key === 'eleven' || key === 'brenner') shrinkTextures(g.scene);
+      makeDoubleSided(g.scene);
       scanCache.set(key, g);
       res(key);
     }, undefined, err => { console.warn('scan failed', key, err); res(null); })));
@@ -1476,6 +1492,9 @@ function buildActor(heroKey = 'mike') {
     // the player wears a face too: he speaks during cutscenes and his mouth has
     // to move on the lines captioned with his own name
     face: attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh }),
+    // modelled eyes, if this model has them (only the scans that were rebuilt
+    // with ball geometry do; the rest return null and are simply skipped)
+    eyes: attachEyes(root),
     gesture: HEROES[heroKey].voice || 'explain',
     // offphase the gesture rhythm per hero so switching does not look like the
     // same hand waving with a different face
@@ -1591,6 +1610,14 @@ function animateActor(dt) {
   // rather than being overwritten by them a frame later.
   const heroTalking = !!(cine && cine.talking && cine.talking.hero);
   if (actor.face) updateFace(actor.face, dt, heroTalking, 1);
+  // The player's eyes are only visible in third person and in cutscenes (first
+  // person hides the head entirely), so skipping the work in first person saves
+  // two bone updates a frame for no visible loss.
+  if (actor.eyes) {
+    if (fpBody) { actor.eyes.look = null; }
+    else if (cine && cine.standIn) lookAt(actor.eyes, cine.standIn.position);
+    updateEyes(actor.eyes, dt);
+  }
   if (heroTalking) applyGesture(actor.bones, actor.t, true, actor.gesture, actor.seed || 0);
   if (actor.swing > 0) actor.swing = Math.max(0, actor.swing - dt);
   if (actor.flinch > 0) actor.flinch = Math.max(0, actor.flinch - dt * 3.2);
@@ -4178,6 +4205,7 @@ function makeListener(x, z, lookX, lookZ, speaker) {
     catch (err) { console.warn('listener motion retarget failed', key, err); }
   }
   root.userData.face = attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh });
+  root.userData.eyes = attachEyes(root);
   root.userData.gesture = voiceOf(speaker);
   root.userData.gestureSeed = Math.random() * 3;
   root.userData.isListener = true;
@@ -4435,6 +4463,12 @@ function updateStory(dt) {
     if (speaking) applyGesture(l.userData.bones, lt, true,
                                l.userData.gesture, l.userData.gestureSeed || 0);
     updateFace(l.userData.face, dt, speaking, 1);
+    // A listener looks at whoever is talking to them. Without a target the eyes
+    // wander, which is right for a passer-by but wrong across a conversation.
+    if (l.userData.eyes) {
+      lookAt(l.userData.eyes, camera.position);
+      updateEyes(l.userData.eyes, dt);
+    }
   }
 
   if (story.busy) return;

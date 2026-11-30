@@ -117,14 +117,16 @@ export function createLevel(api, cfg) {
   async function say(who, text, extra = 0) {
     showSub(who, text);
     const a = who && L.speakers && L.speakers[who.replace(/（.*）/, '')];
+    // 配音：拿到音频时长后就以它为准（字幕 / 口型 / 手势一起拉长），没配音时按字数兜底
+    const voiceDur = (cfg.voice && !L.skipping) ? (cfg.voice(who, text) || 0) : 0;
+    const dur = Math.max(lineDur(text, extra), voiceDur);
     // 口型：上一句没说完就被按掉的人先闭嘴，再让这一句的人开口（lipsync.js）
     for (const c of L.cast) if (c.mouth && c !== a) c.mouth.stop();
-    if (a && a.mouth && !L.skipping) a.mouth.speak(text, lineDur(text, extra));
-    if (a && a.faceLife) a.faceLife.talk(lineDur(text, extra));
-    if (a && a.talk) a.talk(lineDur(text, extra), text);
-    if (a) converse(a, lineDur(text, extra));
-    if (cfg.voice) cfg.voice(who, text);
-    if (!L.skipping) await new Promise((res, rej) => { subAdvance = res; L.timers.push({ t: lineDur(text, extra), res, rej, ep: L.epoch }); });
+    if (a && a.mouth && !L.skipping) a.mouth.speak(text, dur);
+    if (a && a.faceLife) a.faceLife.talk(dur);
+    if (a && a.talk) a.talk(dur, text);
+    if (a) converse(a, dur);
+    if (!L.skipping) await new Promise((res, rej) => { subAdvance = res; L.timers.push({ t: dur, res, rej, ep: L.epoch }); });
     subAdvance = null; hideSub(); if (a && a.mouth) a.mouth.stop();
   }
   // 对话的身体语言：说话的人看着对方（上一个说话的人优先，否则最近的人），

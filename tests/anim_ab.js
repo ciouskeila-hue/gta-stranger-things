@@ -110,20 +110,20 @@ module.exports = async T => {
     phone: [['hand', '乔伊斯']], ring: [['hand', '乔伊斯'], ['front', '乔伊斯']], hand: [['hand', '麦克'], ['front', '麦克']],
     cup: [['hand', '霍普']],
   };
-  const meas = { sit: ['麦克', '威尔', '卢卡斯', '达斯汀'], seatTalk: ['麦克'], standW: ['威尔'], standM: ['麦克'], slamReach: ['麦克'], slamOver: ['麦克'], slamDown: ['麦克'], dice: ['威尔'], push: ['麦克'], throw: ['威尔'], cup: ['霍普'], hand: ['麦克'], ring: ['乔伊斯'], phone: ['乔伊斯'] };
+  const meas = { sit: ['麦克', '威尔', '卢卡斯', '达斯汀'], seatTalk: ['麦克'], standW: ['威尔'], standM: ['麦克'], slamReach: ['麦克'], slamOver: ['麦克'], slamDown: ['麦克'], dice: ['威尔'], push: ['麦克'], push2: ['麦克'], throw: ['威尔'], cup: ['霍普'], hand: ['麦克'], ring: ['乔伊斯'], phone: ['乔伊斯'] };
   let stop = false;
+  const CAPN = +(process.env.CAPN || 99);
   const poll = (async () => { while (!stop) {
-    await sleep0(50);
+    await sleep0(150);
     const h = await T.ev(`(() => { const A = window.__AB; return A ? { hit: A.hit, left: A.left() } : null; })()`).catch(() => null);
     if (!h) continue;
     if (h.hit) {
-      await sleep0(80);
       await T.shot(`${h.hit}-${tag}`).catch(() => {});
-      for (const [k, a, b] of PLAN[h.hit] || []) await cu(`${h.hit}-${k}${b === -1 ? 'L' : b === 1 ? 'R' : ''}-${a}-${tag}`, k, a, b);
+      for (const [k, a, b] of (PLAN[h.hit] || []).slice(0, CAPN)) await cu(`${h.hit}-${k}${b === -1 ? 'L' : b === 1 ? 'R' : ''}-${a}-${tag}`, k, a, b);
       const m = {}; for (const n of meas[h.hit] || []) m[n] = await T.ev(`window.__meas(${JSON.stringify(n)})`).catch(e => String(e).slice(0, 120));
-      T.note({ moment: h.hit, meas: m });
+      T.note({ moment: h.hit, meas: m }); T.__lh = Date.now();
       await T.ev(`(() => { window.__AB.hit = null; window.__lvl.api.state.timeScale = null; return 1; })()`).catch(() => {});
-    } else if (ONLY.length && h.left === 0) stop = true;
+    } else if (h.left === 0 || (T.__lh && Date.now() - T.__lh > 150000)) stop = true;
   } })();
   const ap = autoplay(T).catch(e => T.note({ apErr: String(e).slice(0, 200) }));
   await Promise.race([ap, (async () => { while (!stop) await sleep0(200); })()]);

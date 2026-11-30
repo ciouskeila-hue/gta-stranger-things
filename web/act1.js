@@ -7,6 +7,8 @@
 // 场景见 act1-set.js；关卡底座见 levelkit.js（序章 prologue.js 是它的原型）。
 import * as THREE from './vendor/three.module.min.js';
 import { createLevel, V, clamp, lerp, ease, fovOf } from './levelkit.js';
+import { playVoice, preloadVoice } from './voice-over.js';
+preloadVoice();
 import { buildTown, buildByers, buildStation, makeBike, makePoliceCar, TOWN } from './act1-set.js';
 import { addProp, resolveProps } from './props.js';
 import { LIFE_FIX } from './motion-life.js';
@@ -336,7 +338,7 @@ function levelM01(api) {
   let L, G = null;
   const W = { doorOpen: 0, rolled: false, doorLifted: false, piecePushed: false, willRide: null, willS: 0, willState: 'off', said: {} };
   const cfg = {
-    id: 'm01', colors: COLORS, build: r => buildTown(r, {}), expoIn: 1.55, expoOut: 2.4, fillOut: 0.18, camIn: 1.9,
+    id: 'm01', colors: COLORS, build: r => buildTown(r, {}), expoIn: 1.55, expoOut: 2.4, fillOut: 0.18, camIn: 1.9, voice: playVoice,
     setup(cp) {
       L.cp = cp; if (G) G.set(undefined);
       const S = L.S;
@@ -564,7 +566,7 @@ function levelM01(api) {
       // 推到威尔的棋子（0.06, 0.04）跟前；开场拍下来的落点改到了 z 0.14，这里跟着往威尔那边推
       const a = S.monsterFig.position.clone(), b = V(0.1, 0.758, 0.07);
       // 手指按着棋子背面往前推（grasp：指尖那个点落在棋子脖子后面 1 cm）
-      const mh = mike.reach('auto', () => onTable(S.monsterFig)().add(V(0, 0.05, 0.014)), { dur: 0.3, lean: 0.6, rise: 0.1, avoid: dmScreen, aim: () => onTable(S.monsterFig)().add(V(0, 0.03, -0.05)), grip: 0.3, grasp: true });
+      const mh = mike.reach('auto', () => onTable(S.monsterFig)().add(V(0, 0.05, 0.014)), { dur: 0.3, lean: 0.85, rise: 0.18, avoid: dmScreen, aim: () => onTable(S.monsterFig)().add(V(0, 0.03, -0.05)), grip: 0.3, grasp: true });
       await L.wait(0.3);
       await L.tween(0.8, k => { S.monsterFig.position.lerpVectors(a, b, k); });
       au().ev.tap(0.6); L.shake = Math.max(L.shake || 0, 0.006);   // 棋子落定“嗒”一声
@@ -828,7 +830,7 @@ function levelM02(api) {
   let L, G = null, cordTick = null;
   const W = { knocked: false, door: 0, sawBag: false, mapped: false };
   const cfg = {
-    id: 'm02', colors: COLORS, build: r => buildByers(r), expoIn: 1.05, expoOut: 2.2, camIn: 1.8,
+    id: 'm02', colors: COLORS, build: r => buildByers(r), expoIn: 1.05, expoOut: 2.2, camIn: 1.8, voice: playVoice,
     setup(cp) {
       W.door = 0; L.S.frontDoor.rotation.y = 0; if (G) G.set(undefined);
       // 乔伊斯背靠电话那面墙站、脸朝屋里（yaw π）：听筒拿在耳边、电话线拉到墙上；原来她面朝墙（-π/2），镜头怎么摆都只有后脑勺
@@ -1005,7 +1007,7 @@ function levelM03(api) {
   let L, G = null;
   const W = { mapped: false, checked: false, coat: false, torch: false, carDoor: 0, out: false };
   const cfg = {
-    id: 'm03', colors: COLORS, build: r => buildStation(r), expoIn: 1.0, expoOut: 2.2, camIn: 2.0, walkSpeed: 1.6,
+    id: 'm03', colors: COLORS, build: r => buildStation(r), expoIn: 1.0, expoOut: 2.2, camIn: 2.0, walkSpeed: 1.6, voice: playVoice,
     setup() {
       // 霍普站到桌子后沿（原来离桌边 0.6 m，伸手够不到桌上的咖啡杯）；咖啡杯摆在他这一侧
       hopper.place(3.0, 2.95, Math.PI); mike.place(3.0, 1.35, 0); mike.hold('sit', { instant: true });
@@ -1186,7 +1188,7 @@ function levelM04(api, from) {
   let L, G = null;
   const W = { reflector: false, photos: 0, trackEnd: false, recorded: false, tag: false, lamp: false, prints: [false, false, false], scar: false, called: false, endMark: false, back: false };
   const cfg = {
-    id: 'm04', colors: COLORS, build: r => buildTown(r, { rain: true, bake: false, torch: true }), expoIn: 1.0, expoOut: 2.8, fillOut: 0.3, torchI: 48, camOut: 2.7,
+    id: 'm04', colors: COLORS, build: r => buildTown(r, { rain: true, bake: false, torch: true }), expoIn: 1.0, expoOut: 2.8, fillOut: 0.3, torchI: 48, camOut: 2.7, voice: playVoice,
     photoMiss: '这张没拍到要的东西 — 退一步，把它放在取景框中间',
     setup(cp) {
       L.cp = cp; if (G) G.set(undefined);

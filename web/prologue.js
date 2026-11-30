@@ -18,6 +18,8 @@ import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
 import { warmShaders } from './shader-warm.js';
 import { makeFace } from './face-life.js';
+import { playVoice, stopVoice, preloadVoice } from './voice-over.js';
+preloadVoice();
 
 const FIX_I = 5;                                           // 一盏格栅灯盘正下方的发光强度（坎德拉；绝对值只和曝光有关）
 const RT_GAIN = 1, LENS_GAIN = 1, HEMI_IN = 0.35;          // 实时灯（只照角色 / 会动的东西）相对烘焙的比例、灯罩亮度、角色的环境补光
@@ -162,14 +164,15 @@ export function createPrologue(api) {
   }
   async function say(who, text, extra = 0) {
     showSub(who, text);
-    const dur = Math.max(1.4, [...text].length * 0.16) + 0.4 + extra;
+    const vs = P.skipping ? 0 : playVoice(who, text);   // 有配音就按配音时长走，没有就按字数估
+    const dur = (vs > 0 ? Math.max(1.2, vs + 0.5) : Math.max(1.4, [...text].length * 0.16) + 0.4) + extra;
     converse(who, text, dur);
     if (!P.skipping) await new Promise((res, rej) => { subAdvance = res; P.timers.push({ t: dur, res, rej, ep: P.epoch }); });
     subAdvance = null;
     hideSub();
   }
   // 不挡流程的台词（玩家还能动）
-  function sayBg(who, text) { showSub(who, text); const ep = P.epoch; setTimeout(() => { if (P.epoch === ep) hideSub(); }, (Math.max(1.4, [...text].length * 0.16) + 0.6) * 1000); }
+  function sayBg(who, text) { showSub(who, text); const vs = playVoice(who, text); const ep = P.epoch; setTimeout(() => { if (P.epoch === ep) hideSub(); }, (vs > 0 ? Math.max(1.2, vs + 0.5) : Math.max(1.4, [...text].length * 0.16) + 0.6) * 1000); }
   function flushAll(reason) {
     for (const list of [P.timers, P.conds, P.tweens]) { for (const x of list) x.rej(reason); list.length = 0; }
   }
@@ -666,7 +669,8 @@ export function createPrologue(api) {
       '清运员': ['电台', '洗衣间那边——是她！别让她出去！'],
     }[name] || ['电台', '封锁所有出口！'];
     showSub(lines[0], lines[1]);
-    await new Promise(r => setTimeout(r, 1900));
+    const voSec = playVoice(lines[0], lines[1]);
+    await new Promise(r => setTimeout(r, Math.max(1900, voSec * 1000 + 300)));
     if (P.epoch !== ep) { failing = false; return; }
     hideSub();
     await failScreen(`你在${name}面前用了能力 — 实验室封锁了`, P.phase === '00B' ? 'trial' : P.cp);
@@ -1503,6 +1507,7 @@ export function createPrologue(api) {
     P.caught = true;
     const who = P.vanWatch ? '电台' : '押送员';
     showSub(who, P.vanWatch ? '看到她了！西南角！' : '停下！十一！');
+    playVoice(who, P.vanWatch ? '看到她了！西南角！' : '停下！十一！');
     au().ev.radio();
     P.canMove = false; TK.allowed = false; if (TK.holding) tkRelease(true);
     const why = P.vanWatch ? '被白车的车灯照到了' : '被押送员发现了';
@@ -1575,6 +1580,7 @@ export function createPrologue(api) {
   function restartFrom(cp) {
     P.epoch++;
     flushAll(ABORT);
+    stopVoice();
     P.skipping = false; P.inCine = false; subAdvance = null; hideSub(); hint('');
     P.failUI = null; P.failVis = 0; P.failOn = false; el.mfail.classList.remove('on');
     setupFor(cp);
@@ -1959,7 +1965,7 @@ export function createPrologue(api) {
     if (P.failUI) return P.failUI.key(e);       // 任务失败画面在等玩家选：空格跳过 / 其他键重试
     // 跳过过场：退格或 Enter（小键盘的 Enter 也算）；不在过场里时 Enter 和空格一样，只是翻一句台词
     const isEnter = e.code === 'Enter' || e.code === 'NumpadEnter';
-    if (e.code === 'Backspace' || (isEnter && P.inCine)) { e.preventDefault(); if (P.inCine && !e.repeat) { P.skipping = true; flushTimersResolve(); } return true; }
+    if (e.code === 'Backspace' || (isEnter && P.inCine)) { e.preventDefault(); if (P.inCine && !e.repeat) { P.skipping = true; stopVoice(); flushTimersResolve(); } return true; }
     if (e.code === 'Space' || isEnter) { if (subAdvance) { e.preventDefault(); const r = subAdvance; subAdvance = null; r(); } return true; }
     if ((e.code === 'KeyE' || e.code === 'KeyJ') && !e.repeat) { tkPress(); return true; }
     return true;

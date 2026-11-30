@@ -40,3 +40,12 @@ _eyework/
 _facecheck/
 rerun_artifacts/
 tmp_render/
+
+# credentials and local scratch for voice tooling (keep out of the repo)
+fish_tts.py
+fish_*.json
+tts_free_test.mp3
+voice_bak_v1/
+shots*/
+tmp/
+.edge9333/

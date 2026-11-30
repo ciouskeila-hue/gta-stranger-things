@@ -278,7 +278,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
   const gest = new PoseLayer(model, gClips, UPPER, SPINE_W, false);
   // 坐着说话的手势：同一套素材，只用肩膀以下的手臂（脊椎 / 胸不动，坐姿的上身不会被扳成站姿）、幅度压低
   const gestSeat = new PoseLayer(model, gClips, n => UPPER(n) && !/spine|chest/i.test(n), () => 1, false);
-  const SEAT_GEST = 0.5;
+  const SEAT_GEST = 0.7;
   const stance = new PoseLayer(model, sClips, n => UPPER(n) && !/spine/i.test(n), () => 1, true);
   stance.inL = 2.2; stance.outL = 2.6;
   const gestures = lib.gestures.filter(g => gest.has(g.id));
@@ -763,7 +763,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
 
     // ---- 6) 头：看向 + 待机四处看 + 转身时头先转 + 点头
     if (!api.headLife || far) return;
-    let tgt = false, wT = 0;
+    const yawLim = (72 + 23 * seatedW) * DEG, corrLim = (85 + 25 * seatedW) * DEG; let tgt = false, wT = 0;
     if (S.look && S.t > S.look.until) S.look = null;
     if (S.convLook && S.t > S.convLook.until) S.convLook = null;
     const lk = S.look && S.t >= S.look.from ? S.look : (S.convLook && S.t >= S.convLook.from ? S.convLook : null);
@@ -822,7 +822,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     // 转身时头先往要转的方向看
     const lead = clamp(S.yawRate * 0.28, -38 * DEG, 38 * DEG) * (1 - st.aw);
     if (!tgt) { tYaw += lead; wT = Math.max(wT, clamp(Math.abs(lead) / (12 * DEG), 0, 1)); }
-    tYaw = clamp(tYaw, -72 * DEG, 72 * DEG); tPitch = clamp(tPitch, -38 * DEG, 30 * DEG);
+    tYaw = clamp(tYaw, -yawLim, yawLim); tPitch = clamp(tPitch, -38 * DEG, 30 * DEG);
     const W = S.lookW.step(wT, dt);
     const sy = S.yaw.step(wT > 0 ? tYaw : S.yaw.x, dt), sp = S.pitch.step(wT > 0 ? tPitch : S.pitch.x, dt);
     // 动画当前的视线（相对身体）
@@ -831,9 +831,9 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     const aYaw = Math.atan2(_g.crossVectors(_f, _v2).dot(UP), _f.dot(_v2));
     const aPitch = Math.asin(clamp(_v2.y, -1, 1));
     const Wc = clamp(W, 0, 1);
-    const dYaw = clamp(wrap(sy - aYaw), -85 * DEG, 85 * DEG) * Wc;
+    const dYaw = clamp(wrap(sy - aYaw), -corrLim, corrLim) * Wc;
     let dPitch = clamp(sp - aPitch, -40 * DEG, 40 * DEG) * Wc;
-    S.dbgLook = [tYaw, tPitch, sy, sp, aYaw, aPitch, Wc].map((v, i) => +(i < 6 ? v / DEG : v).toFixed(1));
+    S.dbgLook = [tYaw, tPitch, sy, sp, aYaw, aPitch, Wc].map((v, i) => +(i < 6 ? v / DEG : v).toFixed(1)); S.dbgLook.push(+(corrLim / DEG).toFixed(1));
     // 点头 / 重音
     let nod = 0;
     for (let i = S.nods.length - 1; i >= 0; i--) {
@@ -1011,7 +1011,9 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     cc = pen() * 40 + Math.abs(cur) * 0.01;
     const goal = cc - bc > 0.01 ? best : cur;
     A.swT = goal;
-    A.sw = cur + (goal - cur) * dk(goal === 0 && cc < 0.02 ? 6 : 14, dt);
+    // 限速：弹簧一帧能追上 75% 的差距（卡一帧 dt=0.1 时 ±120° 候选角会一拍转 60°+），摆臂最多每秒 300°
+    const swStep = (goal - cur) * dk(goal === 0 && cc < 0.02 ? 6 : 14, dt), swMax = 300 * DEG * dt;
+    A.sw = cur + Math.max(-swMax, Math.min(swMax, swStep));
     A.up.quaternion.copy(_sq); A.up.updateMatrixWorld(true);
     rotWorld(A.up, _sax, A.sw * clamp(e * 3, 0, 1));
     A.swPen = +pen().toFixed(4);

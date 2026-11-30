@@ -14,7 +14,7 @@ module.exports = async T => {
     const pos = p => { if (typeof p !== 'function') return p; const L = window.__lvl, C = L && L.player && L.player.pos && L.player.pos.constructor; return p(C ? new C() : undefined); };
     // 失败状态：C 批以后用 L.K.failOn / pending；A、B 批用 L.failing / lastFail
     AP.failReason = L => (L.K && L.K.failOn) ? ((L.K.pending && L.K.pending.reason) || '?') : (L.failing ? ((L.lastFail && L.lastFail.reason) || '?') : null);
-    AP.state = () => { const L = window.__lvl; if (!L) return null; return { id: L.id, phase: L.phase, cp: L.cp, canMove: L.canMove, inCine: L.inCine, active: L.active, obj: (document.querySelector('#lvl .obj') || {}).textContent || '', fail: AP.failReason(L) }; };
+    AP.state = () => { const L = window.__lvl; if (!L) return null; return { id: L.id, lt: +(L.t || 0).toFixed(1), phase: L.phase, cp: L.cp, canMove: L.canMove, inCine: L.inCine, active: L.active, obj: (document.querySelector('#lvl .obj') || {}).textContent || '', fail: AP.failReason(L) }; };
     AP.step = () => {
       const L = window.__lvl; if (!L || !L.active) return { a: 'wait' };
       if (!L.api) return { a: 'wait', why: 'no api' };
@@ -127,7 +127,7 @@ module.exports = async T => {
     if (!s) { await T.sleep(500); continue; }
     if (s.id !== id0) { notes.push({ t: ((Date.now() - t0) / 1000).toFixed(0), next: s.id }); break; }
     if (!s.active) { notes.push({ t: ((Date.now() - t0) / 1000).toFixed(0), finished: true }); break; }
-    if (s.phase !== prevPhase) { notes.push({ t: ((Date.now() - t0) / 1000).toFixed(0), phase: s.phase, cp: s.cp, obj: s.obj.slice(0, 60) }); prevPhase = s.phase; same = 0; }
+    if (s.phase !== prevPhase) { notes.push({ t: ((Date.now() - t0) / 1000).toFixed(0), lt: s.lt, phase: s.phase, cp: s.cp, obj: s.obj.slice(0, 60) }); prevPhase = s.phase; same = 0; }
     const r = await T.ev(`window.__AP.step()`).catch(e => ({ a: 'err', e: String(e).slice(0, 120) }));
     const key = JSON.stringify(r) + s.obj;
     if (key === last) same++; else { same = 0; last = key; }
