@@ -39,7 +39,7 @@ jobs:
           curl -sf http://127.0.0.1:8080/ > /dev/null
       - name: Render 1 FPS telekinetic animation demo
         env:
-          URL: http://127.0.0.1:8080/?prologue=1
+          URL: http://127.0.0.1:8080/?prologue=1&animtest=1
           OUT: ci-out
           GL: swiftshader
           W: '1280'
