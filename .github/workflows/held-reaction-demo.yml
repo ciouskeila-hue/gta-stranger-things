@@ -1,0 +1,55 @@
+name: telekinetic-animation-demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/prologue-frame-capture
+    paths:
+      - 'web/prologue.js'
+      - 'tools/ci/held-reaction-demo.js'
+      - '.github/workflows/held-reaction-demo.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ci/prologue-frame-capture
+          fetch-depth: 1
+          sparse-checkout: |
+            web
+            tools/ci
+            serve.js
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install CJK font
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - name: Start game server
+        run: |
+          nohup node serve.js 8080 web > serve.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8080/ > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8080/ > /dev/null
+      - name: Render 1 FPS telekinetic animation demo
+        env:
+          URL: http://127.0.0.1:8080/?prologue=1
+          OUT: ci-out
+          GL: swiftshader
+          W: '1280'
+          H: '720'
+        run: node tools/ci/driver.js held-reaction-demo tools/ci/held-reaction-demo.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telekinetic-animation-demo
+          path: |
+            ci-out/
+            serve.log
+          retention-days: 14
