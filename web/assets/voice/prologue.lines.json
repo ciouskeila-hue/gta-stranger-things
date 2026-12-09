@@ -2,28 +2,28 @@
  "src": "web/prologue.js",
  "speakers": {
   "电台": {
-   "voice": "",
-   "note": ""
+   "voice": "青年男声 54bb123f (clear/energetic)",
+   "note": "Fish Audio s3-pro-free, emotion-directed regen 2026-12-09"
   },
   "布伦纳": {
-   "voice": "",
-   "note": ""
+   "voice": "威严男声 81a367da (deep/dark/authoritative)",
+   "note": "Fish Audio s3-pro-free, emotion-directed regen 2026-12-09"
   },
   "十一": {
-   "voice": "",
-   "note": ""
+   "voice": "柔弱少女声 16ce2f77 (soft/breathy/sad)",
+   "note": "Fish Audio s3-pro-free, emotion-directed regen 2026-12-09"
   },
   "值班技师": {
-   "voice": "",
-   "note": ""
+   "voice": "沉稳青年声 e3eadb0f (dramatic)",
+   "note": "Fish Audio s3-pro-free, emotion-directed regen 2026-12-09"
   },
   "押送员": {
-   "voice": "",
-   "note": ""
+   "voice": "粗犷 832e0c65 (deep/authoritative)",
+   "note": "Fish Audio s3-pro-free, emotion-directed regen 2026-12-09"
   },
   "清运员": {
-   "voice": "",
-   "note": ""
+   "voice": "粗犷 832e0c65 (deep/authoritative)",
+   "note": "Fish Audio s3-pro-free, emotion-directed regen 2026-12-09"
   }
  },
  "lines": [
@@ -36,8 +36,8 @@
    "bg": true,
    "spoken": "截住了！别让她再动手！",
    "voice_file": "prologue_b8357746b1.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 2.56
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 1.91
   },
   {
    "id": "fdfc89c234",
@@ -48,8 +48,8 @@
    "bg": false,
    "spoken": "看看桌上。把它送过那条线。手不用碰它。",
    "voice_file": "prologue_fdfc89c234.mp3",
-   "voice_id": "262eb9c25498444c8ae865d91549d068",
-   "voice_sec": 4.75
+   "voice_id": "81a367dac4e5486ca835683721c72212",
+   "voice_sec": 4.36
   },
   {
    "id": "00c7ac1bb0",
@@ -60,8 +60,8 @@
    "bg": false,
    "spoken": "我累了。",
    "voice_file": "prologue_00c7ac1bb0.mp3",
-   "voice_id": "1bb449f4ca6e4fbfb6305ebc3e2ebce9",
-   "voice_sec": 1.04
+   "voice_id": "16ce2f77dc4348ea8712a3f37089906b",
+   "voice_sec": 1.83
   },
   {
    "id": "e770165017",
@@ -72,8 +72,8 @@
    "bg": false,
    "spoken": "做完这一次，今天结束。",
    "voice_file": "prologue_e770165017.mp3",
-   "voice_id": "262eb9c25498444c8ae865d91549d068",
-   "voice_sec": 2.3
+   "voice_id": "81a367dac4e5486ca835683721c72212",
+   "voice_sec": 3.16
   },
   {
    "id": "1a6229c683",
@@ -84,8 +84,8 @@
    "bg": false,
    "spoken": "她举手了。读数还在往上。",
    "voice_file": "prologue_1a6229c683.mp3",
-   "voice_id": "071223a51fe04b199594ea54ac2982f0",
-   "voice_sec": 2.48
+   "voice_id": "e3eadb0f35df4c4b98cf0e4e1c6b302a",
+   "voice_sec": 2.35
   },
   {
    "id": "9164bed5f2",
@@ -96,8 +96,8 @@
    "bg": false,
    "spoken": "关掉声音。看着我，慢一点。",
    "voice_file": "prologue_9164bed5f2.mp3",
-   "voice_id": "262eb9c25498444c8ae865d91549d068",
-   "voice_sec": 3.45
+   "voice_id": "81a367dac4e5486ca835683721c72212",
+   "voice_sec": 3.16
   },
   {
    "id": "adcc724c7b",
@@ -108,8 +108,8 @@
    "bg": false,
    "spoken": "我可以走了吗？",
    "voice_file": "prologue_adcc724c7b.mp3",
-   "voice_id": "1bb449f4ca6e4fbfb6305ebc3e2ebce9",
-   "voice_sec": 1.31
+   "voice_id": "16ce2f77dc4348ea8712a3f37089906b",
+   "voice_sec": 1.8
   },
   {
    "id": "8993a12d71",
@@ -120,8 +120,8 @@
    "bg": false,
    "spoken": "可以离开这间屋。",
    "voice_file": "prologue_8993a12d71.mp3",
-   "voice_id": "262eb9c25498444c8ae865d91549d068",
-   "voice_sec": 1.28
+   "voice_id": "81a367dac4e5486ca835683721c72212",
+   "voice_sec": 1.59
   },
   {
    "id": "a41a66bd75",
@@ -132,8 +132,8 @@
    "bg": false,
    "spoken": "他们找您。下面的警报刚响。",
    "voice_file": "prologue_a41a66bd75.mp3",
-   "voice_id": "071223a51fe04b199594ea54ac2982f0",
-   "voice_sec": 2.3
+   "voice_id": "e3eadb0f35df4c4b98cf0e4e1c6b302a",
+   "voice_sec": 2.17
   },
   {
    "id": "dbe0a5a025",
@@ -144,8 +144,8 @@
    "bg": false,
    "spoken": "送她回观察房。门从外面锁。",
    "voice_file": "prologue_dbe0a5a025.mp3",
-   "voice_id": "262eb9c25498444c8ae865d91549d068",
-   "voice_sec": 3.08
+   "voice_id": "81a367dac4e5486ca835683721c72212",
+   "voice_sec": 2.8
   },
   {
    "id": "331f53c92f",
@@ -156,8 +156,8 @@
    "bg": false,
    "spoken": "正门维持原位。服务侧再报一次。",
    "voice_file": "prologue_331f53c92f.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 3.45
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 2.46
   },
   {
    "id": "d7b5c0f533",
@@ -168,8 +168,8 @@
    "bg": true,
    "spoken": "谁把这辆车放在坡上了？",
    "voice_file": "prologue_d7b5c0f533.mp3",
-   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
-   "voice_sec": 2.01
+   "voice_id": "832e0c65d3cb46a99048891a0c9650a5",
+   "voice_sec": 2.53
   },
   {
    "id": "eb35fdbe36",
@@ -180,8 +180,8 @@
    "bg": true,
    "spoken": "我这里还开着。你去看外门，我看车。",
    "voice_file": "prologue_eb35fdbe36.mp3",
-   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
-   "voice_sec": 3.79
+   "voice_id": "832e0c65d3cb46a99048891a0c9650a5",
+   "voice_sec": 3.94
   },
   {
    "id": "5fb0443a6e",
@@ -192,8 +192,8 @@
    "bg": true,
    "spoken": "停下！Eleven！",
    "voice_file": "prologue_5fb0443a6e.mp3",
-   "voice_id": "8c8a2b7adacc43bfa16822d9a11d8156",
-   "voice_sec": 1.96
+   "voice_id": "832e0c65d3cb46a99048891a0c9650a5",
+   "voice_sec": 1.88
   },
   {
    "id": "b3809a75e6",
@@ -204,8 +204,8 @@
    "bg": true,
    "spoken": "我听见了。",
    "voice_file": "prologue_b3809a75e6.mp3",
-   "voice_id": "1bb449f4ca6e4fbfb6305ebc3e2ebce9",
-   "voice_sec": 1.04
+   "voice_id": "16ce2f77dc4348ea8712a3f37089906b",
+   "voice_sec": 1.67
   },
   {
    "id": "b37e321677",
@@ -216,8 +216,8 @@
    "bg": true,
    "spoken": "西南围栏，白车出去。找到她先报位置。",
    "voice_file": "prologue_b37e321677.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 3.55
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 2.98
   },
   {
    "id": "6c25ba014b",
@@ -228,8 +228,8 @@
    "bg": true,
    "spoken": "公路两头都堵上了。四辆车，全压过去！",
    "voice_file": "prologue_6c25ba014b.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 4.1
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 2.87
   },
   {
    "id": "7d65c33b6d",
@@ -250,8 +250,8 @@
    "bg": true,
    "spoken": "她把Brenner博士举起来了！镇静剂！快！",
    "voice_file": "prologue_5d0e34c050.mp3",
-   "voice_id": "071223a51fe04b199594ea54ac2982f0",
-   "voice_sec": 3.32
+   "voice_id": "e3eadb0f35df4c4b98cf0e4e1c6b302a",
+   "voice_sec": 3.03
   },
   {
    "id": "dab93669e8",
@@ -262,8 +262,8 @@
    "bg": true,
    "spoken": "观察室出事了！封锁 A 区！",
    "voice_file": "prologue_dab93669e8.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 2.98
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 2.22
   },
   {
    "id": "e5c9a0c712",
@@ -274,8 +274,8 @@
    "bg": true,
    "spoken": "服务走廊有情况！Eleven失控了，封锁所有门！",
    "voice_file": "prologue_e5c9a0c712.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 3.87
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 3.32
   },
   {
    "id": "57fb027bbc",
@@ -286,8 +286,8 @@
    "bg": true,
    "spoken": "洗衣间那边——是她！别让她出去！",
    "voice_file": "prologue_57fb027bbc.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 3.92
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 2.53
   },
   {
    "id": "0b01f6ee71",
@@ -298,8 +298,8 @@
    "bg": true,
    "spoken": "封锁所有出口！",
    "voice_file": "prologue_0b01f6ee71.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 1.54
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 1.31
   },
   {
    "id": "36362d7f10",
@@ -310,8 +310,8 @@
    "bg": true,
    "spoken": "看到她了！西南角！",
    "voice_file": "prologue_36362d7f10.mp3",
-   "voice_id": "4c932d6b779e409d99c3045a2249177a",
-   "voice_sec": 2.14
+   "voice_id": "54bb123f256947d08eb184541793926d",
+   "voice_sec": 1.7
   }
  ]
 }
