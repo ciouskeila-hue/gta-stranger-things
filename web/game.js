@@ -5460,3 +5460,5 @@ boot().then(async () => {
   log(String(err.stack || '').split('\n').slice(0, 3).join(' ⟵ '), 'err');
   statusEl.textContent = '载入失败: ' + err.message;
 });
+
+// deploy marker: prologue voice build c8674af
