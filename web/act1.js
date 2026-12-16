@@ -8,10 +8,29 @@
 import * as THREE from './vendor/three.module.min.js';
 import { createLevel, V, clamp, lerp, ease, fovOf } from './levelkit.js';
 import { playVoice, preloadVoice } from './voice-over.js';
-preloadVoice();
+preloadVoice('act1');   // R2：只取第一章清单（序章清单由 prologue.js 按需 / 空闲时取）；mp3 不再整批预取，见 voice-over.js
 import { buildTown, buildByers, buildStation, makeBike, makePoliceCar, TOWN } from './act1-set.js';
 import { addProp, resolveProps } from './props.js';
 import { LIFE_FIX } from './motion-life.js';
+// R4/R5 台詞擴充：chatSeq 過場內順序說；bgChat 玩法段背景說，不擋操作。
+// R5 防重疊：所有 bgChat 共用一條串行隊列（L._bgChain），逐句等字幕空閒（前景 say / 上一句背景句結束）
+// 才開口，間隔用 sayBg 回傳的實際配音時長，不再按字數估。前景 say 可搶佔（劇情優先），舊背景句的隱藏由 token 擋住。
+async function chatSeq(L, lines) { for (const [who, text] of lines) await L.say(who, text); }
+function bgChat(L, lines, delay = 0) {
+  const readyAt = performance.now() + delay * 1000;
+  const ep = L.epoch;
+  L._bgChain = (L._bgChain || Promise.resolve()).then(async () => {
+    const rest = (readyAt - performance.now()) / 1000;
+    if (rest > 0) await L.wait(rest);
+    for (const [who, text] of lines) {
+      if (L.skipping || L.epoch !== ep) return;
+      while (L.subBusy && L.subBusy()) { if (L.skipping || L.epoch !== ep) return; await L.wait(0.15); }
+      const dur = L.sayBg(who, text) || Math.max(1.8, [...text].length * 0.30 + 0.7);
+      await L.wait(dur + 0.25);
+    }
+  }).catch(() => {});
+}
+
 const MV = (c, x, y, z) => V(x * (c && c.userData && c.userData.driverSide === 1 ? -1 : 1), y, z);   // 车内 / 车旁坐标按驾驶侧镜像（旧方块车驾驶座在 -x，K5 在 +x）
 
 const COLORS = { '麦克': '#9fd0ff', '威尔': '#ffd08a', '卢卡斯': '#b8e08a', '达斯汀': '#ffc6e6', '乔伊斯': '#ffb0a6', '霍普': '#e8c878', '值班副手': '#bfe6c8', '警局接线员': '#bfe6c8', '惠勒太太': '#e6d0f0' };
@@ -30,8 +49,8 @@ const RHYTHM_CSS = `#lvl .rh{position:absolute;left:50%;top:13.5vh;transform:tra
 #lvl .gd{position:absolute;left:0;top:0;transform:translate(-50%,-100%);opacity:0;transition:opacity .35s;text-align:center;font:600 11px/1.2 "Microsoft YaHei";color:#ffe6a0;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap}
 #lvl .gd i{display:block;margin:0 auto 4px;width:10px;height:10px;background:#ffd24a;transform:rotate(45deg);border:1px solid rgba(70,45,0,.7);box-shadow:0 0 9px rgba(255,190,60,.75)}
 #lvl .gd.sm i{width:7px;height:7px;margin-bottom:0}#lvl .gd.sm span{display:none}
-#lvl .gd.edge i{width:0;height:0;background:none;border:7px solid transparent;border-bottom:12px solid #ffd24a;border-top:0;box-shadow:none;transform:rotate(var(--a))}
-#lvl .obj .os{display:block;margin-top:2px}#lvl .obj .os span{display:block;font-size:12.5px;color:#cfd6d0}#lvl .obj .os span.ok{color:#8fae94;text-decoration:line-through}
+#lvl .gd.edge i{width:0;height:0;background:none;border:7px solid transparent;border-bottom:12px solid #ffd24a;border-top:0;box-shadow:none;transform:rotate(var(--a))}#lvl .gd.pulse:not(.edge) i{animation:gdPulse .8s ease-in-out infinite}#lvl .gd.pulse.edge i{animation:gdBlink .7s ease-in-out infinite}#lvl .gd.pulse span{color:#fff2c4}@keyframes gdPulse{0%,100%{transform:rotate(45deg) scale(1)}50%{transform:rotate(45deg) scale(1.8);box-shadow:0 0 16px rgba(255,205,80,1)}}@keyframes gdBlink{50%{opacity:.3}}
+#lvl .obj .os{display:block;margin-top:2px}#lvl .obj .os span{display:block;font-size:12.5px;color:#cfd6d0}#lvl .obj .os span.ok{color:#8fae94;text-decoration:line-through}#lvl .obj .os span.just{animation:obDone 1.4s ease-out}@keyframes obDone{0%{color:#ffe6a0;text-shadow:0 0 8px rgba(255,210,90,.9)}100%{color:#8fae94;text-shadow:none}}
 #lvl .hint{bottom:24.5vh}`;
 
 export function createAct1(api) {
@@ -62,14 +81,29 @@ function rhythm(L) {
 function guide(L, api) {
   const el = document.createElement('div'); el.className = 'gd'; el.innerHTML = '<i></i><span></span>'; L.ui.appendChild(el);
   const sp = el.querySelector('span'), cam = api.camera, P = V(), Q = V();
-  const G = { tgt: undefined, near: 1.7, lift: 0.35, label: '' };
-  G.set = (t, o = {}) => { G.tgt = t; G.near = o.near ?? 1.7; G.lift = o.lift ?? 0.35; G.label = o.label || ''; };
+  const G = { tgt: undefined, near: 1.7, lift: 0.35, label: '', msg: '' };
+  // R3：渐进提示 —— 标记亮着、目标文字没变、人也没朝标记走近 1.5 m 以上：20 s 后标记闪烁放大，45 s 后才出一行文字（之后每 40 s 一次，最多 3 次）。
+  //   原来只有 m04 找反光片有分层提示，其他段卡住了没人管；一开始不剧透，只是先让标记“动起来”。
+  //   G.set(false) / 过场 / 面板 / 取景器 / 已站到目标跟前（E 提示接手）时不计时；目标文字变了（含分项打勾）、G.set 换目标都重新计
+  const NZ = [20, 45, 40, 3], nz = { t: 0, st: 0, dMin: 1e9, key: '', n: 0 };
+  const nzReset = () => { nz.t = 0; nz.st = 0; nz.dMin = 1e9; nz.n = 0; };
+  let nzLast = performance.now();
+  G.set = (t, o = {}) => { G.tgt = t; G.near = o.near ?? 1.7; G.lift = o.lift ?? 0.35; G.label = o.label || ''; G.msg = o.nudge || ''; nzReset(); };
+  const nudgeText = () => {
+    const ob = L.el.obj, nx = L.__obNext && L.__obNext();
+    const lb = G.label ? (typeof G.label === 'function' ? G.label() : G.label) : '';
+    const head = ob && ob.childNodes[1] && ob.childNodes[1].nodeType === 3 ? ob.childNodes[1].textContent.trim() : '';
+    const what = G.msg || (nx && ob.textContent.includes(nx) ? '还差：' + nx : lb ? '去「' + lb + '」' : head);
+    return L.mode === 'seated' ? `${what} — 对准黄点那件东西按 E` : `${what} — 跟着黄色菱形走（贴在屏幕边上时箭头指方向）`;
+  };
   const autoT = () => {
     const pl = L.player; if (!pl) return null; let best = null, bd = 1e9;
     for (const it of L.interact) { if (!it.on()) continue; const p = typeof it.pos === 'function' ? it.pos(V()) : it.pos.clone(); const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < bd) { bd = d; best = p; } }
     return best || (L.__markT ? L.__markT() : null);
   };
   G.tick = () => {
+    const tn = performance.now(), dt = Math.min(0.1, (tn - nzLast) / 1000); nzLast = tn;
+    const key = L.el.obj ? L.el.obj.textContent : ''; if (key !== nz.key) { nz.key = key; nzReset(); }
     const ovl = L.el.ovl && L.el.ovl.style.display === 'flex';
     let p = null;
     if (G.tgt !== false && L.player && !L.inCine && !ovl && L.mode !== 'vf' && L.canMove && L.active !== false) p = G.tgt === undefined ? autoT() : (typeof G.tgt === 'function' ? G.tgt() : G.tgt);
@@ -77,12 +111,22 @@ function guide(L, api) {
     const src = L.mode === 'bike' && L.myBike ? Q.set(L.myBike.x, 0, L.myBike.z) : Q.copy(L.player.pos);
     const d = Math.hypot(p.x - src.x, p.z - src.z), seated = L.mode === 'seated';
     if (!seated && d < G.near) { el.style.opacity = '0'; return; }
+    if (d < nz.dMin - 1.5) { nz.dMin = d; nz.t = 0; nz.st = 0; }   // 在往标记走：不算卡住
+    // A线：原缺陷 —— nz.t 无条件累计，只靠距离缩小 1.5 m 重置；m02 跟着威尔骑车时距离恒定，慢骑 / 跟车 45 s 就误弹文字。
+    //   现在按速度判断：|速度| > 1.4 m/s（在骑 / 在开 / 在走）时暂停累计（不加 dt）且不闪（nz.st = 0），停下后接着计（不重置 t / n）
+    const spd = Math.abs((L.mode === 'bike' ? L.myBike?.speed : L.mode === 'car' ? L.myCar?.speed : L.player.speed) || 0);
+    if (spd > 1.4) nz.st = 0;
+    else {
+      nz.t += dt;
+      if (!nz.st && nz.t > NZ[0]) nz.st = 1;
+      if (nz.st && nz.n < NZ[3] && nz.t > NZ[1] + nz.n * NZ[2]) { nz.n++; L.hintFlash(nudgeText(), 4.5); }
+    }
     P.set(p.x, p.y || 0, p.z); if (!p.y) P.y = L.player.pos.y + 1.0; P.y += seated ? 0.06 : G.lift;
     cam.updateMatrixWorld(); P.project(cam);
     const behind = P.z > 1; let x = behind ? -P.x : P.x, y = behind ? -P.y : P.y;
     const mx = 0.9, my = 0.78, edge = behind || Math.abs(x) > mx || Math.abs(y) > my;
     if (edge) { const k = Math.max(Math.abs(x) / mx, Math.abs(y) / my, 1e-6); x /= k; y /= k; }
-    el.className = 'gd' + (seated ? ' sm' : '') + (edge ? ' edge' : '');
+    el.className = 'gd' + (seated ? ' sm' : '') + (edge ? ' edge' : '') + (nz.st ? ' pulse' : '');
     if (edge) el.style.setProperty('--a', Math.atan2(x, y).toFixed(3) + 'rad');
     el.style.left = ((x + 1) / 2 * innerWidth).toFixed(1) + 'px'; el.style.top = ((1 - y) / 2 * innerHeight).toFixed(1) + 'px';
     el.style.transform = edge ? 'translate(-50%,-50%)' : 'translate(-50%,-100%)';
@@ -92,8 +136,17 @@ function guide(L, api) {
   return G;
 }
 // 分项目标：一行总目标，下面每项一行，做完的打勾划掉（原来一句长目标写全几件事，做了哪件、还差哪件看不出来）
+//   R3：刚做完的那一项闪一下 + 一声很轻的“嗒”（原来只是悄悄换成划掉的灰字，做没做成要自己找）；L.__obNext 给标记的渐进提示用
 function objSteps(L, head, items, sub = '') {
-  const draw = () => L.objective(head + '<span class="os">' + items.map(i => { const ok = !!i.done(); return `<span class="${ok ? 'ok' : ''}">${ok ? '✓' : '·'} ${i.t}</span>`; }).join('') + '</span>' + (sub ? `<span style="font-size:12px;color:#9fb0aa">${sub}</span>` : ''));
+  const was = items.map(() => false); let first = true;
+  L.__obNext = () => { const i = items.find(x => !x.done()); return i ? i.t : ''; };
+  const draw = () => {
+    let fresh = false;
+    const rows = items.map((i, n) => { const ok = !!i.done(), nw = ok && !was[n] && !first; was[n] = ok; if (nw) fresh = true; return `<span class="${ok ? 'ok' : ''}${nw ? ' just' : ''}">${ok ? '✓' : '·'} ${i.t}</span>`; }).join('');
+    first = false;
+    L.objective(head + '<span class="os">' + rows + '</span>' + (sub ? `<span style="font-size:12px;color:#9fb0aa">${sub}</span>` : ''));
+    if (fresh && L.au) { try { L.au().ev.tap(0.22); } catch (e) { } }
+  };
   draw(); return draw;
 }
 // ---------------------------------------------------------------- 共用：对白镜头、对白时转身、打电话的听筒
@@ -338,8 +391,11 @@ function levelM01(api) {
   let L, G = null;
   const W = { doorOpen: 0, rolled: false, doorLifted: false, piecePushed: false, willRide: null, willS: 0, willState: 'off', said: {} };
   const cfg = {
+    audio: { levels: 'act1' },   // R3：第一章电平校准（prologue-audio.js LEVELS.act1）
     id: 'm01', colors: COLORS, build: r => buildTown(r, {}), expoIn: 1.55, expoOut: 2.4, fillOut: 0.18, camIn: 1.9, voice: playVoice,
+    amb: { in: 'indoor', out: 'outdoor' }, stepMat: (p, out) => out ? 'grass' : 'wood', voicePrime: ['地道很长。你们的火把……一根，接一根，灭了。墙里面，有东西跟着你们在爬。'],
     setup(cp) {
+      L.au().ambLevel(1, 0.05); L.au().phoneLine(false);   // R2：重开检查点时把“全静”/电话线路底噪复位
       L.cp = cp; if (G) G.set(undefined);
       const S = L.S;
       W.doorOpen = 0; S.basementDoor.rotation.y = 0;
@@ -363,11 +419,11 @@ function levelM01(api) {
         //   藏起来会让 m01 的光照贴图对不上（lightmap stale，整个地下室退回没有烘焙光）；改成镜头不拍他们的座位
         lucas.headY = dustin.headY = 1.12;
         Object.assign(W, { rolled: false, doorLifted: false, piecePushed: false, notes: false, notesDone: false, monsterMoved: false, monsterDone: false, willRolled: false });
-        S.cup.position.set(0.24, 1.02, 0.02); S.paperDoor.rotation.set(0, 0.3, 0); S.willFig.position.set(0.06, 0.758, 0.04);
+        S.cup.position.set(0.24, 0.7845, 0.02); S.paperDoor.rotation.set(0, 0.3, 0); S.willFig.position.set(0.06, 0.7405, 0.04);
         // 这一版没有纸杯 / 纸门的戏，收起来；威尔的红 d20 摆在他面前
         S.cup.visible = false; S.paperDoor.visible = false;
-        S.d20.position.set(0.14, 0.757, -0.3); S.d20.visible = true; S.d6.position.set(0.44, 0.75, 0.26);
-        S.monsterFig.visible = false; S.monsterFig.position.set(0.0, 0.758, 0.47);
+        S.d20.position.set(0.14, 0.7515, -0.3); S.d20.visible = true; S.d6.position.set(0.44, 0.7475, 0.26);
+        S.monsterFig.visible = false; S.monsterFig.position.set(0.0, 0.7405, 0.47);
         S.notesCover.position.set(0, 0.006, 0); S.notesCover.rotation.set(-Math.PI / 2, 0, 0);
       }
       if (cp === 'ride') {
@@ -452,9 +508,10 @@ function levelM01(api) {
 
   // ---- 1. 开场：四个人跑 D&D，麦克当城主（演出）
   async function phaseTable() {
+    bgChat(L, [['达斯汀', '规矩第几页？我要看原文，带页码那种。'], ['达斯汀', '已经吵了四分钟。怪物等得都打哈欠了。'], ['卢卡斯', '明天数学测验，你还有心思数分钟。'], ['威尔', '我剩两道没写，回家再补吧。'], ['麦克', '我妈说作业没写完，下周不许开局。']], 3); // R5 扩充 5 句
     L.phase = 'm01-1';
     au().fade('tv', 0.3, 2); au().fade('hvac', 0.15, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1600);
+    L.fade(true, 0); await L.lmReady; await L.waitCap(0.3); L.fade(false, 1600);
     await L.cine(async () => {
       L.card('第一幕 · 失踪', '地牢之后', '惠勒家地下室 · 1983 年 11 月 6 日 20:45');
       // 开场：从城主屏风后面推近，四个人围着牌桌——麦克当城主，威尔、卢卡斯、达斯汀是玩家
@@ -464,14 +521,19 @@ function levelM01(api) {
       L.cardOff();
       toward(will);
       await L.shot(ots(will, mike, 0.28));
-      await L.say('麦克', '你们在地道里走了很久。火把一根接一根地灭，墙里面有东西跟着你们在爬。');
+      await chatSeq(L, [['达斯汀', '等下，我的汽水呢？刚还在这儿。'], ['卢卡斯', '在你脚边。踢翻了你自己擦。'], ['麦克', '都坐好。这一段，谁出声谁先被盯上。'], ['威尔', '我坐好了。骰子也在。']]); // R4 扩充 4 句
+      await chatSeq(L, [['麦克', '先定规矩：翻我笔记的人，角色先挨打。'], ['卢卡斯', '他现编的。你查到天亮也查不着。'], ['麦克', '城主现编，也得执行。都坐好。'], ['威尔', '我坐好了。别为这个吵了。'], ['达斯汀', '我昨晚刷了二十道题，稳得很。']]); // R5 扩充 5 句
+      await L.say('麦克', '地道很长。你们的火把……一根，接一根，灭了。墙里面，有东西跟着你们在爬。');
+      await chatSeq(L, [['达斯汀', '火把全灭？那我们摸黑算不算劣势？'], ['卢卡斯', '先别算。你一算，城主就加怪。'], ['麦克', '墙里的声音停了。停在你们头顶。']]); // R4 扩充 3 句
       await L.shot(ots(lucas, dustin, -0.26));
-      await L.say('达斯汀', '“有东西”是什么？给个大小。比狗大，还是比狗小？');
-      await L.shot(ots(dustin, lucas, -0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝
-      await L.say('卢卡斯', '别问了，问了它就是真的。我们退回岔路口，现在就退。');
+      await L.say('达斯汀', '“有东西”是多大的东西？比狗大还是比狗小？大多少？给个数！');
+      await chatSeq(L, [['威尔', '它在等我们先动。'], ['麦克', '对。谁先动，谁先听见它动。']]); // R4 扩充 2 句
+      await L.shot(ots(dustin, lucas, 0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝。R3：side -0.26→+0.26，和反打 ots(lucas, dustin, -0.26) 同在威尔一侧（原来两机位分处桌子两侧，跳轴）
+      await L.say('卢卡斯', '别问！一问它就是真的。退回岔路口，现在就退！');
+      await chatSeq(L, [['达斯汀', '退几格？六格够不够？给个安全距离！'], ['卢卡斯', '退到有光的地方。没光就别停。'], ['麦克', '岔路口……刚才那条路，不见了。']]); // R4 扩充 3 句
       // 城主从屏风后面拿起怪物棋子，越过屏风“啪”地拍到地图上——手捏着棋子走（原来是挥手动作、棋子自己飞，还穿过屏风）
       //   落点在地图里面（地图 z ∈ [-0.25, 0.21]；原来落在 z 0.2，底座一半压在地图外的桌面上）
-      const fig = S.monsterFig, f0 = V(0.0, 0.80, 0.52), f1 = V(0.0, 1.08, 0.40), f2 = V(0.0, 1.0, 0.22), f3 = V(0.0, 0.758, 0.14);
+      const fig = S.monsterFig, f0 = V(0.0, 0.80, 0.52), f1 = V(0.0, 1.08, 0.40), f2 = V(0.0, 1.0, 0.22), f3 = V(0.0, 0.7405, 0.14);
       fig.position.copy(f0); fig.visible = true;
       //   机位退到威尔这边、抬高一点：屏风上沿、伸过来的手和地图上的落点都在画面里（原来贴着屏风 60 mm，前半秒整个画面只有屏风）
       //   再抬高、再往后：屏风只占画面下半，落点在屏风前面的地图上（原来机位比屏风上沿还低，整个画面都是屏风，看不见怪物）
@@ -489,20 +551,25 @@ function levelM01(api) {
       mike.reach(mh, null, { dur: 0.45 });
       { const p0 = fig.position.clone(); await L.tween(0.1, k => { fig.position.lerpVectors(p0, f3, k); }); fig.position.copy(f3); }
       toward(will);
-      await L.shot(ots(will, mike, 0.28, 60));
-      await L.say('麦克', '来不及了。它从黑暗里站起来，比天花板还高。它没有脸。');
+      await L.shot(ots(will, mike, 0.28, 70));   // R3：峰值句收近景 60→70 mm
+      await L.say('麦克', '来不及了。它从黑暗里站起来……比天花板还高。没有脸。', 0.5);
+      await chatSeq(L, [['卢卡斯', '没脸还追这么准？它靠听的？'], ['达斯汀', '那我们闭嘴，成功率是不是高一点？'], ['威尔', '我刚才敲桌子了。']]); // R4 扩充 3 句
       await L.shot(ots(lucas, dustin, -0.26));
       dustin.overlay('wave_up');
       await L.say('达斯汀', '没有脸？那它拿什么吃东西？！');
+      await chatSeq(L, [['麦克', '它不用嘴。它用手。很长的手。'], ['达斯汀', '多长？够不着我就放心了！']]); // R4 扩充 2 句
       dustin.overlay(null);
       // 麦克说话：拍麦克的脸（原来从麦克背后拍威尔，台词是麦克的、画面里是在听的威尔）
       toward(will);
       await L.shot(ots(will, mike, 0.28, 60));
-      await L.say('麦克', '它闻到你了，威尔。你的回合。');
-      await L.shot(ots(dustin, lucas, -0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝
-      await L.say('卢卡斯', '火球！一下烧干净！');
+      await L.say('麦克', '它转过头了。它闻到的……是你，威尔。你的回合。');
+      await chatSeq(L, [['卢卡斯', '威尔，别愣着！法术位还剩几个？'], ['达斯汀', '两个！一个火球，一个跑路！'], ['威尔', '跑不掉。它堵着门。']]); // R4 扩充 3 句
+      await L.shot(ots(dustin, lucas, 0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝。R3：side -0.26→+0.26，和反打 ots(lucas, dustin, -0.26) 同在威尔一侧（原来两机位分处桌子两侧，跳轴）
+      await L.say('卢卡斯', '我就说该退！……行，火球！一把烧干净！');
+      await chatSeq(L, [['麦克', '火球要念咒。念完之前，它先到。'], ['卢卡斯', '那就念快点！威尔，你平时说话慢！']]); // R4 扩充 2 句
       await L.shot(ots(lucas, dustin, -0.26));
-      await L.say('达斯汀', '火球要掷到十三以上！先上护盾，活下来再说！');
+      await L.say('达斯汀', '火球得掷十三！十三以上！先上护盾，活着才有下回合！');
+      await chatSeq(L, [['达斯汀', '护盾稳，火球帅。帅的通常死得快。'], ['卢卡斯', '别听他的。活着下周还能打。'], ['麦克', '倒计时三下。三——它抬手了。']]); // R4 扩充 3 句
       // 两短一长：威尔拿骰子敲桌面（他想事情的老习惯，后面几关的暗号）
       await L.shot({ pos: tbl(0.32, 0.95, -0.56), look: tbl(0.14, 0.75, -0.3), mm: 60, dur: 0.6, focus: 0.3, ap: 1.0 });
       //   手捏着红骰：拿起来，跟着节拍在桌上磕三下，放下（原来是举手挥手，骰子不动）
@@ -523,13 +590,16 @@ function levelM01(api) {
       toward(mike);
       await L.shot(ots(mike, will, -0.28, 60));
       await L.say('威尔', '两短一长。要是哪天听见这个，就是我。');
+      await chatSeq(L, [['达斯汀', '两短一长，我记住了。敲错了别怪我。'], ['卢卡斯', '你敲什么都像在要饭。']]); // R4 扩充 2 句
       toward(will);
       await L.shot(ots(will, mike, 0.28, 60));
-      await L.say('麦克', '记下了。现在决定：火球，还是护盾？');
+      await L.say('麦克', '暗号记下了。现在——火球，还是护盾？');
+      await chatSeq(L, [['威尔', '……等我一下。我想赢一次。']]); // R4 扩充 1 句
     });
   }
   // ---- 2. 城主视角（可玩）：翻笔记、摆怪物、让威尔掷骰 → 骰子滚丢、惠勒太太喊散场
   async function phaseTableHands() {
+    bgChat(L, [['达斯汀', '薯片还剩七片。谁多拿一片我都数着。'], ['卢卡斯', '你上周借的还没还。先还再借。'], ['威尔', '碗太小了。它老往外跳。'], ['达斯汀', '跳出去的概率，我算算……不低。']], 3); // R5 扩充 4 句
     L.phase = 'm01-2';
     L.canMove = true; L.mode = 'seated'; L.camMode = 'custom';
     state.yaw = Math.PI * 0 + 0.0; state.pitch = -0.55;
@@ -554,17 +624,17 @@ function levelM01(api) {
       // 手伸到封面边上，捏着翻开
       const nh = mike.reach('auto', grip(mike, () => S.notesCover.getWorldPosition(V()).add(V(-0.06, 0, 0)), 0.08, 0.05), { dur: 0.3, lean: 0.3, aim: () => S.notesCover.getWorldPosition(V()).add(V(-0.07, 0, 0)), grip: 0.35 });
       await L.wait(0.3);
-      await L.tween(0.5, k => { S.notesCover.position.x = k * 0.19; S.notesCover.rotation.z = k * 0.25; });
+      await L.tween(0.5, k => { S.notesCover.position.x = k * 0.17; S.notesCover.rotation.z = k * 0.18; });
       mike.reach(nh, null, { dur: 0.4 });
       L.toast('怪物 · 弱点：火');
       W.notesDone = true; ob();   // 下一步等翻完再开放（原来按下 E 就开放，手快的话提示会在过场里才弹出来）
       // 桌对面的反应：城主翻笔记，玩家们伸脖子想偷看（给这一下操作一个回应，原来翻完桌上没人有反应）
-      L.sayBg('达斯汀', '你笔记上写的什么？给我们看一眼！');
+      L.sayBg('达斯汀', '笔记上写的啥？就看一眼！一眼不算偷看！');
     } });
     L.addInteract({ ...near(S.monsterFig), label: '把怪物推到威尔面前', on: () => W.notesDone && !W.monsterMoved, use: async () => {
       W.monsterMoved = true; au().ev.drag();
       // 推到威尔的棋子（0.06, 0.04）跟前；开场拍下来的落点改到了 z 0.14，这里跟着往威尔那边推
-      const a = S.monsterFig.position.clone(), b = V(0.1, 0.758, 0.07);
+      const a = S.monsterFig.position.clone(), b = V(0.1, 0.7405, 0.07);
       // 手指按着棋子背面往前推（grasp：指尖那个点落在棋子脖子后面 1 cm）
       const mh = mike.reach('auto', () => onTable(S.monsterFig)().add(V(0, 0.05, 0.014)), { dur: 0.3, lean: 0.85, rise: 0.18, avoid: dmScreen, aim: () => onTable(S.monsterFig)().add(V(0, 0.03, -0.05)), grip: 0.3, grasp: true });
       await L.wait(0.3);
@@ -581,13 +651,14 @@ function levelM01(api) {
     await L.cine(async () => {
       await L.shot(ots(mike, will, -0.28, 55));
       await L.say('威尔', '……火球。');
+      await chatSeq(L, [['卢卡斯', '你数薯片比数血量还认真。'], ['麦克', '手都放桌上。掷骰之前，谁也不许改卡。'], ['威尔', '我的卡在这儿。没改过。'], ['达斯汀', '铅笔借我。我的断了，断成两截那种。'], ['麦克', '骰子在碗里掷。滚下桌的不算数。'], ['卢卡斯', '算完天都亮了。直接掷。']]); // R5 扩充 6 句
       // 威尔抓起骰子、往前一甩出手（原来举着手挥，骰子自己滚出去）；骰子在地图上弹了两下，滚出桌沿，落地后一路滚进沙发底下
       const dd = S.d20, dy0 = dd.position.y, dv = dd.position.clone(), dAt = () => tbl(dv.x, dv.y, dv.z);
       const wh = will.reach('auto', dAt, { dur: 0.45, lean: 0.6, aim: ahead(will, dAt), grip: 0.7, grasp: true, carry: { obj: dd } });
       await L.tween(0.5, k => { dv.y = dy0 + 0.04 * Math.max(0, (k - 0.6) / 0.4); });
       //   终点在沙发裙边里面（沙发中心世界 (-2.9, -2.2)、转 45°、前沿离中心 0.425 m；终点离中心 0.25 m，滚到前沿时被沙发挡住）。
       //   原来停在 (-1.75, -1.55)，离沙发前沿还有 0.4 m，骰子在地板上消失
-      const P = [[0.14, dy0 + 0.04, -0.3], [-0.2, 0.757, -0.08], [-0.5, 0.757, -0.2], [-0.77, 0.757, -0.38], [-1.15, 0.012, -0.75], [-1.45, 0.012, -1.45], [-1.72, 0.012, -2.42]];
+      const P = [[0.14, dy0 + 0.04, -0.3], [-0.2, 0.7515, -0.08], [-0.5, 0.7515, -0.2], [-0.77, 0.7515, -0.38], [-1.15, 0.012, -0.75], [-1.45, 0.012, -1.45], [-1.72, 0.012, -2.42]];
       const T0 = [0, 0.15, 0.28, 0.38, 0.52, 0.72, 1];
       const dieAt = k => {
         let i = 0; while (i < T0.length - 2 && k > T0[i + 1]) i++;
@@ -604,7 +675,7 @@ function levelM01(api) {
       will.reach(wh, throwTo, { dur: 0.12, lean: 0.35, aim: throwAim, grasp: true, carry: null });
       P[0] = dd.position.toArray();
       L.wait(0.22).then(() => will.reach(wh, null, { dur: 0.55 })).catch(() => {});
-      setTimeout(() => au().ev.tap(0.5), 1250); setTimeout(() => au().ev.tap(0.3), 1450);
+      setTimeout(() => au().ev.tap(0.5), 1250); setTimeout(() => au().ev.tap(0.3), 1450); setTimeout(() => au().ev.diceRoll(0.95), 1520);   // R2：木地板上滚的那一段
       //   两个镜头接着拍：先在桌面上方跟着骰子（原来机位在达斯汀身后 1.5 m 高、35 mm，骰子小到看不见，后半段还被达斯汀的背挡住），
       //   出桌沿时切到地板高度，看它落地、一路滚进沙发底下
       await Promise.all([
@@ -620,29 +691,33 @@ function levelM01(api) {
       // 卢卡斯 / 达斯汀没模型时：他俩的两句当画外音，镜头压低看沙发底下（骰子滚进去的地方），不拍他们的空座位
       if (ghosts()) {
         await L.shot({ pos: tbl(-0.95, 0.42, -0.55), look: tbl(-1.8, 0.08, -1.6), mm: 32, dur: 0.1, ap: 0.4 });
-        await L.say('达斯汀', '掉哪儿去了？沙发底下？');
-        await L.say('卢卡斯', '不算！没看见点数就不算！');
+        await L.say('达斯汀', '掉哪儿了？沙发底下？那底下少说三年没人扫过！');
+        await L.say('卢卡斯', '不算！没看见点数就不算！重掷！');
       } else {
         // 两个人各一个过肩（原来两句都用同一个高机位全景）
         await L.shot(ots(lucas, dustin, -0.26));
-        await L.say('达斯汀', '掉哪儿去了？沙发底下？');
-        await L.shot(ots(dustin, lucas, -0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝
-        await L.say('卢卡斯', '不算！没看见点数就不算！');
+        await L.say('达斯汀', '掉哪儿了？沙发底下？那底下少说三年没人扫过！');
+        await L.shot(ots(dustin, lucas, 0.26, 68));   // 卢卡斯离镜头远（隔着整张桌子），50 mm 时脸太小、旁边落地灯过曝。R3：side -0.26→+0.26，和反打 ots(lucas, dustin, -0.26) 同在威尔一侧（原来两机位分处桌子两侧，跳轴）
+        await L.say('卢卡斯', '不算！没看见点数就不算！重掷！');
         // 楼上喊话：麦克身后高机位，四个人都在画面里
         await L.shot({ pos: tbl(-0.1, 1.75, 1.65), look: tbl(-0.4, 0.85, -0.2), mm: 28, dur: 0.1, ap: 0.3 });
       }
+      await chatSeq(L, [['达斯汀', '先找骰子！红的，在沙发那边滚的！'], ['卢卡斯', '别踩！谁踩到谁赔一颗新的。'], ['麦克', '都别动。听它停在哪儿了。'], ['威尔', '它撞了两下。然后没声了。'], ['达斯汀', '沙发底下有灰，有袜子，还有上周的饼干。'], ['卢卡斯', '你怎么知道？你钻进去过？'], ['达斯汀', '我上次找笔，看见过。场面很惨。'], ['麦克', '手电呢？谁把手电放楼上了？'], ['威尔', '不用找了。点数我看见了。'], ['卢卡斯', '你看见了就说。别一个人扛着。']]); // R4 扩充 10 句
       au().ev.creak(1.2);
-      await L.say('惠勒太太（楼上）', '麦克！十点多了，让大家回家，明天还要上学！');
+      await L.say('惠勒太太（楼上）', '麦克！快九点了，让大家回家，明天还要上学！');
+      await chatSeq(L, [['惠勒太太（楼上）', '威尔，你妈妈刚还问你几点到家。'], ['麦克', '妈，就差一掷！一掷完就散！'], ['惠勒太太（楼上）', '你上次说一掷，说了四十分钟。'], ['达斯汀', '四十分钟？那是卢卡斯查规则查的。'], ['卢卡斯', '我查规则，你在那儿吃光了薯片。']]); // R4 扩充 5 句
       toward(will);
       await L.shot(ots(will, mike, 0.28, 55));
-      await L.say('麦克', '下周接着打。谁都不许偷看我的笔记。');
+      await L.say('麦克', '暂停！下周接着打。笔记我锁起来，谁都别想偷看。');
+      await chatSeq(L, [['惠勒太太（楼上）', '外套都穿上。外面冷，别光着脖子跑。'], ['惠勒太太（楼上）', '麦克，送他们到门口。门记得带上。']]); // R4 扩充 2 句
       rise(lucas); rise(dustin);
       toward(mike);
-      await L.shot(ots(mike, will, -0.25, 60));
-      await L.say('威尔', '……我看见了。点数不够。它抓到我了。');
+      await L.shot(ots(mike, will, -0.25, 70));   // R3：峰值句收近景 60→70 mm
+      await L.say('威尔', '……我看见了。不够。它抓到我了。', 0.6);
       toward(will);
       await L.shot(ots(will, mike, 0.28, 60));
-      await L.say('麦克', '只是个游戏。明天学校见。');
+      await L.say('麦克', '只是个游戏，威尔。明天学校见。');
+      await chatSeq(L, [['达斯汀', '我外套呢？谁把我外套坐屁股底下了？'], ['卢卡斯', '你自己坐的。起来抖抖，全是薯片渣。'], ['麦克', '下周同一时间。谁迟到谁带汽水。'], ['威尔', '我带。汽水和骰子，都带。']]); // R4 扩充 4 句
       rise(mike); rise(will);
       await L.shot({ pos: V(-3.0, 1.35, 2.6), look: V(-0.8, 0.9, 0.4), mm: 28, dur: 2.2 });
     });
@@ -656,17 +731,22 @@ function levelM01(api) {
   }
   // ---- 后门推车
   async function phaseOut() {
+    bgChat(L, [['惠勒太太（楼上）', '楼下小点声。妹妹刚睡着，别吵醒她。'], ['麦克', '知道了，妈。我们马上收拾。'], ['达斯汀', '收拾要三分钟。我的书包塞不下了。'], ['惠勒太太（楼上）', '达斯汀，你妈妈刚才打电话找你。'], ['达斯汀', '就说我出门了。真的，马上出。'], ['威尔', '棋子我数过了。一颗没少。']], 3); // R5 扩充 6 句
+  await chatSeq(L, [['卢卡斯', '你把汽水瓶拿出来，就塞得下了。'], ['威尔', '我帮你拿。别把手册压弯了。'], ['卢卡斯', '你每次都马上。结果还坐着。'], ['麦克', '椅子推回去。明天我爸还要用这屋。']]); // R5 扩充 4 句
     L.phase = 'm01-out';
     L.mode = 'walk'; L.camMode = 'tp'; L.canMove = true; L.ply.camCur = null;
     state.pitch = -0.12;
     state.yaw = Math.atan2(-(4 - mike.pos.x), -(0.33 - mike.pos.z));
-    L.objective('从后门出去，推上你的车');
+    const obOut = objSteps(L, '出门', [{ t: '打开后门', done: () => W.doorOpen > 0.5 }, { t: '推上你的车', done: () => !!L.myBike }]);   // R3：原来一句目标写两件事，开了门目标不变
     will.walkTo(2.6, 0.4, 1.1).then(() => will.walkTo(3.7, 0.35, 1.0));
     // 卢卡斯、达斯汀跟在威尔后面，到门口等；门一开先出去，骑车走了（出了画面就收起来）
     lucas.walkTo(2.2, 0.95, 1.1).then(() => lucas.walkTo(3.1, 0.8, 1.0));
     dustin.walkTo(1.9, -0.05, 1.05).then(() => dustin.walkTo(2.9, 0.05, 1.0));
-    const doorIt = L.addInteract({ pos: V(3.85, 1, 0.33), r: 1.8, label: '开门', on: () => W.doorOpen < 0.5, use: async () => { au().ev.doorOpen(); await L.tween(0.8, k => { W.doorOpen = k; }); } });
-    await L.until(() => W.doorOpen > 0.9);
+    const doorIt = L.addInteract({ pos: V(3.85, 1, 0.33), r: 1.8, label: '开门', on: () => W.doorOpen < 0.5, use: async () => { au().ev.doorOpen(); await L.tween(0.8, k => { W.doorOpen = k; }); obOut(); } });
+
+    // R2 beat：出门前威尔回头要那颗滚丢的骰子（回收“点数不够 / 没看见点数”，他想知道自己到底输没输）
+    L.wait(8.5).then(() => L.sayBg('威尔', '骰子还在沙发底下。明天帮我找出来。我想知道是几点。')).catch(() => {});    await L.until(() => W.doorOpen > 0.9);
+    bgChat(L, [['麦克', '明天放学就来找。沙发我跟你一起挪。'], ['达斯汀', '挪沙发叫我。我负责在旁边喊加油。']], 14); // R4 扩充 2 句
     will.walkTo(5.8, 0.6, 1.2).then(() => will.walkTo(6.2, 3.6, 1.1));
     // 卢卡斯、达斯汀出门往北，沿房子东墙绕到后院、从房子背后抄近路回家（和麦克 / 威尔骑车的方向相反），
     //   等不在镜头里了再收起来（原来走到院子正中 x 9.5 就凭空消失，正对着后门的镜头能看见；14 秒的兜底也不管在不在画面里）
@@ -674,19 +754,22 @@ function levelM01(api) {
     const leave = (a, pts) => a.walkTo(4.6, a.pos.z * 0.5 + 0.15, 1.3).then(() => a.walkPath(pts, 1.5)).then(() => L.until(() => unseen(a))).then(() => a.show(false)).catch(() => {});
     setTimeout(() => leave(dustin, [[6.0, -2.4], [6.2, -7.2], [1.0, -7.6], [-6.0, -7.8]]), 300);
     setTimeout(() => leave(lucas, [[6.6, -2.1], [6.8, -7.0], [1.5, -7.3], [-6.0, -7.5]]), 700);
-    setTimeout(() => { L.sayBg('达斯汀', '明天学校见！别忘了还我那本怪物手册！'); }, 1200);
-    setTimeout(() => { L.sayBg('卢卡斯', '威尔，路上骑快点。'); }, 4200);
+    setTimeout(() => { L.sayBg('达斯汀', '明天学校见！别忘了还我那本怪物手册！'); }, 900);
+    bgChat(L, [['卢卡斯', '手册明天还。少一页我都知道。'], ['达斯汀', '我就在怪物那页折了个角。就一页。']], 7); // R4 扩充 2 句
+    setTimeout(() => { L.sayBg('卢卡斯', '威尔，路上骑快点。'); }, 5000);
+    bgChat(L, [['威尔', '知道了。你们也别抄近道。']], 9); // R4 扩充 1 句
     L.addInteract({ pos: () => S.mikeBike.position.clone(), r: 1.9, cone: 1.4, label: '推车', on: () => !L.myBike, use: () => {
       // 车立起来、骑上去
       const b = S.mikeBike; b.rotation.set(0, 0, 0); b.position.set(5.6, 0, 4.4);
       const rig = L.makeBikeRig(b, null, 5.6, 4.4, 0);
-      L.mountPlayer(rig); state.yaw = Math.PI; au().ev.keys(0.5);
+      L.mountPlayer(rig); state.yaw = Math.PI; au().ev.keys(0.5); obOut();
     } });
     await L.until(() => !!L.myBike);
     L.clearInteract();
   }
   // ---- 3. 并排骑行（可玩）
   async function phaseRide() {
+    bgChat(L, [['达斯汀', '亮度我排第二。差距不大，真的。'], ['卢卡斯', '风这么大，喊了也听不见。']], 3); // R5 扩充 2 句
     L.phase = 'm01-ride';
     if (!L.myBike) { const b = S.mikeBike; b.rotation.set(0, 0, 0); const rig = L.makeBikeRig(b, null, 5.6, 4.4, 0); L.mountPlayer(rig); state.yaw = Math.PI; }
     L.canMove = true;
@@ -736,11 +819,15 @@ function levelM01(api) {
     const forkP = route.at(forkS), lostNow = () => { const pb = L.myBike; if (!pb) return false; const pp = route.project(pb.x, pb.z); return pp.d > 10 || W.willS - pp.s > 18; };
     G.set(() => W.willState === 'turn' ? null : lostNow() ? will.head(V()) : V(forkP.x, 0, forkP.z), { near: 5, lift: 0.6, label: () => lostNow() ? '威尔' : '白牌岔口' });
     const say1 = L.until(() => W.willS > 22).then(async () => { await L.say('麦克', '我陪你到门口？'); await L.say('威尔', '两个路口。我连哪块砖会晃都知道。'); });
+    await chatSeq(L, [['麦克', '车灯都打开。没灯的跟有灯的走。'], ['卢卡斯', '我的灯最亮。你们跟紧点，别掉队。'], ['威尔', '我跟最后。反光片在，你们看得见。'], ['麦克', '到路口喊一声。谁先拐谁先喊。'], ['达斯汀', '那就按铃。连按三下，准能听见。'], ['威尔', '我铃缠着胶带，按不响的。'], ['麦克', '那你喊。我耳朵灵，听得见。'], ['卢卡斯', '明天别迟到。第一节是科学课。']]); // R5 扩充 8 句
+    await chatSeq(L, [['麦克', '那块晃的砖，上次差点把我摔了。'], ['威尔', '靠左骑。它只晃右边。'], ['麦克', '你连砖都记住了，还怕迷路？'], ['威尔', '我不怕迷路。我怕我妈等太久。']]); // R4 扩充 4 句
     //   枫树街东段一百米只有车轮声（原来这一段 15 秒没有一句话）：两个人接着聊刚才那局（不碰主线，只给骑车段一点内容）
     const say2 = say1.then(() => L.until(() => W.willS > 62)).then(async () => {
       await L.say('威尔', '那个怪物……下周你真让它站起来？');
       await L.say('麦克', '城主不剧透。');
+      await chatSeq(L, [['威尔', '那它下周还追我吗？'], ['麦克', '看你骰子。带两颗，机会大一点。']]); // R4 扩充 2 句
       await L.say('威尔', '那我下周带两颗骰子。');
+      await chatSeq(L, [['麦克', '一颗掷，一颗备用。别都滚丢了。'], ['威尔', '红的那颗，我还是想找回来。'], ['麦克', '找回来你别再掷火球了。太吓人。'], ['威尔', '下次我先上护盾。听达斯汀的。']]); // R4 扩充 4 句
     });
     await L.until(() => W.willS > route.project(110, 17).s);
     L.hintFlash('街角路灯 — 北边林道口那块白牌，就是威尔回家的方向', 4);
@@ -752,12 +839,14 @@ function levelM01(api) {
     await L.say('麦克', '明天把棋子还给我！');
     will.overlay('wave_up'); setTimeout(() => will.overlay(null), 1500);
     await L.say('威尔', '看你下周活不活着回来！');
+    bgChat(L, [['威尔', '九点零五。到家还来得及。'], ['威尔', '白牌过了。前面就是我家那条路。'], ['威尔', '车铃别响。黄胶带缠着呢。'], ['威尔', '风停了？刚才还有虫子叫的。'], ['威尔', '……那棵树，刚才有这么黑吗？'], ['威尔', '别回头。骑过去就好了。']], 3); // R4 扩充 6 句
     await L.until(() => W.willS > mirkS + 18);
     await say1.catch(() => {}); await say2.catch(() => {});
     L.objective(''); G.set(false);
   }
   // ---- 4. 与麦克视点分离：林道（演出）
   async function phaseWoods() {
+    bgChat(L, [['威尔', '路灯又灭了一盏。就剩前面那盏。'], ['达斯汀', '威尔！明天记得带手册！'], ['威尔', '听见了。明天带。'], ['威尔', '我家窗户还亮着。快到了。'], ['威尔', '车链有点响。明天得上油了。']], 3); // R5 扩充 5 句
     L.phase = 'm01-woods';
     const wb = L.bikes.find(b => b.rider === will);
     L.canMove = false;
@@ -788,11 +877,12 @@ function levelM01(api) {
       await L.shot({ pos: V(111.6, 1.3, -96), look: V(116.5, 0.9, -115), mm: 35, dur: 4.2, ap: 0.05 });
       // 车灯碰到那段没有回光的树干；风声停
       await L.shot({ pos: () => V(wb.x - 1.6, 1.1, wb.z + 2.2), look: () => V(wb.x + 0.6, 0.9, wb.z - 4), mm: 32, dur: 1.6 });
-      au().fade('wind', 0, 0.3); au().fade('crickets', 0, 0.2);
+      au().fade('wind', 0, 0.3); au().fade('crickets', 0, 0.2); au().ambLevel(0, 0.3);
       W.stop = true; au().ev.gravel(1.4);
       // 车把近景
       await L.shot({ pos: () => V(wb.x + 0.55, 1.05, wb.z + 0.2), look: () => V(wb.x, 0.85, wb.z - 0.6), mm: 40, dur: 1.4, focus: 0.7, ap: 0.8 });
       await L.say('威尔', '谁在那儿？');
+      await chatSeq(L, [['威尔', '这段路我骑过很多次了。'], ['威尔', '慢一点。地上有树枝，别轧上。'], ['威尔', '风把叶子吹到路中间了。'], ['威尔', '再过一个弯，就不用怕黑了。'], ['威尔', '没事的。骑过去，就到家了。']]); // R5 扩充 5 句
       // 车灯脱落，光束在地上滚过半圈
       au().ev.bikeFall();
       lampFree = true; clearInterval(tick);
@@ -830,8 +920,11 @@ function levelM02(api) {
   let L, G = null, cordTick = null;
   const W = { knocked: false, door: 0, sawBag: false, mapped: false };
   const cfg = {
+    audio: { levels: 'act1' },   // R3：第一章电平校准（prologue-audio.js LEVELS.act1）
     id: 'm02', colors: COLORS, build: r => buildByers(r), expoIn: 1.05, expoOut: 2.2, camIn: 1.8, voice: playVoice,
+    amb: { in: 'indoor', out: 'outdoor' }, stepMat: () => 'wood', voicePrime: ['不在你们那儿。好。好，谢谢。他要是过去了——几点都行，给我打电话。'],
     setup(cp) {
+      L.au().ambLevel(1, 0.05); L.au().phoneLine(false);   // R2：重开检查点时把“全静”/电话线路底噪复位
       W.door = 0; L.S.frontDoor.rotation.y = 0; if (G) G.set(undefined);
       // 乔伊斯背靠电话那面墙站、脸朝屋里（yaw π）：听筒拿在耳边、电话线拉到墙上；原来她面朝墙（-π/2），镜头怎么摆都只有后脑勺
       mike.place(4.5, 9.4, Math.PI); joyce.place(5.75, 4.85, Math.PI); joyce.hold('radio', { instant: true, loop: true });   // 玩家到门口之前她就在打电话，不要镜头里一帧切进去
@@ -860,9 +953,10 @@ function levelM02(api) {
   const off = (a, x, y, z) => () => a.head(V()).add(V(x, y, z));
 
   async function porch() {
+    bgChat(L, [['乔伊斯', '车道上没有车轮印。没有，新的没有。'], ['乔伊斯', '台阶下那双鞋，是他的旧鞋。旧的。']], 3); // R5 扩充 2 句
     L.phase = 'm02-1';
     au().fade('crickets', 0.25, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3);
+    L.fade(true, 0); await L.lmReady; await L.waitCap(0.3);
     // 黑场里把听筒放到乔伊斯耳边、手握上（这时“拿电话”的姿势已经播了几帧，挑得出是哪只手抬着）
     phoneUp(L, joyce, S.receiver, { instant: true });
     L.fade(false, 1400);
@@ -877,22 +971,28 @@ function levelM02(api) {
       // 透过门上的玻璃：乔伊斯夹着话筒，食指在电话簿上来回走
       // 乔伊斯夹着话筒说话：从电话那面墙边斜着拍她的 3/4 脸（原来机位在她背后，说话的人只拍到后脑勺）
       await L.shot({ pos: V(5.42, 1.62, 4.12), look: head(joyce), mm: 45, dur: 0.2, ap: 0.6 });
-      await L.say('乔伊斯（对电话）', '哦，他不在你们那儿。好，谢谢。要是他过去了，不管几点，都给我打电话。');
+      await chatSeq(L, [['乔伊斯（对电话）', '对，我是威尔他妈。九点以后，他有没有去你家敲门？'], ['乔伊斯（对电话）', '没去？好。你先别挂，问问你家孩子，他今晚提过要去哪吗？'], ['乔伊斯（对电话）', '他书包还在家。鞋也在。不是先回来又出去的。'], ['乔伊斯（对电话）', '拜托你看一眼车库。他躲雨的时候，会把车靠在门边。'], ['乔伊斯（对电话）', '不用叫醒他。真的不用。我就是……我再打下一家。']]); // R4 扩充 5 句
+      await chatSeq(L, [['乔伊斯', '门廊灯亮着呢。亮着，他就找得到。'], ['麦克', '我在门口站着呢，您喊一声我就进屋。'], ['乔伊斯', '栏杆上是露水。露水，他摸了会擦手。'], ['麦克', '风把信箱盖吹响了，不是车铃，真的不是。'], ['麦克', '要不我绕到屋后看看？窗户那一圈我熟。'], ['乔伊斯', '别绕。别绕。电话响了屋里听不见。']]); // R5 扩充 6 句
+      await L.say('乔伊斯（对电话）', '不在你们那儿。好。好，谢谢。他要是过去了——几点都行，给我打电话。');
+      await chatSeq(L, [['乔伊斯（对电话）', '等等，我家号码你有吗？墙上这台，别打错了。']]); // R4 扩充 1 句
       await phoneDown(L, S.receiver); au().ev.phonePick(); joyce.release();
       joyce.walkTo(4.5, 5.3, 1.3);
-      await L.wait(1.4);
+      await L.wait(1.1);
       joyce.face(4.5, 6.4); joyce.play('opendoor'); await L.wait(0.5);
       au().ev.doorOpen(); await L.tween(0.8, k => { W.door = k; });
       joyce.face(4.5, 12);
       // 谁说话拍谁（原来两句都是从麦克背后拍乔伊斯、再从乔伊斯背后拍麦克，说话的人在画面里只有后脑勺）
       await L.shot(ots2(L, joyce, mike, { side: 0.3 }));
-      await L.say('麦克', '他刚才没回我家。你在电话里说，他也没回来？');
+      await L.say('麦克', '威尔还没到家？你电话里找的就是他？');
       await L.shot(ots2(L, mike, joyce, { side: -0.3, mm: 55 }));
       await L.say('乔伊斯', '他答应九点零五前进门。钥匙他带着。');
     });
     joyce.walkTo(6.8, 3.4, 1.2).then(() => joyce.face(7.0, 3.9));
   }
   async function kitchen() {
+    bgChat(L, [['乔伊斯', '盘子摆了三副。三副，他那副没动。'], ['乔伊斯', '围裙口袋里是购物单。牛奶，鸡蛋，还没买。'], ['乔伊斯', '抽屉里的手电，电池是新的。新的，我换的。'], ['乔伊斯', '面包还剩半条。半条，够他吃夜宵。']], 3); // R5 扩充 4 句
+  bgChat(L, [['乔伊斯', '饭还在锅里。九点零五，现在几点了？我表停了吗？'], ['乔伊斯', '他外套呢？挂钩空着。冷成这样，他就穿那件薄的？'], ['乔伊斯', '水杯洗好了，摆着。他回来要喝水，我都倒好了，凉了。'], ['麦克', '厨房灯一直开着。她连晚饭都没动，盘子还是干的。'], ['乔伊斯', '别碰那盘子。那是他的。他回来还要吃的，别收。']], 2); // R4 扩充 5 句
+  bgChat(L, [['乔伊斯', '书包在，作业本也在。他回来第一件事，就是把书包扔那儿。']], 26); // R4 扩充 1 句
     L.phase = 'm02-2';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     // 两件事分开列（原来目标只写“看看厨房”，书包那一下可做可不做，很多人直接去翻路线图，漏掉“他没回来过”这条线索）
@@ -904,11 +1004,11 @@ function levelM02(api) {
       const h = mike.reach('auto', bp, { dur: 0.4, lean: 0.25, aim: () => V(3.4, 1.42, 5.95), grip: 0.55 });
       au().ev.papers(); await L.wait(0.9);
       if (h) mike.reach(h, null, { dur: 0.45 });
-      L.sayBg('', '书包挂在门后。鞋垫边上是干的 — 他没回来过。');
+      L.sayBg('', '门后挂着书包。鞋垫是干的。');
       L.canMove = true;
     } });
     L.addInteract({ pos: () => S.routeMap.getWorldPosition(V()), r: 1.8, label: () => W.sawBag ? '电话簿里的送货路线图' : '电话簿里的送货路线图（乔伊斯：先看看他的书包）', on: () => !W.mapped && (W.sawBag || !W.mapNag), use: () => {
-      if (!W.sawBag) { W.mapNag = true; L.sayBg('乔伊斯', '先看看门后。他的书包还在不在。'); return; }
+      if (!W.sawBag) { W.mapNag = true; L.sayBg('乔伊斯', '门后。你看看，他书包还在不在。'); return; }
       W.mapped = 'open';
     } });
     await L.until(() => W.mapped === 'open');
@@ -920,7 +1020,7 @@ function levelM02(api) {
       onPick: (p, m) => {
         if (!p.node) return;
         const next = correct[m.chosen.length];
-        if (p.node === next) { m.chosen.push(p.node); au().ev.papers(); if (p.node === 'F') { m.msg('麦克：我跟到白牌这儿。他在这儿拐进去，往北。'); setTimeout(async () => { m.trace([[168, -232], [120, -180], [115, -115]]); m.msg('乔伊斯的手指从家往回走，停在林道中间。'); await new Promise(r => setTimeout(r, 2400)); m.close(); }, 1200); } }
+        if (p.node === next) { m.chosen.push(p.node); au().ev.papers(); if (p.node === 'F') { m.msg('麦克：我就跟到白牌。他在这儿拐的，往北。'); setTimeout(async () => { m.trace([[168, -232], [120, -180], [115, -115]]); m.msg('乔伊斯的手指从家往回走，停在林道中间。'); await new Promise(r => setTimeout(r, 2400)); m.close(); }, 1200); } }
         else if (m.chosen.includes(p.node)) { }
         else { m.msg(p.node === 'R1' || p.node === 'R2' || p.node === 'SC' ? '乔伊斯：不对，那是住宅区的支路。你们是顺着大街往东骑的。' : p.node === 'BY' || p.node === 'M1' || p.node === 'M2' ? '乔伊斯：你没跟到那里。先描你亲眼看见的那段。' : '乔伊斯：从你家出来，往东。一个路口一个路口来。'); }
       },
@@ -928,40 +1028,52 @@ function levelM02(api) {
     W.mapped = true;
     await L.cine(async () => {
       await L.shot({ pos: V(6.0, 1.7, 2.9), look: () => S.routeMap.getWorldPosition(V()), mm: 40, dur: 0.1, ap: 0.6 });
-      await L.say('麦克', '我跟到白牌这儿。他在这儿拐进去，往北。没别的人跟着他。');
+      await L.say('麦克', '我就跟到白牌。他在这儿拐的，往北。后面没人跟着，我回头看了。');
+      await chatSeq(L, [['乔伊斯', '水壶烧开了。水壶，烧第二遍了。'], ['麦克', '您先坐下吧，水我来倒，手别抖，杯子给我。'], ['乔伊斯', '冰箱门没关严。没关严，他总忘。'], ['麦克', '桌上这张纸是他画的吗？画的是咱这条街？'], ['乔伊斯', '他画完要贴冰箱上。贴这儿，磁铁压着。'], ['乔伊斯', '汤在灶上。汤凉了，热一热就能吃。'], ['麦克', '我把椅子拉开点，您走来走去容易撞着。'], ['乔伊斯', '杯子洗了。洗了，他回来用这个。'], ['麦克', '钟是不是慢了？我表上都快九点半了，不对吧？'], ['乔伊斯', '钟没慢。钟没慢，是他慢了。'], ['麦克', '您吃一口吧，就一口，垫一下，不然站不住。'], ['乔伊斯', '我不饿。我不饿，胃里堵着呢。']]); // R5 扩充 12 句
       await L.shot(ots2(L, mike, joyce, { side: 0.34 }));
-      await L.say('乔伊斯', '从那里骑回家，六分钟。所以他没走完这段。');
+      await L.say('乔伊斯', '从那儿骑回家，六分钟。六分钟。他没骑完。');
+      await chatSeq(L, [['麦克', '六分钟是平常骑。风大，他可能推着车走，那就慢多了。'], ['乔伊斯', '推车？为什么推车？车坏了他会敲人家的门。会的。'], ['麦克', '他怕黑又怕麻烦人，说不定躲在白牌那边，等风小一点。'], ['乔伊斯', '风还没停，麦克。等到什么时候？他等什么？']]); // R4 扩充 4 句
       await L.shot(ots2(L, joyce, mike, { side: -0.34 }));
       await L.say('麦克', '我可以现在骑回去看看。');
+      await chatSeq(L, [['麦克', '我骑得快，来回十分钟，沿路喊他，你在家等电话，两边都有人。'], ['乔伊斯', '不行。一个没回来，我不能再放一个出去。不行。']]); // R4 扩充 2 句
       await L.shot(ots2(L, mike, joyce, { side: 0.34 }));
-      await L.say('乔伊斯', '电话先打出去。你把刚才那几句原样再说一遍。');
+      await L.say('乔伊斯', '先打电话。你刚才说的，一个字别改，再说一遍。');
     });
   }
   async function call() {
+    bgChat(L, [['乔伊斯（对电话）', '号码我拨错了？拨错了？对不起，对不起。'], ['乔伊斯', '话筒还热着。热着，是我握太久了。']], 3); // R5 扩充 2 句
     L.phase = 'm02-3';
     joyce.walkTo(5.75, 4.85, 1.3).then(() => joyce.faceYaw(-Math.PI / 2));
     mike.walkTo(6.3, 4.5, 1.2);
-    await L.wait(1.6);
+    await L.wait(1.2);
     await L.cine(async () => {
       au().ev.phoneRing(1);
       await L.shot({ pos: V(6.6, 1.45, 3.6), look: () => joyce.head(V()).add(V(-0.3, 0, 0.3)), mm: 45, dur: 1.6, ap: 0.6 });
-      au().fade('crickets', 0.05, 0.5); au().ev.phonePick(); joyce.hold('radio', { loop: true, fade: 0.6 });
+      au().fade('crickets', 0.05, 0.5); au().ev.phonePick(); au().phoneLine(true); joyce.hold('radio', { loop: true, fade: 0.6 });
       await phoneUp(L, joyce, S.receiver, { delay: 0.15 });
       // 接起来对着电话说：从电话那面墙边拍她的侧脸（原来还是响铃那个机位，麦克走到跟前以后他的后脑勺挡掉她半张脸）。
       //   这句是对电话那头的威尔说的，标成“对电话”，她不转身去看麦克
       await L.shot({ pos: V(5.42, 1.62, 4.12), look: head(joyce), mm: 45, dur: 0.1, ap: 0.6 });
       await L.say('乔伊斯（对电话）', '威尔？你先别挂。你在哪儿？');
+      await chatSeq(L, [['乔伊斯（对电话）', '是我，乔伊斯。他去你家了吗？就今晚。'], ['乔伊斯（对电话）', '没去？好。好，你再想想，窗外看见没？'], ['乔伊斯（对电话）', '他书包没带走。没带走，他不会留宿的。'], ['麦克', '下一个打谁家？我记着号码呢，我来拨也行。'], ['乔伊斯（对电话）', '占线。占线……我等，我守着等。'], ['乔伊斯', '刚才那通，喘气声贴着话筒。贴着。'], ['麦克', '是急喘还是慢喘？您学一下，我听听像不像他。'], ['乔伊斯', '学不来。学不来，那气一截一截的。'], ['乔伊斯（对电话）', '喂？喂，我不挂。你敲一下也行。'], ['麦克', '线路有杂音，滋滋的，像风吹电线那种。'], ['乔伊斯（对电话）', '你要是他，就喘两下。两下，我就懂。']]); // R5 扩充 11 句
       au().ev.breath(); await L.wait(1.2); au().ev.static_(0.8); au().ev.tap(0.2); await L.wait(0.3); au().ev.tap(0.15);
       W.flick = true; setTimeout(() => { W.flick = false; }, 900); mike.play('fear');
       await L.shot({ pos: V(4.6, 0.7, 4.2), look: () => S.nightLight.position, mm: 50, dur: 1.2, ap: 1.0 });
       mike.face(joyce.pos.x, joyce.pos.z);   // 被吓了一下之后转过来问她（原来一直背对着乔伊斯说话）
       await L.shot(ots2(L, joyce, mike, { side: 0.36 }));
       await L.say('麦克', '他说话了吗？');
-      await L.wait(1.2);
+      await L.wait(1.6);
       // 乔伊斯拿着听筒转过来对麦克说（faceTalkers）；等她转过来再切
       joyce.face(mike.pos.x, mike.pos.z); await L.wait(0.5);
-      await L.shot(ots2(L, mike, joyce, { side: -0.36, mm: 55 }));
-      await L.say('乔伊斯', '我只听见有人喘气。');
+      await L.shot(ots2(L, mike, joyce, { side: -0.36, mm: 70 }));   // R3：峰值句收近景 55→70 mm（ots2 按焦距自动加大偏移避让前景）
+      await L.say('乔伊斯', '……有人在喘气。', 0.6);
+      await chatSeq(L, [['麦克', '喘气？是跑的喘，还是……你听清了吗？打回去，打回去！'], ['乔伊斯（对电话）', '威尔，妈妈在。你不用说话，敲一下也行，敲一下。'], ['麦克', '灯刚才闪了。你看见没？不是我看错，夜灯闪了两下。'], ['乔伊斯', '我听见的是喘气。不是风。风不会停一下，再喘。']]); // R4 扩充 4 句
+      // R2 beat：线上那两下 tap 不是杂音——回收 m01 的“两短一长”，只有两短、没有那一长
+      await L.wait(0.8);
+      await L.shot(ots2(L, joyce, mike, { side: 0.36 }));
+      await L.say('麦克', '刚才电话里……是不是有人敲了两下？');
+      await chatSeq(L, [['麦克', '两下。我们约好的暗号是两短一长。他只敲了两下，第三下呢？'], ['乔伊斯', '别说了。先报警。现在就报，趁那声音还在我耳朵里。']]); // R4 扩充 2 句
+      au().phoneLine(false);
     });
     mike.release();
   }
@@ -970,15 +1082,19 @@ function levelM02(api) {
     await L.cine(async () => {
       await L.shot({ pos: V(6.9, 1.2, 5.3), look: () => joyce.head(V()).lerp(mike.head(V()), 0.5), mm: 35, dur: 0.1, ap: 0.4 });
       joyce.hold('radio', { instant: true, loop: true });
-      await L.say('乔伊斯', '我姓拜尔斯。报我儿子失踪。他骑单车在北边林道上失联。');
+      await L.say('乔伊斯', '我是乔伊斯·拜尔斯。我儿子没回家。他骑车，走的北边林道。');
+      await chatSeq(L, [['乔伊斯（对电话）', '我要报案。不是吵架，他没跟我吵。'], ['警局接线员（电话）', '先说姓名年龄，我这边记着，您慢点说。'], ['乔伊斯（对电话）', '十二岁。十二岁，个子到我肩膀这儿。'], ['警局接线员（电话）', '最后一次见他，是几点，在什么地方？'], ['麦克（接话筒）', '九点左右，我家门口，他骑车走的，我送的。'], ['警局接线员（电话）', '穿什么？颜色说清楚，越细越好。'], ['乔伊斯（对电话）', '外套是格子的。格子，袖口磨破了。'], ['麦克（接话筒）', '鞋带一长一短，他老踩，我提醒过他好几次。'], ['警局接线员（电话）', '会不会去同学家了？先挨个问问？'], ['乔伊斯（对电话）', '问过了。都问过了，电话都打热了。'], ['警局接线员（电话）', '我登记上。巡逻车往林道那边转一圈。'], ['乔伊斯（对电话）', '转一圈不够。不够，那条路那么长。'], ['麦克（接话筒）', '我带路行吗？我知道他拐弯那个位置，闭眼都行。']]); // R5 扩充 13 句
+      await chatSeq(L, [['警局接线员（电话）', '拜尔斯太太，慢慢说。孩子全名、年龄，最后有人看见是几点？'], ['乔伊斯（对电话）', '威尔·拜尔斯，十二岁。九点，岔口。九点零五该进门，没进。'], ['警局接线员（电话）', '他身上有什么好认的？外套颜色、车子颜色，随便一样。']]); // R4 扩充 3 句
       // 乔伊斯把听筒递到麦克耳边（原来两个人各自做抬手动作，听筒一直挂在墙上）
       mike.face(joyce.pos.x, joyce.pos.z); mike.hold('radio', { loop: true, fade: 0.6 });
       L.wait(0.25).then(() => joyce.release()).catch(() => {});
       await phoneUp(L, mike, S.receiver, { delay: 0.2 });
-      await L.shot(ots2(L, joyce, mike, { side: -0.36, ap: 0.6 }));   // 按两人位置算的过肩（原来贴着乔伊斯的后脑勺，半个画面是她的头）
-      await L.say('麦克（接话筒）', '从我这里看，是他自己往北拐。我最后看见的是他车后的红反光片。');
+      await L.shot(ots2(L, joyce, mike, { side: 0.36, ap: 0.6 }));   // 按两人位置算的过肩（原来贴着乔伊斯的后脑勺，半个画面是她的头）。R3：side -0.36→+0.36，和前一个全景机位、上一场 call() 同一对人的过肩同在一侧（原来跳轴）
+      await L.say('麦克（接话筒）', '是他自己往北拐的。我最后看见的，是他车后那块红反光片。');
+      await chatSeq(L, [['麦克（接话筒）', '车是旧的，铃上缠黄胶带，后轮有点歪，骑起来会咯噔响。'], ['警局接线员（电话）', '你们别再出去找了。把路线图带来，谁最后看见他，谁一起来。']]); // R4 扩充 2 句
       au().ev.radio();
       await L.say('警局接线员（电话）', '我叫警长出来。带上你们刚刚看的图，他当面问。');
+      await chatSeq(L, [['乔伊斯（对电话）', '我带图。我马上来。电话别占线太久，万一他打回来——']]); // R4 扩充 1 句
       // 听筒还给乔伊斯、她挂回墙上
       joyce.hold('radio', { loop: true, fade: 0.5 });
       await phoneUp(L, joyce, S.receiver, { delay: 0.15, dur: 0.45 });
@@ -1007,7 +1123,9 @@ function levelM03(api) {
   let L, G = null;
   const W = { mapped: false, checked: false, coat: false, torch: false, carDoor: 0, out: false };
   const cfg = {
-    id: 'm03', colors: COLORS, build: r => buildStation(r), expoIn: 1.0, expoOut: 2.2, camIn: 2.0, walkSpeed: 1.6, voice: playVoice,
+    audio: { levels: 'act1' },   // R3：第一章电平校准（prologue-audio.js LEVELS.act1）
+    id: 'm03', colors: COLORS, build: r => buildStation(r), expoIn: 1.35,   /* 录制修复：原 1.0，警局室内录制后段近全黑（m01 牌桌 1.55 正常），后期曝光提一档，不动烘焙 */ expoOut: 2.2, camIn: 2.0, walkSpeed: 1.6, voice: playVoice,
+    amb: { in: 'indoor', out: 'rain' }, stepMat: (p, out) => out ? 'wet' : (p.x > 12 ? 'concrete' : 'tile'), voicePrime: ['从转弯说。你是亲眼看见他拐进去，还是他说他要拐？'],   // 车库（x > 12）是水泥地，办公区是地砖
     setup() {
       // 霍普站到桌子后沿（原来离桌边 0.6 m，伸手够不到桌上的咖啡杯）；咖啡杯摆在他这一侧
       hopper.place(3.0, 2.95, Math.PI); mike.place(3.0, 1.35, 0); mike.hold('sit', { instant: true });
@@ -1046,12 +1164,15 @@ function levelM03(api) {
   };
 
   async function interview() {
+    bgChat(L, [['值班副手', '孩子带点钱，未必是计划好的。'], ['值班副手', '灯松了，路上看不清也正常。']], 3); // R5 扩充 2 句
     L.phase = 'm03-1';
     au().fade('rain', 0.35, 2); au().fade('hum', 0.25, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1400);
+    L.fade(true, 0); await L.lmReady; await L.waitCap(0.3); L.fade(false, 1400);
     await L.cine(async () => {
       L.card('第一幕 · 失踪', '警长', '霍金斯警局 · 11 月 6 日 21:35');
-      await L.shot({ pos: V(0.6, 1.6, 5.0), pos2: V(1.2, 1.55, 4.2), look: V(0.1, 1.45, 5.05), look2: head(hopper), mm: 35, dur: 3.6, ap: 0.3 });
+      // 录制修复：原机位和上一版都在霍普办公室隔墙 [0, 3.59, 3.75, 3.71] 外（大厅侧），look 穿墙 → 满屏百叶 / 黑墙（m03b meanL 6.5）。
+      //   机位移进办公室（x 0–4.74、z < 3.59），避开桌 [2.2,1.8,3.8,2.6]、柜 [0.05,0.05,0.57,0.67]；起点同时框住桌 / 麦克 / 乔伊斯 / 霍普，推到霍普的头。时长 / mm 不变
+      await L.shot({ pos: V(0.7, 1.7, 3.25), pos2: V(1.5, 1.55, 3.15), look: V(2.8, 1.1, 2.2), look2: head(hopper), mm: 35, dur: 3.6, ap: 0.3 });
       L.cardOff();
       // 挪开咖啡杯（霍普伸手推开）
       //   给这只手一个近景：桌子侧面、杯子和霍普的手都在画面里（原来这时还停在开场的远景上，屋里一片黑，看不见推杯子）
@@ -1062,18 +1183,23 @@ function levelM03(api) {
       await L.wait(0.35);
       await L.tween(0.6, k => { S.coffee.position.x = lerp(3.3, 3.62, k); });
       hopper.reach(ch, null, { dur: 0.45 });
-      await L.shot({ pos: off(mike, 0.4, 0.1, -0.6), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
-      await L.say('霍普', '从转弯那个地方说。你是看见他进去了，还是他告诉你要进去？');
+      await L.shot({ pos: off(mike, -0.4, 0.1, -0.6), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });   // R3：x +0.4→-0.4，和反打 ots2(hopper, mike, side -0.42) 同在 x<3 一侧（原来分处麦克—霍普连线两侧，跳轴）
+      await L.say('霍普', '从转弯说。你是亲眼看见他拐进去，还是他说他要拐？');
+      await chatSeq(L, [['霍普', '坐下。先说时间，再说人。'], ['麦克', '我看表了。八点五十七，他出门。'], ['霍普', '谁先提回家的？他，还是你妈？'], ['麦克', '我妈喊的。他自己收的书包。'], ['乔伊斯', '他出门前没吵架。至少没跟我吵。'], ['霍普', '他带钱了吗？零钱也算。'], ['乔伊斯', '口袋里大概有几毛。他不乱花。'], ['霍普', '他怕黑吗？说实话，别替他撑。'], ['麦克', '他不怕黑。他怕迷路。'], ['霍普', '车灯亮不亮？你亲眼见过？'], ['麦克', '亮。就是一颠一颠的。'], ['乔伊斯', '他要是摔了，会先喊人。他会喊的。']]); // R5 扩充 12 句
+      await chatSeq(L, [['霍普', '时间。别说大概，你看表了没有？看的是谁家的表？'], ['麦克', '我没看表！散场的时候电视在报时，九点差一点，我发誓。'], ['霍普', '发誓没用。顺序有用。谁先走，谁后走，一个一个说。'], ['麦克', '卢卡斯先，达斯汀第二，威尔跟我一段，到白牌他才拐，就这样！']]); // R4 扩充 4 句
       // 霍普站着、麦克坐着：机位从霍普肩膀外侧低一点看下去（原来贴着霍普的背，他的肩膀占了半个画面）
       await L.shot(ots2(L, hopper, mike, { side: -0.42, up: -0.12, mm: 55 }));
-      await L.say('麦克', '看见了。他过白牌以后才踩的踏板。');
+      await L.say('麦克', '亲眼看见的！他过了白牌才踩，踩得特别快。他说要赶在九点零五前到家。');
+      await chatSeq(L, [['霍普', '他踩得快，是赶时间，还是后面有什么追他？'], ['麦克', '没东西追他！路上就我们，连车都没有，我回头看过三次了！']]); // R4 扩充 2 句
       await L.shot(ots2(L, hopper, joyce, { side: 0.4, up: 0.08 }));
-      await L.say('乔伊斯', '我家没开过门。他也没给任何人打过电话。');
-      await L.shot({ pos: off(joyce, -0.4, 0, -0.5), look: head(hopper), mm: 50, dur: 0.1, ap: 0.5 });
-      await L.say('霍普', '后面这句先写“没有已知通话”。有件事说得准，就先把那件事写准。');
+      await L.say('乔伊斯', '门一直没开过。他没打过电话。没给谁打过。');
+      await L.shot(ots2(L, joyce, hopper, { side: -0.4, ap: 0.5 }));   // R3：原来 off(joyce,-0.4,0,-0.5) 落在乔伊斯—霍普连线另一侧（和上一句 ots2(hopper, joyce, +0.4) 跳轴），换成同场 ledger 已用的反打
+      await L.say('霍普', '那句写“没有已知通话”。先把说得准的写准。');
     });
   }
   async function mapping() {
+    bgChat(L, [['值班副手', '半夜敲门，人家先看猫眼。'], ['值班副手', '划掉也留个记号，明早再核。']], 3); // R5 扩充 2 句
+  bgChat(L, [['霍普', '图拿过来。口说的路不算，手指落在哪儿，才算哪儿。'], ['麦克', '白牌在这儿，县道北头，牌子歪的，字掉了一半，就是这儿。'], ['值班副手', '这段林道地图上没画全，雨天有两处积水，车骑不过去的。'], ['霍普', '骑不过去就推。把积水那两处也圈上，别漏。'], ['麦克', '他不会走沟那边的，沟沿全是烂泥，他新鞋，舍不得踩。'], ['霍普', '新鞋也记上。找人就找这种小事，鞋印不会撒谎。']], 2); // R4 扩充 6 句
     L.phase = 'm03-2';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('去大桌那边，把口供标到地图上');
@@ -1106,13 +1232,17 @@ function levelM03(api) {
     await L.cine(async () => {
       // 值班副手说话拍她的脸（原来固定机位在她身后，整个画面是她的后脑勺）
       await L.shot(ots2(L, hopper, deputy, { side: 0.36, mm: 45 }));
-      await L.say('值班副手', '先往同学家问？会不会跟人吵了架，临时不想回去？');
+      await L.say('值班副手', '先挨家问同学吧？这年纪的孩子，吵两句嘴，在别人家过一夜，常有的事。');
+      await chatSeq(L, [['霍普', '地图摊开。白牌标出来。'], ['值班副手', '红笔在这儿。北边这条是林道。'], ['霍普', '你走哪段，我走哪段，写清。'], ['值班副手', '我走居民区，挨家敲，顺路。'], ['霍普', '敲门先报名字，别吓着人。'], ['麦克', '这条小路他也走过。下雨才走。'], ['霍普', '今晚下雨了吗？没有。划掉。'], ['乔伊斯', '他奶奶家在南边。他不会往南。'], ['霍普', '南边也标。标了不等于去。'], ['值班副手', '图上没标的空地，也得有人看。'], ['霍普', '空地归我。你别两头跑。']]); // R5 扩充 11 句
+      await chatSeq(L, [['值班副手', '警长，镇上十二岁孩子夜不归，十次有九次睡在同学家沙发上。'], ['霍普', '第十次呢？你去问那九次，我去找第十次。'], ['值班副手', '林道那边没路灯，你一个人去，摔进沟里都没人知道。'], ['霍普', '所以我报位置。我没报，你就带人来。程序你懂。']]); // R4 扩充 4 句
       await L.shot(ots2(L, deputy, hopper, { side: -0.36 }));
-      await L.say('霍普', '你照样去问。林道我现在去。有孩子会出走，也有孩子连一段路都没走完。');
+      await L.say('霍普', '你照样去问。林道我去。有的孩子是跑了，有的孩子是没走到。');
+      await chatSeq(L, [['值班副手', '好，我挨家问。先说好，问到他在谁家，你得跟我道歉。'], ['霍普', '问到再说。咖啡给我留着，回来喝凉的也行。']]); // R4 扩充 2 句
     });
     deputy.play('radio', { fade: 0.6 });
   }
   async function ledger() {
+    bgChat(L, [['值班副手', '写准了，认车时才不吵架。'], ['值班副手', '翘边好认，远看也显眼。'], ['值班副手', '闷声也算声，夜里传不远。']], 3); // R5 扩充 3 句
     L.phase = 'm03-3';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('合上口供册之前，逐项核对');
@@ -1135,17 +1265,22 @@ function levelM03(api) {
       au().ev.tap(0.6);
       // 按两人当时的位置拍（霍普是玩家走过去的，原来的世界坐标偏移让机位落进他背里，画面只有一块后背）
       await L.shot(ots2(L, hopper, mike, { side: -0.38, up: 0.06, mm: 55, ap: 0.6 }));   // 机位高过桌上的台灯（低机位时台灯的光晕挡掉画面左边三分之一）
-      await L.say('麦克', '他车铃有胶带。黄的。他缠了好几圈，因为车铃一直响。');
+      await L.say('麦克', '车铃上缠着胶带，黄的。缠了好几圈——那铃老是自己响。');
+      await chatSeq(L, [['霍普', '本子拿来。黄胶带那行，念。'], ['值班副手', '车铃，黄胶带，缠三圈。记了。'], ['麦克', '不是三圈。是好几圈，我数不清。'], ['霍普', '改成数不清。别替他数。'], ['乔伊斯', '胶带是我给他缠的。家里剩的。'], ['霍普', '颜色会褪吗？淋雨以后。'], ['乔伊斯', '会发白。边上会翘起来。'], ['霍普', '再记一条：铃不响。别按铃认。'], ['麦克', '他按过。闷闷的，一点点声。']]); // R5 扩充 9 句
       await L.shot(ots2(L, mike, hopper, { side: 0.4, mm: 55, ap: 0.6 }));
-      await L.say('霍普', '好。我要是看见这个颜色，会打电话。');
+      await L.say('霍普', '黄胶带，记上了。看见这个颜色，我先打电话。');
+      await chatSeq(L, [['乔伊斯', '黄的。对，黄胶带。他自己缠的，缠得歪歪扭扭，我还笑他。'], ['乔伊斯', '九点零五。现在都快十点了。一个钟头，他能走多远？'], ['霍普', '别算这个。算这个没用，你守电话，我算路。']]); // R4 扩充 3 句
       // （原来这里叠了一个挥手的举手动作，和台词对不上；说话的手势交给 motion-life 按台词自动做）
       await L.shot(ots2(L, hopper, joyce, { side: 0.4, up: -0.08, ap: 0.6 }));
-      await L.say('乔伊斯', '打我家里。留一个电话给他。');
+      await L.say('乔伊斯', '打家里。我就守在电话边上。哪儿都不去。');
+      await chatSeq(L, [['乔伊斯', '电话线够长，我能拖到门口。门一响，我就听得见。'], ['乔伊斯', '门廊灯开着，厨房灯也开着。远远的，他能看见家。'], ['麦克', '我回家也守着无线电，他要是喊我，我第一个听见，我不睡。']]); // R4 扩充 3 句
       await L.shot(ots2(L, joyce, hopper, { side: -0.4, ap: 0.6 }));
-      await L.say('霍普', '你回去守。我找得到你，威尔也找得到你。');
+      await L.say('霍普', '回去守着电话，门廊灯开着。我找得到你，威尔也找得到。');
     });
   }
   async function garage() {
+    bgChat(L, [['值班副手', '备用电池在后座，我拿了。'], ['值班副手', '够跑两趟。回来再加。'], ['值班副手', '孩子在家等，消息才传得快。']], 3); // R5 扩充 3 句
+  bgChat(L, [['霍普', '手电，雨衣，备用电池。少一样，沟里就多一处看不见。'], ['值班副手（无线电）', '警长，无线电试一下，居民区那队已经出门了。'], ['霍普（无线电）', '听得见。告诉他们，敲门先报名字，别吓着孩子。']], 2); // R4 扩充 3 句
     L.phase = 'm03-4';
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     const ob = objSteps(L, '去车库，出车', [{ t: '挂架上的手电', done: () => W.torch }, { t: '挂架上的防雨衣', done: () => W.coat }, { t: '拉开驾驶座车门', done: () => W.carDoor > 0.5 }]);
@@ -1166,10 +1301,16 @@ function levelM03(api) {
     L.clearInteract(); L.objective('');
     await L.cine(async () => {
       await L.shot({ pos: V(13.6, 1.2, 6.6), look: V(17.4, 1.0, 3.8), mm: 32, dur: 0.1 });
+      // R2 beat：出车前一句人话破防（回收 m02 乔伊斯的“六分钟”、口供册的年龄）
+      await L.say('霍普', '十二岁。骑车六分钟的路。', 0.4);
+      await chatSeq(L, [['霍普', '车库门开。灯都带上。'], ['霍普', '油够不够？别半路给我停。'], ['霍普（无线电）', '出发了。频道别占着闲聊。'], ['值班副手（无线电）', '收到。我先去敲第一家。'], ['乔伊斯', '你们找到车，先告诉我。先告诉我。'], ['霍普', '找到什么，我先打给你。记着。'], ['麦克', '我能跟车吗？我就坐后头。'], ['霍普', '不能。你回家。电话边等。']]); // R5 扩充 8 句
+      await chatSeq(L, [['霍普', '六分钟。孩子，你就躲在那六分钟里，等我。']]); // R4 扩充 1 句
       hopper.play('radio', { fade: 0.6 });
-      await L.say('霍普（无线电）', '我从白牌进。灯照过的路边也算搜过，离路两步的沟底不算。每次转换路段都报位置。');
+      await L.say('霍普（无线电）', '我从白牌进。路边照过的算搜过，沟底不算。换一段报一次位置。');
+      await chatSeq(L, [['霍普（无线电）', '雨下大了就退到路肩，别拿命换线索，听见没有。']]); // R4 扩充 1 句
       hopper.show(false); au().ev.carDoor(false); W.carDoor = 0; au().ev.engineStart();
-      await L.say('值班副手（无线电）', '收到。居民区先问有没有孩子借电话。');
+      await L.say('值班副手（无线电）', '收到。居民区我挨家敲门，先问今晚有没有孩子来借过电话。');
+      await chatSeq(L, [['值班副手（无线电）', '还有，问到谁家孩子没睡，我马上报给你，不等凑齐。']]); // R4 扩充 1 句
       const c = S.car, ud = c.userData; ud.headM.emissiveIntensity = 5; ud.tailM.emissiveIntensity = 2.5; W.out = true;
       L.engineGain = 0.25; L.engineSpeed = 2;
       await Promise.all([L.tween(4.5, k => { c.position.z = lerp(3.8, 16, k * k); }), L.shot({ pos: V(17.4, 0.6, 10.5), look: () => c.position.clone().add(V(0, 0.9, 1.5)), mm: 28, dur: 4.5, ap: 0.15 })]);
@@ -1188,9 +1329,13 @@ function levelM04(api, from) {
   let L, G = null;
   const W = { reflector: false, photos: 0, trackEnd: false, recorded: false, tag: false, lamp: false, prints: [false, false, false], scar: false, called: false, endMark: false, back: false };
   const cfg = {
+    audio: { levels: 'act1' },   // R3：第一章电平校准（prologue-audio.js LEVELS.act1）
     id: 'm04', colors: COLORS, build: r => buildTown(r, { rain: true, bake: false, torch: true }), expoIn: 1.0, expoOut: 2.8, fillOut: 0.3, torchI: 48, camOut: 2.7, voice: playVoice,
+    amb: { in: 'indoor', out: 'rainwoods' }, stepMat: () => (L.phase === 'm04-1' || L.phase === 'm04-2') ? 'wet' : 'mud',   // 路肩 / 沟沿是湿柏油，循车辙进林子以后是泥 + 落叶
+    voicePrime: from === 'm05' ? ['鞋印变了。他在跑。林道口再加个人，竖起耳朵听。'] : ['屋前屋后都问过了。没有人见到孩子。'],
     photoMiss: '这张没拍到要的东西 — 退一步，把它放在取景框中间',
     setup(cp) {
+      L.au().ambLevel(1, 0.05); L.au().phoneLine(false);   // R2：重开检查点时把“全静”/电话线路底噪复位
       L.cp = cp; if (G) G.set(undefined);
       const S = L.S;
       if (from === 'm05' || cp === 'm05') { hopper.place(T.bikeAt.x + 6, T.bikeAt.z - 3, Math.PI / 2 + 0.3); L.torchOn = true; }
@@ -1265,9 +1410,10 @@ function levelM04(api, from) {
   function roundedBoxSafe(w, h, d) { return new THREE.BoxGeometry(w, h, d); }
 
   async function arrive() {
+    bgChat(L, [['值班副手（无线电）', '白牌到了三辆车，第四辆还在桥那边。'], ['值班副手（无线电）', '居民说十点听见车铃，只响了一声。'], ['霍普（低声记述）', '雨点打在帽檐上，听不见林子里的动静。'], ['值班副手（无线电）', '二队沿公路走，一队等你下令进沟。']], 3); // R5 扩充 4 句
     L.phase = 'm04-1';
     au().fade('rain', 0.55, 2); au().fade('wind', 0.12, 2);
-    L.fade(true, 0); await L.lmReady; await L.wait(0.3); L.fade(false, 1600);
+    L.fade(true, 0); await L.lmReady; await L.waitCap(0.3); L.fade(false, 1600);
     await L.cine(async () => {
       L.card('第一幕 · 失踪', '沟里的单车', '米尔克伍德林道 · 11 月 6 日 22:05');
       // 车内低位，沿雨刮节拍向外拉开
@@ -1277,6 +1423,8 @@ function levelM04(api, from) {
       await L.shot({ pos: () => car.localToWorld(MV(car, -0.9, 1.15, 3.6)), pos2: () => car.localToWorld(MV(car, -1.6, 2.3, 4.4)), look: () => car.localToWorld(MV(car, -0.35, 1.45, 0.2)), look2: () => car.localToWorld(MV(car, 1.5, 0.4, 9)), mm: 40, mm2: 30, dur: 4.2, focus: 3.2, ap: 0.6, ap2: 0.2 });
       L.cardOff();
       await L.say('值班副手（无线电）', '屋前屋后都问过了。没有人见到孩子。');
+      await chatSeq(L, [['霍普（无线电）', '雨没停。所有人先报位置，别散开。'], ['霍普', '车停路外。轮子别压路肩，痕迹在那儿。'], ['霍普（无线电）', '记下门牌。谁听见的，几点，分开写。']]); // R5 扩充 3 句
+      await chatSeq(L, [['值班副手（无线电）', '有户人家说狗刚叫了两声，开门只看见雨。'], ['霍普（无线电）', '几点叫的？问清楚，别写刚才。'], ['值班副手（无线电）', '我回去问。他们说大概十点，记不准。'], ['值班副手（无线电）', '有户人家把热饮放在门口，说孩子来了先进屋。'], ['霍普（无线电）', '替我谢她。再说一次，别让居民出来找。'], ['值班副手（无线电）', '说了。两户想开车沿路找，我让他们等电话。'], ['霍普（无线电）', '留得好。车灯乱晃，路肩痕迹全看不清。'], ['值班副手（无线电）', '公路那头也回了。没人拦车，没人借电话。'], ['霍普（无线电）', '记下时间。哪一户几点回的，全写清楚。']]); // R4 扩充 9 句
       L.engineGain = 0;
       au().ev.carDoor(true);
     });
@@ -1284,6 +1432,11 @@ function levelM04(api, from) {
     L.objective('沿灯斑找 — 白牌往北的路肩和沟沿');
     L.__markT = () => reflector.getWorldPosition(V());
     L.hint('F 开关手电');
+    bgChat(L, [['霍普', '六分钟骑完的路。走路躲雨，也不该这么久。']], 12); // R4 扩充 1 句
+    bgChat(L, [['霍普', '他要是摔在路上，车不会自己躲进草里。']], 20); // R4 扩充 1 句
+    bgChat(L, [['霍普', '路肩太软。轮胎一偏，就只能往低处去。']], 15); // R4 扩充 1 句
+    bgChat(L, [['霍普', '先看低处。高处的东西，雨会替我们留着。']], 38); // R4 扩充 1 句
+    bgChat(L, [['霍普', '手电别晃太快。反光的东西，只亮那么一下。']], 46); // R4 扩充 1 句
     setTimeout(() => L.hint(''), 4000);
     // 找反光片是这一段的玩法，不直接标出来；找得久了一层层给提示（先是霍普自言自语点出“沟”，再给方向，最后才标沟沿那一片）。
     //   原来只有一句目标文字，车到单车 42 m 的雨夜路肩上什么都没有，往南走、往林子里走都没人管
@@ -1292,15 +1445,21 @@ function levelM04(api, from) {
     // 反光片：手电照到它（光锥内、10 m 内）它才会亮起来 —— 距离按人（手电）算，方向按镜头算
     await L.until(() => {
       const el = L.t - t0;
-      if (help.n === 0 && el > 10) { help.n = 1; L.sayBg('霍普', '路肩上没有刹车印。要是他摔了，车会往沟那边滑。'); }
+      if (help.n === 0 && el > 8) { help.n = 1; L.sayBg('霍普', '路肩上没有刹车印。要是他摔了，车会往沟那边滑。'); }
       if (help.n === 1 && el > 30) { help.n = 2; L.hintFlash('沟在路的东边 — 往北走，手电往沟底照', 4.5); }
       if (help.n === 2 && el > 50) { help.n = 3; G.set(V(T.ditchX, 0, bz + 5), { label: '沟沿', near: 5 }); }
       const p = reflector.getWorldPosition(V()), d = p.distanceTo(api.camera.position), dp = p.distanceTo(hopper.root.position); const dir = p.clone().sub(api.camera.position).normalize(); const lit = L.torchOn && d < 13 && dir.dot(api.camera.getWorldDirection(V())) > 0.93; reflector.material.emissiveIntensity = lit ? 3.5 : 0.05; return lit && dp < 7.5; });
     G.set(undefined);
     L.__markT = null; au().ev.sting();
     await L.say('霍普', '我看见反光片了。先别叫人过来，泥里有东西。');
+    await L.say('霍普', '红的。电话里那孩子最后看见的，就是这一块。');   // R2 beat：回收 m02 麦克报警时的“红反光片”
+    await chatSeq(L, [['霍普（无线电）', '都站在路面上。谁鞋底沾了泥，先报名字。']]); // R4 扩充 1 句
   }
   async function photos() {
+  await chatSeq(L, [['霍普', '先拍全景。车、沟、路牌，一张都别漏。'], ['霍普（无线电）', '镜头擦干，斜着拍。反光片朝哪边也拍。'], ['霍普', '比例尺放车把旁。别碰黄胶带，手套戴好。'], ['值班副手（无线电）', '胶卷还剩九张，要不要留三张拍鞋印？']]); // R5 扩充 4 句
+    bgChat(L, [['值班副手（无线电）', '闪光灯一闪，雨里全是白点，拍不清。'], ['霍普（低声记述）', '照片里没有人。只有车，和一条进林的线。']], 3); // R5 扩充 2 句
+  bgChat(L, [['值班副手（无线电）', '要不要先把车拉上来？雨再下，沟里会积水。'], ['霍普（无线电）', '不拉。先拍照。位置、方向、车把朝哪边。'], ['值班副手（无线电）', '拖车那边问要不要派人，说十分钟能到。'], ['霍普（无线电）', '让他等。车一动，车辙就没了。']], 10); // R4 扩充 4 句
+  bgChat(L, [['值班副手（无线电）', '证物袋要大的还是小的？胶带要不要拆？'], ['霍普（无线电）', '都不拆。整辆车入册，胶带留着认。'], ['值班副手（无线电）', '雨水冲了一晚上，指纹恐怕留不住。'], ['霍普（无线电）', '留不住也照程序。先记我们没碰过哪里。']], 34); // R4 扩充 4 句
     L.phase = 'm04-2';
     L.vfAllowed = true;
     const pt = L.photoTargets;
@@ -1310,24 +1469,29 @@ function levelM04(api, from) {
     const said = {}; let nDone = 0;
     await L.until(() => {
       if (W.photos !== nDone) { nDone = W.photos; ob(); }
-      if (L.photoTargets[0].done && !said.a) { said.a = 1; L.sayBg('霍普', '白牌往北，沟里一辆车。黄色车铃，和孩子说的一样。发现时间二十二点零五。'); }
-      if (L.photoTargets[1].done && !said.b) { said.b = 1; setTimeout(() => { L.sayBg('值班副手（无线电）', '写下了。要我叫拜尔斯太太过来认吗？'); setTimeout(() => L.sayBg('霍普', '先告诉她是车。一定把这句说清楚。'), 4200); }, 4000); }
+      if (L.photoTargets[0].done && !said.a) { said.a = 1; L.sayBg('霍普', '白牌往北，沟里一辆车。车铃缠着黄胶带，跟孩子说的一样。二十二点零五。'); }
+      if (L.photoTargets[1].done && !said.b) { said.b = 1; setTimeout(() => { L.sayBg('值班副手（无线电）', '写下了。要我叫拜尔斯太太过来认吗？'); setTimeout(() => L.sayBg('霍普', '跟她说，找到的是车。只是车。'), 3600); }, 3200); }
       return W.photos >= 3;
     });
     L.setVF(false); L.vfAllowed = false; L.hint(''); G.set(undefined);
   }
   async function tracks() {
+    bgChat(L, [['值班副手（无线电）', '路面有两道水痕，是雨冲的还是轮胎？'], ['值班副手（无线电）', '北边五十米没新车辙，汽车没停过。'], ['霍普（低声记述）', '车倒向左边，人却往右边下了沟。']], 3); // R5 扩充 3 句
     L.phase = 'm04-3';
     L.objective('沿车把方向走到泥地的断点，看看那串鞋印往哪去');
     L.addInteract({ pos: printPts[2], r: 1.8, cone: 1.4, label: '用录音机记下位置', on: () => !W.recorded, use: () => { W.recorded = true; act(printPts[2].x, printPts[2].z, 'search', 2.6); au().ev.recorder(true); } });
     await L.until(() => W.recorded);
     L.clearInteract();
     await L.say('霍普（低声记述）', '车是滑下去的。人下了车，有一串脚印离开路。');
+    await chatSeq(L, [['霍普', '车辙到沟边就断了，没有回头压痕。'], ['霍普（无线电）', '量宽度。窄的是自行车，宽的先排除。'], ['霍普', '泥里没有刹车沟。他不是被撞下去的。']]); // R5 扩充 3 句
     await L.say('值班副手（无线电）', '他自己走进林子？');
     await L.say('霍普', '知道方向。还不知道为什么。');
+    await chatSeq(L, [['霍普（低声记述）', '鞋印不深。体重轻，步子还算稳。']]); // R4 扩充 1 句
     au().ev.recorder(false);
   }
   async function markers() {
+    bgChat(L, [['值班副手（无线电）', '标记绳还剩一卷，只够围到林道口。'], ['值班副手（无线电）', '三号旗被雨打歪了，我扶正再拍。'], ['霍普（低声记述）', '黄旗在雨里排成线，像给谁留的路。']], 3); // R5 扩充 3 句
+  bgChat(L, [['值班副手（无线电）', '要我把林道口封起来，免得有人踩进去？'], ['霍普（无线电）', '封。只留一条进出的线，靠标识走。']], 4); // R4 扩充 2 句
     L.phase = 'm04-4';
     const ob = objSteps(L, '给后面的人留路标', [{ t: '靠路的低枝上夹搜救标识', done: () => W.tag }, { t: '沟沿放一盏备用灯', done: () => W.lamp }]);
     const tagP = V(bx + 1.8, ty(bx + 1.8, bz - 1.2) + 1.45, bz - 1.2);
@@ -1365,15 +1529,22 @@ function levelM04(api, from) {
       await shotP;
       hopper.play('radio', { fade: 0.6 });
       await L.say('霍普（无线电）', '备用灯留在林道口。鞋印拐进去了，我往里面走一段。');
+      await chatSeq(L, [['霍普', '黄旗插沟边。间距五米，别插进鞋印里。'], ['霍普（无线电）', '先围鞋印。绳不够，就用人站着守。'], ['霍普', '每面旗编号。拍完一张，报一个号。']]); // R5 扩充 3 句
+      await chatSeq(L, [['霍普', '左脚、右脚。没拖，没乱。他知道往哪走。']]); // R4 扩充 1 句
       await L.say('值班副手（无线电）', '我让下一车的人在白牌等你。别让天线离公路太远。');
     });
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
   }
   // ---- m05
   async function prints() {
+    bgChat(L, [['霍普（低声记述）', '一串脚印往里，没有一串往外。']], 3); // R5 扩充 1 句
+  bgChat(L, [['霍普', '横纹一样。还是他。没换人，没被抱着走。']], 6); // R4 扩充 1 句
+  bgChat(L, [['值班副手（无线电）', '白牌这边听得见你。声音有点断，慢点说。'], ['霍普（无线电）', '收到。鞋印还在，雨还没冲掉。']], 16); // R4 扩充 2 句
+  bgChat(L, [['霍普', '到这里步子拉开了。不是散步。'], ['值班副手（无线电）', '要不要喊他的名字？林子里声音传得远。'], ['霍普（无线电）', '先别喊。他在跑，喊了只会跑更远。']], 30); // R4 扩充 3 句
+  bgChat(L, [['霍普（低声记述）', '步子越来越长。后面有什么，他没回头。']], 48); // R4 扩充 1 句
     L.phase = 'm05-1';
     L.canMove = true; L.camMode = 'tp'; L.torchOn = true; hopper.overlay('flashlight');
-    if (from === 'm05') { L.fade(true, 0); await L.lmReady; await L.wait(0.2); L.fade(false, 1200); }
+    if (from === 'm05') { L.fade(true, 0); await L.lmReady; await L.waitCap(0.2); L.fade(false, 1200); }
     L.card('第一幕 · 失踪', '两米高的刮痕', '米尔克伍德林深处 · 22:20'); setTimeout(() => L.cardOff(), 3800);
     au().fade('rain', 0.4, 2); au().fade('wind', 0.16, 2);
     const ob = objSteps(L, '比对三处鞋印：大小、鞋底花纹', [0, 1, 2].map(n => ({ t: ['离车最近的一个', '林子里一半的地方', '最远的那一个'][n], done: () => W.prints[n] })));
@@ -1382,16 +1553,18 @@ function levelM04(api, from) {
     L.clearInteract();
     await L.until(() => !hopper.motion || !hopper.motion.playing);
     hopper.play('radio', { fade: 0.6 });
-    await L.say('霍普（无线电）', '鞋印从走变成了跑。林道口再加一个人，留神听见什么。');
+    await L.say('霍普（无线电）', '鞋印变了。他在跑。林道口再加个人，竖起耳朵听。');
+    await chatSeq(L, [['霍普', '鞋印长二十三厘米，横纹里嵌着松针。'], ['值班副手（无线电）', '你鞋底多大？别把你的也算进去。'], ['霍普（无线电）', '我的四十三码，报过了。小的才是他。'], ['霍普', '步距先是四十厘米，后来拉到七十。'], ['值班副手（无线电）', '左脚印深一点，他是不是扭了脚？'], ['霍普', '没拖痕。深，是他转身时踩的。']]); // R5 扩充 6 句
     await L.say('值班副手（无线电）', '有人去了。你现在离白牌多远？');
     await L.say('霍普', '不到一百米。能看见车灯。');
   }
   async function scar() {
+    bgChat(L, [['值班副手（无线电）', '附近三棵树都查了，只有这棵有痕。'], ['霍普（低声记述）', '新木发白。雨还没把它淋暗。']], 3); // R5 扩充 2 句
     L.phase = 'm05-2';
     L.objective('绕到树后看看');
     const tr = T.treeAt;
     L.vfAllowed = true;
-    L.photoTargets.push({ id: 'scar', label: '树上的四道刮痕（带标尺）', pos: () => S.scar.getWorldPosition(V()), maxD: 3.4, minD: 0.6, frame: 0.35, need: () => L.torchOn, onShot: () => { W.scar = true; } });
+    L.photoTargets.push({ id: 'scar', label: '树上的四道刮痕（带标尺）', pos: () => S.scar.getWorldPosition(V()), maxD: 3.4, minD: 0.6, frame: 0.35, need: () => L.torchOn, needMsg: '太黑了 — 先按 F 开手电，斜着照才看得清刮痕', onShot: () => { W.scar = true; } });
     L.__markT = () => V(tr.x - 2.5, 0, tr.z); await L.until(() => Math.hypot(hopper.pos.x - tr.x, hopper.pos.z - tr.z) < 4.5); L.__markT = null;
     L.objective('用手电掠照刮痕，连同树身上的标尺拍下来');
     L.hint('右键 / C 举相机 · 左键拍');
@@ -1402,13 +1575,29 @@ function levelM04(api, from) {
     await L.cine(async () => {
       const sp = S.scar.getWorldPosition(V());
       await L.shot({ pos: sp.clone().add(V(-0.9, -1.4, 0.4)), pos2: sp.clone().add(V(-0.8, 0.2, 0.3)), look: sp.clone().add(V(0, -1.3, 0)), look2: sp, mm: 35, dur: 3.2, focus: 1.1, ap: 0.6 });
-      await L.say('霍普', '四道。最高快两米。没看见第二套脚印。');
+      await L.say('霍普', '四道。最高快两米。没看见第二套脚印。', 0.4);
+      await chatSeq(L, [['霍普', '树皮四道口子，间距一样宽。量。'], ['值班副手（无线电）', '最高一道离地两米一，我够不着。'], ['霍普（无线电）', '别爬。标尺靠树干，照片里读数。'], ['霍普', '碎屑在树根东边，刮的时候朝西用力。']]); // R5 扩充 4 句
       await L.say('值班副手（无线电）', '要叫猎场的人来吗？');
       await L.say('霍普', '让他来看痕迹。别在电话里说是什么动物。');
+      await chatSeq(L, [['值班副手（无线电）', '猎场的人说，熊也会在树上留痕。'], ['霍普', '让他自己来看。别替痕迹先取名字。']]); // R4 扩充 2 句
+      // A线：原缺陷 —— 这句时镜头只拍刮痕、霍普不在画，没有尺度参照。先加一镜让刮痕和霍普同框再说这句（台词不改）：
+      //   dir = 刮痕→霍普的水平方向（退化时用 (-1,0,0.25)），perp 与之垂直；机位 = sp + dir·2.8 + perp·1.0，y = sp.y − 0.85 低机位仰拍；看刮痕与霍普头部的中点
+      {
+        const dir = V(hopper.pos.x - sp.x, 0, hopper.pos.z - sp.z);
+        if (dir.lengthSq() < 1e-6) dir.set(-1, 0, 0.25);
+        dir.normalize();
+        const perp = V(-dir.z, 0, dir.x);
+        let hh = null; try { hh = hopper.head ? hopper.head(V()) : null; } catch (e) { hh = null; }
+        if (!hh || !isFinite(hh.y)) hh = V(hopper.pos.x, hopper.pos.y + 1.6, hopper.pos.z);
+        await L.shot({ pos: sp.clone().addScaledVector(dir, 2.8).addScaledVector(perp, 1.0).setY(sp.y - 0.85), look: sp.clone().lerp(hh, 0.5), mm: 28, dur: 1.6, ap: 0.35 });
+      }
+      await L.say('霍普（低声记述）', '最高那一道，在我头顶上面。', 0.4);   // R2 beat：恐怖不直说，用人的身高给尺度（呼应 m01 达斯汀“给个大小”）
+      await chatSeq(L, [['值班副手（无线电）', '要量高度吗？标尺还在照片里。'], ['霍普（低声记述）', '量了。两米。不是踮脚够得到的。'], ['霍普', '四道一样深。不是随手划的。'], ['值班副手（无线电）', '树皮碎屑要装袋吗？还是只拍照？'], ['霍普', '装。地上那片也装，别用手捏。'], ['霍普（低声记述）', '没血。先记这个。没血。']]); // R4 扩充 6 句
     });
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
   }
   async function ends() {
+    bgChat(L, [['值班副手（无线电）', '雨大了，最后一枚印快被冲平了。'], ['霍普（低声记述）', '终点没有血，没有布。只有雨。']], 3); // R5 扩充 2 句
     L.phase = 'm05-3';
     L.objective('最后一个鞋印 — 再往前看看');
     const e = T.printsEnd;
@@ -1417,12 +1606,14 @@ function levelM04(api, from) {
     await L.cine(async () => {
       await L.shot({ pos: V(e.x - 1.4, ty(e.x, e.z) + 0.35, e.z + 0.8), pos2: V(e.x + 0.6, ty(e.x, e.z) + 0.3, e.z + 0.5), look: V(e.x + 0.2, ty(e.x, e.z), e.z), look2: V(e.x + 2.5, ty(e.x, e.z), e.z - 0.5), mm: 35, dur: 3.6, ap: 0.4 });
       hopper.overlay('wave_up');
-      await L.say('霍普', '威尔？我叫吉姆·霍普。你听得见，就让手边什么东西响一下。');
-      au().fade('wind', 0, 0.6); await L.wait(3.0); au().ev.static_(0.5);
-      await L.wait(0.6);
+      await L.say('霍普', '威尔？我是霍普警长。听得见就弄出点响动。什么都行。');
+      await chatSeq(L, [['霍普', '鞋印到松针地就没了，前面全是硬土。'], ['值班副手（无线电）', '是不是上树了？要不要照树冠？'], ['霍普（无线电）', '照。先照低枝，断枝一根根报。'], ['霍普', '没有断枝。脚印是凭空断的，先记下。']]); // R5 扩充 4 句
+      au().fade('wind', 0, 0.6); au().ambLevel(0.2, 0.6); await L.wait(3.6); au().ev.static_(0.5);
+      await L.wait(0.9);
       hopper.overlay(L.torchOn ? 'flashlight' : null);
-      await L.say('霍普', '鞋印断了。林子再往里今晚看不清，得从外侧沿线来。');
-      au().fade('wind', 0.16, 2);
+      await L.say('霍普', '断了。今晚看不清了。天亮从外围往里收。', 0.4);
+      await chatSeq(L, [['值班副手（无线电）', '白牌这边也没听见回应。要再喊一次吗？'], ['霍普', '不喊了。雨声太大，他听不清方向。']]); // R4 扩充 2 句
+      au().fade('wind', 0.16, 2); au().ambLevel(1, 2);
     });
     L.canMove = true; L.camMode = 'tp'; L.ply.camCur = null;
     L.objective('标出踪迹中断的位置');
@@ -1431,6 +1622,8 @@ function levelM04(api, from) {
     L.clearInteract();
   }
   async function back() {
+    bgChat(L, [['霍普（低声记述）', '今晚只找到痕迹。明天，把林子翻过来。']], 3); // R5 扩充 1 句
+  bgChat(L, [['值班副手（无线电）', '收队的话，标识和灯都留着？'], ['霍普（无线电）', '留着。灯别灭，标识别摘，旗子别动。'], ['值班副手（无线电）', '天亮集合要几个人？我先挨家打电话问。'], ['霍普（无线电）', '能来多少算多少。带灯，穿雨靴，孩子留家。'], ['值班副手（无线电）', '从外围往里收，先封哪几条路？我画地图上。']], 3); // R4 扩充 5 句
     L.phase = 'm05-4';
     L.objective('沿回程标识退到灯下，回车上');
     // 回程按路标一站一站标：先是沟沿那盏备用灯，到了灯下再标车（原来一个点直接标车，“沿回程标识”的标识在哪儿没人指）
@@ -1451,9 +1644,11 @@ function levelM04(api, from) {
       cpos.y = ty(cpos.x, cpos.z) + 1.5;
       await L.shot({ pos: cpos, look: () => hopper.head(V()).add(V(0, -0.05, 0)), mm: 35, dur: 2.2, ap: 0.3 });
       au().ev.radio(); hopper.play('radio', { fade: 0.6 });
-      await L.say('霍普', '先给拜尔斯家回个电话。让她知道我们在找，还没找到威尔。');
+      await L.say('霍普', '给拜尔斯家回电话。告诉她我们还在找。别的先别说。');
+      await chatSeq(L, [['霍普', '收队。沿黄旗退，谁都不许抄近路。'], ['值班副手（无线电）', '黎明几点集合？我挨个打电话叫人。'], ['霍普（无线电）', '五点半白牌。带灯、绳子，还有干电池。'], ['值班副手（无线电）', '从外围往里收，先封北边两条小路？'], ['霍普', '对。天亮先看鞋印，再动那辆车。']]); // R5 扩充 5 句
       await L.say('值班副手', '你还要出队？');
-      await L.say('霍普', '第一缕光的时候。谁愿意来，让他们带灯，到白牌报到。');
+      await L.say('霍普', '天一亮。谁愿意来，带上灯，白牌集合。');
+      await chatSeq(L, [['霍普', '六点白牌。迟到的，自己去敲门问路。']]); // R4 扩充 1 句
     });
     L.fade(true, 1000); await L.wait(1.2);
   }

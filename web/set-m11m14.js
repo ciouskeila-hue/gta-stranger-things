@@ -520,18 +520,18 @@ export function buildLab(renderer, o = {}) {
   const clearN = (x, z) => (Math.abs(x - (16.0 - (z - 33) * 0.62)) < 1.6 && z < 45) || (Math.abs(x - 18) < 2.8 && z < 34.5) || (Math.abs(x - C.x) < 4 && z > 41) || (Math.abs(x - P.m14.drain.x) < 2.8 && z > 41);
   for (let i = 0; i < 120; i++) { const x = -14 + rnd() * 64, z = 31.5 + rnd() * 13.5; if (clearN(x, z)) continue; const k = rnd();
     // 从南坡往北看的视线走廊（x −10 … 25）：北坡上只种矮一点的树
-    const corridor = x > -10 && x < 26; const f = k < 0.4 ? 'fir_medium' : k < 0.62 ? 'pine_tall' : k < 0.84 ? 'oak_young' : 'shrub_bush';
+    const corridor = x > -10 && x < 26; const f = k < 0.4 ? 'elm_medium' : k < 0.62 ? 'oak_medium' : k < 0.84 ? 'oak_young' : 'shrub_bush';
     spots.push({ f, x, z, r: rnd() * TAU, h: f === 'shrub_bush' ? 0.9 + rnd() : corridor ? 6 + rnd() * 3.5 : 9 + rnd() * 8 }); }
   const route = [M13.start, M13.marker, M13.obsA, M13.obsB, M13.wall, M13.exit];
   const nearRoute = (x, z) => { for (let i = 0; i < route.length - 1; i++) { const a = route[i], b = route[i + 1], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < 2.6) return true; } return false; };
   for (let i = 0; i < 260; i++) { const x = -40 + rnd() * 100, z = 60 + rnd() * 40; if (nearRoute(x, z) || Math.hypot(x - P.m14.booth.x, z - P.m14.booth.z) < 4 || (Math.abs(x - C.x) < 3.5 && z < 63)) continue;
-    const k = rnd(), f = k < 0.36 ? 'fir_medium' : k < 0.58 ? 'pine_tall' : k < 0.8 ? 'oak_young' : 'shrub_bush';
+    const k = rnd(), f = k < 0.36 ? 'elm_medium' : k < 0.58 ? 'oak_medium' : k < 0.8 ? 'oak_young' : 'shrub_bush';
     // 视线前方（观察点北边 6 m 以内）不种高树
     const front = route.some(p => z < p.z && z > p.z - 8 && Math.abs(x - p.x) < 7);
     spots.push({ f: front ? 'shrub_bush' : f, x, z, r: rnd() * TAU, h: front ? 0.8 + rnd() * 0.8 : f === 'shrub_bush' ? 0.9 + rnd() : f === 'oak_young' ? 7 + rnd() * 5 : 10 + rnd() * 9 }); }
-  for (let i = 0; i < 14; i++) { const x = -10 + rnd() * 58; if (Math.abs(x - 18) < 4 || Math.abs(x - 13) < 3) continue; spots.push({ f: 'pine_tall', x, z: 23.5 + rnd() * 4.5, r: rnd() * TAU, h: 10 + rnd() * 6 }); }
-  for (let i = 0; i < 160; i++) { const x = -70 + rnd() * 30, z = -40 + rnd() * 130; spots.push({ f: rnd() < 0.5 ? 'fir_medium' : 'pine_tall', x, z, r: rnd() * TAU, h: 11 + rnd() * 8 }); }
-  for (let i = 0; i < 80; i++) { const x = 50 + rnd() * 30, z = 20 + rnd() * 70; if (z > 46 && z < 58) continue; spots.push({ f: rnd() < 0.5 ? 'fir_medium' : 'oak_young', x, z, r: rnd() * TAU, h: 9 + rnd() * 8 }); }
+  for (let i = 0; i < 14; i++) { const x = -10 + rnd() * 58; if (Math.abs(x - 18) < 4 || Math.abs(x - 13) < 3) continue; spots.push({ f: 'oak_medium', x, z: 23.5 + rnd() * 4.5, r: rnd() * TAU, h: 10 + rnd() * 6 }); }
+  for (let i = 0; i < 160; i++) { const x = -70 + rnd() * 30, z = -40 + rnd() * 130; spots.push({ f: rnd() < 0.5 ? 'elm_medium' : 'oak_medium', x, z, r: rnd() * TAU, h: 11 + rnd() * 8 }); }
+  for (let i = 0; i < 80; i++) { const x = 50 + rnd() * 30, z = 20 + rnd() * 70; if (z > 46 && z < 58) continue; spots.push({ f: rnd() < 0.5 ? 'elm_medium' : 'oak_young', x, z, r: rnd() * TAU, h: 9 + rnd() * 8 }); }
   for (const s of spots) if (s.f !== 'shrub_bush') S.solids.push([s.x - 0.3, s.z - 0.3, s.x + 0.3, s.z + 0.3]);
   S.ready = plantLod(S, spots, groundY);
   // 林地：蕨、枯枝、倒木（实例化）

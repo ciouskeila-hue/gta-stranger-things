@@ -31,11 +31,11 @@ export function createPost(renderer) {
   const pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qScene, qCam); };
 
   const bright = new THREE.ShaderMaterial({
-    uniforms: { tSrc: { value: null }, uTh: { value: 1.4 } },
+    uniforms: { tSrc: { value: null }, uTh: { value: 1.55 } },   // 1.4 → 1.55：灯盘 / 屏幕边缘的光晕不再往外溢
     vertexShader: VERT,
     fragmentShader: `uniform sampler2D tSrc; uniform float uTh; varying vec2 vUv;
       void main(){ vec3 c = texture2D(tSrc, vUv).rgb; float l = max(c.r, max(c.g, c.b));
-        gl_FragColor = vec4(c * smoothstep(uTh, uTh * 2.2, l), 1.); }`,
+        gl_FragColor = vec4(min(c * smoothstep(uTh, uTh * 2.4, l), vec3(6.)), 1.); }`,
     depthTest: false, depthWrite: false,
   });
   const blur = new THREE.ShaderMaterial({
@@ -54,7 +54,7 @@ export function createPost(renderer) {
       uRes: { value: new THREE.Vector2() }, uNear: { value: 0.05 }, uFar: { value: 200 },
       uFocus: { value: 3 }, uAperture: { value: 0 }, uTime: { value: 0 },
       uStrain: { value: 0 }, uRed: { value: 0 }, uExposure: { value: 1 }, uGrain: { value: 0.06 },
-      uBloom: { value: 0.55 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
+      uBloom: { value: 0.48 }, uFade: { value: 0 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
       uFull: { value: new THREE.Vector2() },
       uTK: { value: 0 }, uFail: { value: 0 },        // 念力绿色滤镜 / 任务失败褪色（0..1）
     },
@@ -98,8 +98,10 @@ export function createPost(renderer) {
         col = aces(col);
         col = pow(col, vec3(1. / 2.2));
         // 轻微 S 曲线（压暗部、提中间调对比），黑位只抬一点点
-        col = mix(col, col * col * (3. - 2. * col), 0.28);
+        col = mix(col, col * col * (3. - 2. * col), 0.25);
         col = col * 0.975 + 0.01;
+        // 死黑区：只在很暗的地方补一点（纯黑 0.01 → 0.022），中间调不动，阴影里还能看出地砖 / 桌腿
+        col += 0.012 * (1. - smoothstep(0.0, 0.14, dot(col, vec3(0.2126, 0.7152, 0.0722))));
         // 透支时去饱和
         float g = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(col, vec3(g), uStrain * 0.55 * smoothstep(0.0, 0.25, r2 + 0.05));
@@ -116,8 +118,10 @@ export function createPost(renderer) {
         // 暗角 + 颗粒 + 扫描线
         col *= 1. - smoothstep(0.18, 0.75, r2) * (0.55 + uStrain * 0.4);
         float n = hash(uv * uFull + fract(uTime * 7.3) * 91.7) - 0.5;
-        col += n * uGrain * (1.1 - g);
-        col *= 0.985 + 0.015 * sin(uv.y * uFull.y * 1.5);
+        // 字幕带（画面下方 ~22%）颗粒 / 扫描线减到 45%，字幕边缘不被噪点啃
+        float sub = mix(0.45, 1., smoothstep(0.08, 0.22, uv.y));
+        col += n * uGrain * (1.1 - g) * sub;
+        col *= 1. - (0.015 - 0.015 * sin(uv.y * uFull.y * 1.5)) * sub;
         col = mix(col, vec3(0.), uFade);
         gl_FragColor = vec4(col, 1.);
       }`,

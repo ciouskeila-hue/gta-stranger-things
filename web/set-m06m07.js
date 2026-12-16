@@ -114,8 +114,47 @@ function haloTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// ---------------------------------------------------------------- 车（70 年代两厢小车 / 旅行车，夜里看个轮廓 + 灯）
+// ---------------------------------------------------------------- 车（Tripo 真实模型；加载失败退回程序化）
+const CAR_GLB = {};
+await Promise.all([['sedan', 'sedan-1983_30k'], ['wagon', 'wagon-1983_30k'], ['pinto', 'pinto-1983_30k']].map(([k, f]) =>
+  new GLTFLoader().loadAsync(`./assets/models/vehicles/${f}.glb`).then(g => { CAR_GLB[k] = g.scene; }).catch(e => console.warn('car glb failed', f, e))));
+const CAR_GLB_LEN = { sedan: 4.9, wagon: 5.0, pinto: 4.2 };
+const CAR_GLB_FRONTX = { sedan: true, wagon: false, pinto: true };
+function makeCarGlb(color, o) {
+  const kind = o.wagon ? 'wagon' : (o.pinto ? 'pinto' : 'sedan');
+  const src = CAR_GLB[kind];
+  if (!src) return null;
+  const g = new THREE.Group();
+  const obj = src.clone(true);
+  const L = o.len || CAR_GLB_LEN[kind];
+  const s = L / 0.98;
+  obj.scale.setScalar(s);
+  obj.rotation.y = CAR_GLB_FRONTX[kind] ? -Math.PI / 2 : 0;   // nose -> +Z like the procedural car
+  const tint = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.45);
+  obj.traverse(m => {
+    if (!m.isMesh) return;
+    m.castShadow = true; m.receiveShadow = true;
+    if (m.material) m.material = Array.isArray(m.material) ? m.material.map(x => { const c = x.clone(); c.color.multiply(tint); return c; })
+      : (() => { const c = m.material.clone(); c.color.multiply(tint); return c; })();
+  });
+  g.add(obj);
+  const bb = new THREE.Box3().setFromObject(obj);
+  const W = bb.max.x - bb.min.x, H = bb.max.y;
+  const head = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xfff0c8, emissiveIntensity: 0 });
+  const tail = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: 0xff1a08, emissiveIntensity: 0 });
+  for (const sx of [-1, 1]) {
+    const h = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), head); h.position.set(sx * W * 0.34, H * 0.42, L / 2 + 0.01); g.add(h);
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.12), tail); t.position.set(sx * W * 0.34, H * 0.45, -L / 2 - 0.01); t.rotation.y = Math.PI; g.add(t);
+  }
+  g.userData = { head, tail, dyn: true };
+  return g;
+}
 export function makeCar(color = 0x6a5a3a, o = {}) {
+  const glb = makeCarGlb(color, o);
+  if (glb) return glb;
+  return makeCarProc(color, o);
+}
+function makeCarProc(color = 0x6a5a3a, o = {}) {
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.35 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.6 });

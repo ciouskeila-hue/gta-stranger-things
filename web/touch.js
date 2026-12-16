@@ -58,10 +58,10 @@
     '#joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;',
     '  border-radius:50%;background:rgba(127,212,255,.35);border:2px solid rgba(191,233,255,.7)}',
     '#joyLabel{position:absolute;left:-20px;right:-20px;top:134px;text-align:center;font-size:11px;',
-    '  letter-spacing:2px;color:rgba(191,233,255,.6);white-space:nowrap}',
+    '  letter-spacing:2px;color:rgba(210,240,255,.88);text-shadow:0 1px 3px rgba(0,0,0,.85);white-space:nowrap}',
     '.tbtn{position:absolute;pointer-events:auto;width:48px;height:48px;border-radius:50%;display:flex;',
     '  align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#eaf6ff;letter-spacing:2px;',
-    '  background:rgba(20,34,48,.55);border:2px solid rgba(127,212,255,.5)}',
+    '  background:rgba(16,28,42,.68);border:2px solid rgba(127,212,255,.65);text-shadow:0 1px 3px rgba(0,0,0,.85)}',
     '.tbtn:active,.tbtn.on{background:rgba(127,212,255,.4)}',
     /* 横屏（默认） */
     '#btnJump{right:calc(20px + var(--sr));bottom:calc(22px + var(--sb));width:76px;height:76px;font-size:17px}',
@@ -104,7 +104,7 @@
     '#mapview:not(.hidden)~#touchUI>#btnMap{display:flex!important}',
     /* 开关：放顶部正中，不压小地图 / 任务栏；只在触屏设备上出现 */
     '#touchToggle{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);',
-    '  z-index:46;display:none;font-size:11px;letter-spacing:1px;color:#9fb6c6;opacity:.75;',
+    '  z-index:46;display:none;font-size:11.5px;letter-spacing:1px;color:#c4d6e4;opacity:.94;',
     '  border:1px solid rgba(120,180,220,.35);border-radius:4px;padding:6px 10px;background:rgba(20,30,40,.6);',
     '  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}',
     'body.tcap #touchToggle{display:block}',

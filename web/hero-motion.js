@@ -15,9 +15,12 @@
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { createLife } from './motion-life.js';
+import { attachTalkGesture } from './talk-gesture.js';   // 主角有配音台词：音频驱动手势 / 点头 / 眼神
+import { onVoice } from './voice-over.js';
+import { COMBAT_CLIPS, COMBAT_FPS } from './combat-clips.js';
 export { setMotionCamera, setMotionLife, motionLifeOn, setMotionAttention } from './motion-life.js';
 
-const FPS = 24;
+const FPS = COMBAT_FPS;
 // loop = [起始帧, 结束帧]：在 6 秒素材里搜出的姿态误差最小的一整个步态周期
 // idle 用 v1（双手自然下垂；v2 是抱臂、v3 抬手），取 5.6 秒长循环，避免短循环的抽动感
 export const LOCOMOTION = {
@@ -90,7 +93,9 @@ export const STANCES = [
   { id: 'st_cross', url: 'motions/idle_v2/motion-only.glb', loop: [10, 130] },
   { id: 'st_clasp', url: 'motions/idle_v3/motion-only.glb', loop: [10, 130] },
 ].map(a => ({ ...a, oneShot: true, locomotion: false, gesture: true }));
-const ALL_DEFS = { ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES, ...BODY_POSES, ...GESTURES, ...STANCES].map(a => [a.id, a])) };
+const COMBAT_DEFS = Object.fromEntries(Object.entries(COMBAT_CLIPS).map(([id, def]) =>
+  ['c_' + id, { ...def, oneShot: true, combat: true }]));
+const ALL_DEFS = { ...COMBAT_DEFS, ...LOCOMOTION, ...Object.fromEntries([...HERO_ACTIONS, ...POWER_POSES, ...BODY_POSES, ...GESTURES, ...STANCES].map(a => [a.id, a])) };
 // 上半身叠加时不碰的骨：胯、腿、脚
 const LOWER_BODY = /hip|pelvis|leg|thigh|calf|knee|foot|ball|toe/i;
 // POWER_POSES 叠加轨道专用过滤器：在 LOWER_BODY 基础上再排除颈/头——
@@ -175,18 +180,23 @@ export const PROFILES = { mixamo: buildMixamo(), scan: buildScan() };
 const SRC_BONES = new Set(['pelvis', 'head', 'foot_l', 'foot_r', 'ball_l', 'ball_r', 'thigh_l', 'thigh_r', 'upperarm_l', 'upperarm_r',
   ...Object.values(PROFILES.mixamo.map), ...Object.values(PROFILES.scan.map)]);
 
+const MIXAMO_SOURCE = Object.fromEntries(Object.entries(PROFILES.mixamo.map).map(([mixamo, manny]) => [manny, mixamo]));
+
 let SRC = null;                       // key -> gltf of the motion file
 let loading = null;
 export function loadHeroMotions() {
   if (loading) return loading;
   const loader = new GLTFLoader();
   // 走跑待机必须有；单个动作载入失败只是菜单里少一项
-  loading = Promise.all(Object.entries(ALL_DEFS).map(([k, def]) =>
-    loader.loadAsync(def.url).then(g => [k, g], err => {
+  const files = new Map();
+  loading = Promise.all(Object.entries(ALL_DEFS).map(([k, def]) => {
+    if (!files.has(def.url)) files.set(def.url, loader.loadAsync(def.url));
+    return files.get(def.url).then(g => [k, g], err => {
       if (!def.oneShot) throw err;
       console.warn('hero action failed', k, err);
       return null;
-    })))
+    });
+  }))
     .then(list => { SRC = Object.fromEntries(list.filter(Boolean)); return true; });
   return loading;
 }
@@ -236,9 +246,21 @@ function targetRest(scene, prof) {
   const order = [];
   scene.traverse(o => { if (bones[o.name] === o) order.push(o.name); });
   const hipsParent = bones[R.hips].parent;
+  // CC 骨架在映射骨之間有中間骨（Pelvis / NeckTwist02 / FacialBone…）：
+  // parentOf 找最近的映射祖先，並帶上中間鏈的靜止相對旋轉，否則局部旋轉算錯、四肢拉伸
+  const parentInfo = {};
+  for (const n of Object.keys(bones)) {
+    let anc = bones[n].parent;
+    while (anc && bones[anc.name] !== anc) anc = anc.parent;
+    const parent = bones[n].parent;
+    const parentRestQ = parent ? wq(parent) : new THREE.Quaternion();
+    parentInfo[n] = anc
+      ? { anc: anc.name, relQ: rest[anc.name].q.clone().invert().multiply(parentRestQ) }
+      : { anc: null, relQ: parentRestQ };
+  }
   return {
-    prof, roles: R, bones, rest, basis, hipH, order,
-    parentOf: n => (bones[n].parent && bones[bones[n].parent.name] === bones[n].parent) ? bones[n].parent.name : null,
+    prof, roles: R, bones, rest, basis, hipH, order, parentInfo,
+    parentOf: n => parentInfo[n] ? parentInfo[n].anc : null,
     hipsParentQ: hipsParent ? wq(hipsParent) : new THREE.Quaternion(),
     hipsParentInv: hipsParent ? hipsParent.matrixWorld.clone().invert() : new THREE.Matrix4(),
   };
@@ -251,12 +273,18 @@ function sampleSource(key) {
   const gltf = SRC[key], def = ALL_DEFS[key];
   const scene = gltf.scene;
   const bones = {};
-  for (const n of SRC_BONES) { const b = findByName(scene, n); if (b) bones[n] = b; }
+  const mixamo = !!findByName(scene, 'mixamorigHips');
+  for (const n of SRC_BONES) {
+    const b = findByName(scene, mixamo ? MIXAMO_SOURCE[n] : n);
+    if (b) bones[n] = b;
+  }
   scene.updateMatrixWorld(true);
   const rest = {};
   for (const [n, b] of Object.entries(bones)) rest[n] = { q: wq(b), p: wp(b) };
   const mixer = new THREE.AnimationMixer(scene);
   const action = mixer.clipAction(gltf.animations[0]);
+  action.setLoop(THREE.LoopOnce, 1);
+  action.clampWhenFinished = true;
   action.play();
   const frames = [];
   for (let k = def.loop[0]; k <= def.loop[1]; k++) {
@@ -273,7 +301,7 @@ function sampleSource(key) {
     armL: rest.upperarm_l.p, armR: rest.upperarm_r.p,
   };
   const basis = charBasis(P);
-  const toeY = Math.min(rest.ball_l.p.dot(basis.up), rest.ball_r.p.dot(basis.up));
+  const toeY = Math.min((rest.ball_l || rest.foot_l).p.dot(basis.up), (rest.ball_r || rest.foot_r).p.dot(basis.up));
   const out = { rest, frames, basis, hipH: P.pelvis.dot(basis.up) - toeY };
   srcCache.set(key, out);
   return out;
@@ -309,7 +337,11 @@ function retargetClip(key, T, opts) {
 
   // 1) 朝向校正 Y：让动作朝角色静止姿态的正前方（有的素材是朝 -Z 跑的）
   let heading;
-  if (def.locomotion) heading = horiz(S.frames[N].p.pelvis.clone().sub(S.frames[0].p.pelvis), up);
+  if (def.headingFrame != null) {
+    const p = S.frames[def.headingFrame - def.loop[0]].p;
+    const lat = p.thigh_r.clone().sub(p.thigh_l).add(p.upperarm_r).sub(p.upperarm_l);
+    heading = new THREE.Vector3().crossVectors(up, lat);
+  } else if (def.locomotion) heading = horiz(S.frames[N].p.pelvis.clone().sub(S.frames[0].p.pelvis), up);
   else {
     heading = new THREE.Vector3();
     for (const f of S.frames) {
@@ -344,7 +376,7 @@ function retargetClip(key, T, opts) {
   const footFwd = [];                                 // left-minus-right foot along forward
   const restLocal = {};
   for (const n of T.order) restLocal[n] = T.bones[n].quaternion.clone();
-  const damp = new Set(opts.armDamp ? T.prof.arms : []);
+  const damp = new Set(opts.armDamp && !def.combat ? T.prof.arms : []);
   for (const f of S.frames) {
     const At = {};
     for (const n of T.order) {
@@ -355,13 +387,14 @@ function retargetClip(key, T, opts) {
         At[n] = F.clone().multiply(D).multiply(Finv).multiply(Cinv[n]).multiply(T.rest[n].q);
       }
       const p = T.parentOf(n);
+      const relQ = T.parentInfo && T.parentInfo[n] ? T.parentInfo[n].relQ : null;
+      const parentQ = relQ ? (p ? At[p].clone().multiply(relQ) : relQ.clone())
+                           : (p ? At[p] : T.hipsParentQ);
       if (!At[n]) {                                   // 源里没有这根骨：保持静止局部姿态
         local[n].push(restLocal[n].clone());
-        const parentQ = p ? At[p] : T.hipsParentQ;
-        At[n] = (parentQ || T.hipsParentQ).clone().multiply(restLocal[n]);
+        At[n] = parentQ.clone().multiply(restLocal[n]);
         continue;
       }
-      const parentQ = p ? At[p] : T.hipsParentQ;
       let lq = parentQ.clone().invert().multiply(At[n]);
       // 口袋造型（麦克的夹克袖子和衣身是一块布）：手臂向静止姿态收一半，免得扯破衣摆
       if (damp.has(n)) { lq = restLocal[n].clone().slerp(lq, opts.armDamp); At[n] = parentQ.clone().multiply(lq); }
@@ -377,7 +410,23 @@ function retargetClip(key, T, opts) {
   const tUp = T.basis.up;
   const travelH = horiz(travel, tUp);
   const speed = travelH.length() / (N / FPS);
-  if (def.oneShot) {
+  let rootMotion = null;
+  if (def.root) {
+    const origin = hipsPos[0].clone();
+    rootMotion = new Float32Array((N + 1) * 2);
+    const clipTravel = def.rootLimit && def.contact != null
+      ? horiz(hipsPos[def.contact - def.loop[0]].clone().sub(origin), tUp).length() : 0;
+    const rootScale = clipTravel > def.rootLimit ? def.rootLimit / clipTravel : 1;
+    for (let k = 0; k <= N; k++) {
+      const delta = hipsPos[k].clone().sub(origin);
+      const x = -delta.dot(T.basis.lat) * rootScale, z = delta.dot(T.basis.fwd) * rootScale;
+      rootMotion[2 * k] = x;
+      rootMotion[2 * k + 1] = z;
+      // keep only the vertical hip track (copy() used to run before dot(), so every root clip got a constant +1 and lost its crouch / fall)
+      const h = hipsPos[k].dot(tUp);
+      hipsPos[k].copy(tUp).multiplyScalar(h);
+    }
+  } else if (def.oneShot) {
     // 单次动作：从原点起步，动作里的小幅重心晃动保留，净位移（退一步、
     // 转身挪脚）按平滑曲线扣掉，免得播完角色被物理位置一把拽回去
     const h0 = horiz(hipsPos[0], tUp);
@@ -429,7 +478,7 @@ function retargetClip(key, T, opts) {
   });
   tracks.push(new THREE.VectorKeyframeTrack(`${R.hips}.position`, times, pv));
   const dur = N / FPS;
-  return { clip: new THREE.AnimationClip('hero_' + key, dur, tracks), dur, speed, stride: speed * dur };
+  return { clip: new THREE.AnimationClip('hero_' + key, dur, tracks), dur, speed, stride: speed * dur, rootMotion };
 }
 
 // 贴地：两套骨架腿长比例不完全一样，只按胯高缩放时跑步会陷地几厘米。
@@ -637,7 +686,7 @@ function retargetFor(targetScene, profKey, opts) {
   const T = targetRest(targetScene, PROFILES[profKey]);
   if (!T) { cache.set(targetScene, null); return null; }
   const out = {};
-  const keys = Object.keys(ALL_DEFS).filter(k => SRC[k]);
+  const keys = Object.keys(ALL_DEFS).filter(k => SRC[k] && !ALL_DEFS[k].combat);
   const _t0 = performance.now(), per = {};
   for (const k of keys) {
     const t1 = performance.now();
@@ -667,6 +716,9 @@ function retargetFor(targetScene, profKey, opts) {
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // 步频上限：再快就让脚轻微滑步，不让腿抡成风车
 const MAX_RATE = 2.6;
+const STOP_ARM_SPEED = 0.8;    // m/s，超过此速度后才跟踪下一次停步
+const STOP_ENTER_SPEED = 0.25; // m/s，降到此速度以下时选定双脚支撑相位
+const STOP_SETTLE_TIME = 0.12; // 秒，步频与剩余相位差的指数衰减时间常数
 
 // model: bindScanned 克隆出来的主角；targetScene: 原始 glb 场景（静止姿态）
 // profKey: 'mixamo' | 'scan'；opts.armDamp: 0..1，手臂动作幅度（口袋造型用）
@@ -786,8 +838,12 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     if (g < tg - GAZE_BAND) fixG = tg - GAZE_BAND - g; else if (g > tg + GAZE_BAND) fixG = tg + GAZE_BAND - g;
     if (fixG) { _f.chi = 0; _f.sh = 0; _f.psi = THREE.MathUtils.clamp(fixG, -30, 28) * DEG; applyFixTo(T, getMB, _f, k); _f.psi = 0; }
   };
+  const combat = {};
+  let combatCur = null, combatPrev = null, combatFade = 1, combatPrevWeight = 0;
+  const combatTip = new THREE.Vector3(), combatFrom = new THREE.Vector3(), combatRoot = new THREE.Vector3();
   const w = { idle: 1, walk: 0, run: 0 };
   let phase = 0;
+  let stopArmed = false, stopPhase = null, stopRateScale = 1;
   // 路人不能所有人同一拍晃：待机和步态从随机相位开始
   if (opts.randomPhase) { acts.idle.time = Math.random() * R.idle.dur; phase = Math.random(); }
   // 程序化层：锁脚 IK / 倾斜 / 呼吸换重心 / 看向 / 说话手势（motion-life.js）
@@ -798,16 +854,172 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     if (!life.ok) life = null;
   } catch (err) { console.warn('motion life failed', err); life = null; }
   const lifeSt = { speed: 0, w, phase: 0, aw: 0, ovW: 0 };
+  // ---- 音频驱动说话手势（talk-gesture.js）：开放世界主角有配音的台词，手势 / 点头 / 眼神跟着声音走
+  //   懒建立：第一次要用才 attachTalkGesture；骨架不合（null）记住不再试，退回 motion-life 文字节奏手势
+  //   只有 setVoiceIdentity(名字) 过的 motion 才订阅配音通知（game.js 主角）；NPC / levelkit 演员从不设 → 不订阅、零开销
+  let tg = null, tgTried = false, tgPending = false, tgPendT = 0, tgEl = null, tgTok = null, tgText = '', tgBusy = '', tgUntil = 0;
+  let boundFace = null, boundMouth = null, voiceName = null, voiceLook = null, voiceUnsub = null, lastGateBad = false;
+  const talkActor = { get motion() { return { life }; }, get faceLife() { return boundFace; }, get mouth() { return boundMouth; } };
+  const ensureTG = () => {
+    if (tg || tgTried) return tg;
+    tgTried = true;
+    try { tg = attachTalkGesture(model, talkActor) || null; } catch (err) { console.warn('talk gesture attach failed', err); tg = null; }
+    return tg;
+  };
+  const tgBusyNow = () => tgPending || !!(tg && tg.active);
+  // 收手：talk-gesture.stop() 清 audioGest / 眼神 drive / 下巴；分析中的那句也作废（内部 token）
+  const stopTalkG = () => {
+    tgTok = null; tgPending = false; tgEl = null;
+    if (tg) tg.stop();
+    if (life) life.audioGest = false;
+  };
+  // 音频手势起不来（分析失败 / 被拦自动播放）：放开 audioGest，剩下的时间补文字节奏手势兜底
+  const fallbackText = () => {
+    tgTok = null; tgPending = false; tgEl = null;
+    if (!life) return;
+    life.audioGest = false;
+    const rem = (tgUntil - Date.now()) / 1000;
+    if (rem > 0.6) life.talk(rem, tgText, { busy: tgBusy });
+  };
+  // 时钟同 levelkit：播放中跟音频走；自然播完 null（继续按帧收手）；中途被停 NaN（收手）
+  const clockOf = el => () => (el.ended ? null : el.paused ? NaN : el.currentTime);
+  // v: { url, text, el, sec }（voice-over 的 onVoice 起播事件）
+  const startAudio = (v, o = {}) => {
+    if (!v || !v.url || !v.el || !life) return false;
+    if ((o.busy || '') === 'b' || lastGateBad) return false;   // 双手拿着东西 / 正在走跑打斗：不起音频手势
+    const g = ensureTG(); if (!g) return false;
+    const el = v.el, my = tgTok = {};
+    tgPending = true; tgPendT = 0; tgEl = el; tgText = v.text || ''; tgBusy = o.busy || '';
+    tgUntil = Date.now() + (v.sec > 0 ? v.sec : 3) * 1000;
+    life.audioGest = true;
+    const look = o.look || voiceLook || null;
+    // t 用 getter：分析完 start 时才读，从当前播放位置接上
+    g.startFromVoice(v.url, tgText, { get t() { return el.currentTime || 0; }, clock: clockOf(el), look })
+      .then(plan => {
+        if (tgTok !== my) return;
+        if (!plan) { fallbackText(); return; }
+        if (el.paused && !el.ended) { g.stop(); fallbackText(); return; }   // 已经被按掉 / 浏览器拦了自动播放
+        tgPending = false;
+      })
+      .catch(() => { if (tgTok === my) { if (tg) tg.stop(); fallbackText(); } });
+    return true;
+  };
   let seatLift = 0;   // 坐姿抬高（米）：椅子比素材的椅子高时，胯抬起来、脚 IK 钉在地上（motion-life）
   let fromSit = false;
   let startFoot = Math.random() < 0.5, strideK = 1;
   return {
+    prepareCombat() {
+      for (const id in COMBAT_CLIPS) {
+        const key = 'c_' + id, def = COMBAT_CLIPS[id];
+        if (combat[id] || !SRC[key]) continue;
+        if (!R[key]) {
+          R[key] = retargetClip(key, T, opts);
+          if (id !== 'fall') groundFix(R, T, targetScene, [key]);
+        }
+        const data = R[key];
+        const action = mixer.clipAction(data.clip);
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.timeScale = 0;
+        combat[id] = { action, data, def };
+      }
+    },
+    combatRoot(id, time, out) {
+      const data = combat[id]?.data;
+      const track = data?.rootMotion;
+      if (!track) return out.set(0, 0, 0);
+      const last = track.length / 2 - 1;
+      const frame = Math.max(0, Math.min(last, time * FPS));
+      const i = Math.floor(frame), next = Math.min(i + 1, last), t = frame - i;
+      const x = THREE.MathUtils.lerp(track[2 * i], track[2 * next], t);
+      const z = THREE.MathUtils.lerp(track[2 * i + 1], track[2 * next + 1], t);
+      return out.set(x * scale, 0, z * scale);
+    },
+    // Sample endpoints on the retargeted skeleton once per model. Points are
+    // expressed in the actor's +Z-forward space, in metres above its feet.
+    combatMarker(id) {
+      const item = combat[id];
+      if (!item?.def.limb) return null;
+      if (item.data.marker?.scale === scale) return item.data.marker;
+      const { def, data } = item;
+      const role = def.limb, right = role.endsWith('R'), foot = role.startsWith('toe');
+      const s = right ? 'r' : 'l', side = right ? 'Right' : 'Left';
+      const tipName = foot ? RR[role] : (profKey === 'mixamo' ? `mixamorig${side}Hand` : `hand_${s}`);
+      const fromName = foot ? RR[right ? 'footR' : 'footL']
+        : (profKey === 'mixamo' ? `mixamorig${side}ForeArm` : `lowerarm_${s}`);
+      const tip = T.bones[tipName], from = T.bones[fromName];
+      if (!tip || !from) return null;
+      const probe = new THREE.AnimationMixer(targetScene), action = probe.clipAction(data.clip).play();
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      const time = (def.contact - def.loop[0]) / FPS;
+      probe.setTime(time);
+      tip.getWorldPosition(combatTip);
+      from.getWorldPosition(combatFrom);
+      combatTip.addScaledVector(combatFrom.sub(combatTip).normalize(), -(foot ? 0.045 : 0.074) / scale);
+      // Original model-space origin may be above the feet (Uthana scans).
+      combatFrom.copy(T.rest[RR.hips].p);
+      const y0 = Math.min(T.rest[RR.toeL].p.dot(T.basis.up), T.rest[RR.toeR].p.dot(T.basis.up));
+      const x = -combatTip.clone().sub(combatFrom).dot(T.basis.lat) * scale;
+      const z = combatTip.clone().sub(combatFrom).dot(T.basis.fwd) * scale;
+      const y = (combatTip.dot(T.basis.up) - y0) * scale;
+      action.stop();
+      probe.uncacheRoot(targetScene);
+      this.combatRoot(id, time, combatRoot);
+      return (data.marker = { x: x + combatRoot.x, y, z: z + combatRoot.z, time, frame: def.contact, scale });
+    },
+    combatPose(id, time = 0) {
+      const next = (id && combat[id]) || null;
+      if (next !== combatCur) {
+        if (combatPrev && combatPrev !== next) combatPrev.action.stop();
+        combatPrevWeight = combatCur ? combatFade : 0;
+        combatPrev = combatCur;
+        combatCur = next;
+        combatFade = 0;
+        if (next) {
+          if (cur) stopAction();
+          next.action.reset().setEffectiveWeight(0).play();
+        }
+      }
+      if (next) next.action.time = THREE.MathUtils.clamp(time, 0, next.data.dur);
+    },
+    get combatPlaying() { return combatCur?.action.getClip().name || null; },
     mixer, info: { ...R.info, walk: { speed: R.walk.speed * scale, dur: R.walk.dur, footSpeed: (R.walk.footSpeed || 0) * scale }, run: { speed: R.run.speed * scale, dur: R.run.dur, footSpeed: (R.run.footSpeed || 0) * scale } },
     // ---- 程序化层的接口（没有时都是空操作）
     // lookAt(Vector3 | Object3D | (out)=>Vector3 | null, { hold, delay, weight })：头 / 脖子 / 胸看过去（有转动限制和平滑）
     lookAt(target, o) { if (life) life.lookAt(target, o); return this; },
     // talk(秒, 台词)：按台词标点节奏触发手势、头随音节点；o.busy = 'r' | 'l' | 'b' 手里拿着东西的那只手不比划
-    talk(sec, text, o) { if (life) life.talk(sec, text, o); return this; },
+    // o.audio = true：这句有配音（音频手势由 setVoiceIdentity 的起播通知启动，这里先压住文字手势）；o.voice = { url, text, el }：直接按这段音频起手势
+    //   没配音：照旧文字节奏手势，上一句残留的音频手势收掉；o.busy === 'b' 双手忙不起音频手势
+    talk(sec, text, o) {
+      o = o || {};
+      const v = o.voice && o.voice.url && o.voice.el ? o.voice : null;
+      const audio = !!life && !!(o.audio || v) && o.busy !== 'b';
+      if (!audio) { if (tgBusyNow()) stopTalkG(); if (life) life.talk(sec, text, { ...o, audio: false }); return this; }
+      if (v) startAudio({ ...v, text: v.text || text, sec: v.sec || sec }, o);
+      // 音频手势起不来（骨架不合 / 正在走跑 / 没收到起播）：文字手势兜底，不让 audioGest 卡在 true
+      if (!tgBusyNow()) { life.audioGest = false; life.talk(sec, text, { ...o, audio: false }); return this; }
+      life.talk(sec, text, { ...o, audio: true });
+      tgUntil = Date.now() + sec * 1000; tgText = text || tgText; tgBusy = o.busy || '';
+      return this;
+    },
+    // game.js：faceLife 建好后绑上（talk-gesture 驱动眼神 / 眨眼）；levelkit 不调，不受影响
+    bindFace(faceLife, mouth = null) { boundFace = faceLife || null; boundMouth = mouth || null; return this; },
+    // 说话人名字：懒订阅配音通知；name = null 退订并收手
+    setVoiceIdentity(name, lookFn = null) {
+      if (!name) { if (voiceUnsub) { voiceUnsub(); voiceUnsub = null; } voiceName = null; voiceLook = null; stopTalkG(); return this; }
+      voiceName = name; voiceLook = lookFn || null;
+      if (!voiceUnsub) voiceUnsub = onVoice(ev => {
+        if (!ev || !voiceName) return;
+        if (ev.type === 'start' && ev.who === voiceName) startAudio(ev);
+        else if (tgBusyNow()) stopTalkG();   // 别人开口 / 停播：主角收手
+      });
+      return this;
+    },
+    stopTalk() { stopTalkG(); return this; },
+    get talkGestureActive() { return !!(tg && tg.active); },
+    get talkGestureBusy() { return tgBusyNow(); },
+    get talkDebug() { return { has: !!tg, tried: tgTried, active: !!(tg && tg.active), pending: tgPending, identity: voiceName, audioGest: !!(life && life.audioGest), gateBad: lastGateBad }; },
     // listen(说话人的头位置, 秒)：看着说话的人，偶尔点头、换重心、抱臂
     listen(target, sec, o) { if (life) life.listen(target, sec, o); return this; },
     convLookAt(target, sec) { if (life) life.convLookAt(target, sec); return this; },
@@ -882,8 +1094,8 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
     },
     get overlay() { return ovNext || (ovTarget > 0 ? ovId : null); },
     get overlayWeight() { return ovW; },
-    update(dt, speed) {
-      const s = Math.max(0, speed || 0);
+    update(dt, speed, fighting = false) {
+      const s = Math.abs(speed || 0);
       // 动作权重：淡入 → 保持 → 结尾前淡出；一走动就淡出取消
       if (cur) {
         curT += dt;
@@ -911,11 +1123,23 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       }
       const loco = smooth(0.15, 0.9, s);
       const r = smooth(2.2, 4.4, s);
-      const tgt = { idle: 1 - loco, walk: loco * (1 - r), run: loco * r };
-      const k = Math.min(1, dt * 9);
-      let sum = 0;
-      for (const n in w) { w[n] += (tgt[n] - w[n]) * k; sum += w[n]; }
-      for (const n in w) w[n] /= sum || 1;
+      // 幀率無關指數平滑：k = 1 - exp(-dt / tau)（原 k = min(1, dt*9) 隨幀率變化，連續極限 tau = 1/9 ≈ 0.11s）
+      // LOCO_TAU = 0.11s：站 ↔ 走（運動總權重 walk+run）平滑時間常數，等效原手感
+      // GAIT_TAU = 0.16s：走 ↔ 跑（運動內跑步佔比 run/(walk+run)）平滑時間常數，略慢一點
+      const LOCO_TAU = 0.11, GAIT_TAU = 0.16;
+      const kLoco = 1 - Math.exp(-dt / LOCO_TAU);
+      const kGait = 1 - Math.exp(-dt / GAIT_TAU);
+      const lw0 = w.walk + w.run;
+      const br0 = lw0 > 1e-4 ? w.run / lw0 : r;
+      const lwN = lw0 + (loco - lw0) * kLoco;
+      const brN = br0 + (r - br0) * kGait;
+      w.idle = 1 - lwN;
+      w.walk = lwN * (1 - brN);
+      w.run = lwN * brN;
+      const sum = w.idle + w.walk + w.run;
+      w.idle /= sum || 1;
+      w.walk /= sum || 1;
+      w.run /= sum || 1;
       // 混合步幅 → 每秒步态周期数 = 速度 / 步幅（脚底不打滑的播放速度）
       const lw = w.walk + w.run;
       const br = lw > 1e-4 ? w.run / lw : r;
@@ -925,14 +1149,52 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       const kT = life && life.warpOK ? THREE.MathUtils.clamp(Math.sqrt(s / Math.max(stride * natural, 1e-3)), 1, 1.3) : 1;
       strideK += (kT - strideK) * Math.min(1, dt * 6);
       lifeSt.strideK = strideK;
-      const rate = Math.min(Math.max(s / Math.max(stride * strideK, 1e-3) * (life ? life.rateAdj : 1), natural * 0.55), natural * MAX_RATE);
-      phase = (phase + rate * dt) % 1;
+      const rate = fighting ? s / Math.max(stride, 1e-3)
+        : Math.min(Math.max(s / Math.max(stride * strideK, 1e-3) * (life ? life.rateAdj : 1), natural * 0.55), natural * MAX_RATE);
+      if (s > STOP_ARM_SPEED) stopArmed = true;
+      if (s > lifeSt.speed) {
+        stopPhase = null; // 速度回升的这一帧就恢复正常步频
+      } else if (stopArmed && s < STOP_ENTER_SPEED) {
+        stopPhase = Math.round(phase * 2) / 2; // 最近的半周期支撑点，1 与 0 重合
+        stopArmed = false;
+        stopRateScale = 1;
+      }
+      let step = rate * dt * (speed < 0 ? -1 : 1);
+      if (stopPhase !== null) {
+        const decay = Math.exp(-dt / STOP_SETTLE_TIME);
+        stopRateScale *= decay;
+        const gap = stopPhase - phase;
+        const toSupport = gap - Math.round(gap); // 跨过 0/1 时也沿最短方向收脚
+        // 衰减后的步频只推进到支撑点，剩下的距离平滑收拢。
+        const advance = THREE.MathUtils.clamp(step * stopRateScale, Math.min(0, toSupport), Math.max(0, toSupport));
+        step = THREE.MathUtils.lerp(advance, toSupport, 1 - decay);
+      }
+      phase = (phase + step + 1) % 1;
       acts.walk.time = phase * R.walk.dur;
       acts.run.time = phase * R.run.dur;
-      for (const n in w) acts[n].setEffectiveWeight(w[n] * (1 - busy));
-      if (cur) cur.setEffectiveWeight(aw);
+      combatFade = Math.min(1, combatFade + dt / 0.15);
+      const cw = combatCur ? combatFade : 0;
+      const pw = combatPrev ? (1 - combatFade) * combatPrevWeight : 0;
+      if (combatPrev) {
+        if (pw > 0) combatPrev.action.setEffectiveWeight(pw);
+        else { combatPrev.action.stop(); combatPrev = null; }
+      }
+      if (combatCur) combatCur.action.setEffectiveWeight(cw);
+      const base = (1 - busy) * (1 - cw - pw);
+      for (const n in w) acts[n].setEffectiveWeight(w[n] * base);
+      if (cur) cur.setEffectiveWeight(aw * (1 - cw - pw));
       if (life) life.pre();
       mixer.update(dt);
+      // 说话手势 gate：打斗 / 战斗动作 / 走跑 / 单次动作 / 上半身叠加（念力、举枪、手电）抢手臂时，音频手势收手、也不新起
+      lastGateBad = !!(fighting || cw + pw > 0.02 || s > 0.6 || aw + prevW > 0.25 || ovW > 0.25);
+      if (lastGateBad && tgBusyNow()) stopTalkG();
+      if (fighting || cw + pw > 0) {
+        if (tgBusyNow()) stopTalkG();   // 全身战斗动作接管：先收手再 return
+        // Full-body fight clips own the pose. Retargeted stride drives the
+        // locomotion phase and avoids incidental gesture and IK work here.
+        lifeSt.speed = s;
+        return;
+      }
       lifeSt.speed = s; lifeSt.phase = phase; lifeSt.aw = aw; lifeSt.ovW = ovW;
       lifeSt.seatW = curId === 'sit' && !leaving ? aw : 0; lifeSt.seatLift = seatLift;
       // 起身：前 55% 里抬高量按动作进度放掉；脚钉在起身前的位置（standing），身体从脚上方站起来，不在地上蹭
@@ -986,6 +1248,11 @@ export function createHeroMotion(model, targetScene, profKey, opts = {}) {
       }
       if (life) { lifeSt.ovW = ovW; life.post(dt, lifeSt); }
       if (life && life.hands) life.hands(dt);
+      // 音频手势层放最后（叠在动捕 + 程序化层之上；game.js 的 faceLife.update 在这之后，眼睛按转过的头算）
+      if (tg) {
+        if (tgPending) { tgPendT += dt; if (tgPendT > 2 && tgEl && (tgEl.ended || tgEl.paused)) stopTalkG(); }   // 逾时保护：2 s 还没起来且音频已停
+        tg.update(dt);
+      }
     },
   };
 }

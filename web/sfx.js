@@ -6,6 +6,23 @@
 //   · 越远越小、高频越少（空气吸收高频），近处是刺耳的爆裂，远处是闷的“砰”；
 //   · 有一个程序生成的室外回声尾巴（卷积混响），枪声不会干巴巴地断掉。
 let ctx = null, master = null, verb = null, noiseBuf = null;
+// B线分層音量：weapon（槍聲/掠彈/換彈）/ impact（命中/跳彈/彈殼）/ world（虛空等環境事件）
+// 預設全 1 = 原聽感；setSfxVolume 是總音量倍率（預設 1 → master 0.8，同舊版）
+const LAYER_VOL = { weapon: 1, impact: 1, world: 1 };
+let masterVol = 1;
+const layerNodes = {};
+function layerNode(name) {
+  if (!layerNodes[name]) { const g = ctx.createGain(); g.gain.value = LAYER_VOL[name] ?? 1; g.connect(master); layerNodes[name] = g; }
+  return layerNodes[name];
+}
+export function setSfxVolume(v) { masterVol = Math.max(0, Math.min(1.5, +v || 0)); if (master) master.gain.setTargetAtTime(0.8 * masterVol, ctx.currentTime, 0.03); return masterVol; }
+export function setSfxLayerVolume(name, v) {
+  if (!(name in LAYER_VOL)) return null;
+  LAYER_VOL[name] = Math.max(0, Math.min(1.5, +v || 0));
+  if (ctx && layerNodes[name]) layerNodes[name].gain.setTargetAtTime(LAYER_VOL[name], ctx.currentTime, 0.03);
+  return LAYER_VOL[name];
+}
+export function getSfxVolumes() { return { master: masterVol, layers: { ...LAYER_VOL } }; }
 
 function ensure() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
@@ -13,7 +30,7 @@ function ensure() {
   if (!AC) return null;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.8;
+  master.gain.value = 0.8 * masterVol;
   // 防爆音：近距离枪声峰值很高，压一下
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -10; comp.knee.value = 8; comp.ratio.value = 6;
@@ -73,30 +90,32 @@ function tone(t0, f0, f1, dur, gain, type = 'sine', dest) {
   o.start(t0); o.stop(t0 + dur + 0.02);
 }
 // 按距离：延迟（声速）、音量、低通（空气吸收）
-function bus(dist, pan = 0) {
+function bus(dist, pan = 0, layer = 'impact') {
   const delay = dist / 343;
   const g = ctx.createGain();
-  g.gain.value = 1 / (1 + dist / 9);
+  // B线：近距離峰值軟限幅（dist<1 時原增益≈1，壓到 0.9 防爆；遠距離公式不變、不被淹沒）
+  g.gain.value = Math.min(0.9, 1 / (1 + dist / 9));
   const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = Math.max(900, 16000 / (1 + dist / 25));
   const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-  if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(lp).connect(p).connect(master); p.connect(verb); }
-  else { g.connect(lp).connect(master); lp.connect(verb); }
+  const out = layerNode(layer);
+  if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(lp).connect(p).connect(out); p.connect(verb); }
+  else { g.connect(lp).connect(out); lp.connect(verb); }
   return { node: g, t0: ctx.currentTime + delay + 0.005 };
 }
 
 // 给其他模块（序章的环境声）用同一个音频上下文 / 总线 / 混响
 export function audioCore() {
   if (!ensure()) return null;
-  return { ctx, master, verb, noiseBuf };
+  return { ctx, master, verb, noiseBuf, layers: { weapon: layerNode('weapon'), impact: layerNode('impact'), world: layerNode('world') }, setSfxVolume, setSfxLayerVolume, getSfxVolumes };
 }
 
 export const sfx = {
   // 手枪枪声
   gunshot(dist = 10, pan = 0) {
     if (!ensure()) return;
-    const { node, t0 } = bus(dist, pan);
+    const { node, t0 } = bus(dist, pan, 'weapon');
     noise(t0, 0.09, { type: 'highpass', f0: 2500, f1: 1200, q: 0.5, gain: 1.6, decay: 0.05, dest: node });     // 爆裂
     noise(t0, 0.35, { type: 'lowpass', f0: 5200, f1: 300, q: 0.9, gain: 1.4, attack: 0.0015, decay: 0.28, dest: node }); // 主体
     tone(t0, 160, 42, 0.18, 1.1, 'sine', node);                                                              // 胸口的冲击
@@ -105,7 +124,7 @@ export const sfx = {
   // 子弹从身边飞过：超音速的“啪”+ 一点点呼啸
   crack(pan = 0) {
     if (!ensure()) return;
-    const { node, t0 } = bus(0.5, pan);
+    const { node, t0 } = bus(0.5, pan, 'weapon');
     noise(t0, 0.03, { type: 'highpass', f0: 4500, f1: 3000, q: 0.6, gain: 1.2, decay: 0.018, dest: node });
     noise(t0 + 0.01, 0.18, { type: 'bandpass', f0: 2400, f1: 900, q: 6, gain: 0.25, attack: 0.01, decay: 0.15, dest: node });
   },
@@ -142,20 +161,20 @@ export const sfx = {
   voidIn() {
     if (!ensure()) return;
     const t0 = ctx.currentTime + 0.01;
-    noise(t0, 0.9, { type: 'lowpass', f0: 2400, f1: 120, q: 1.5, gain: 0.5, attack: 0.25, decay: 0.6 });
-    tone(t0, 180, 46, 1.1, 0.35, 'sine');
-    tone(t0 + 0.55, 1400, 520, 0.18, 0.12, 'sine');
+    noise(t0, 0.9, { type: 'lowpass', f0: 2400, f1: 120, q: 1.5, gain: 0.5, attack: 0.25, decay: 0.6, dest: layerNode('world') });
+    tone(t0, 180, 46, 1.1, 0.35, 'sine', layerNode('world'));
+    tone(t0 + 0.55, 1400, 520, 0.18, 0.12, 'sine', layerNode('world'));
   },
   voidOut() {
     if (!ensure()) return;
     const t0 = ctx.currentTime + 0.01;
-    noise(t0, 0.7, { type: 'bandpass', f0: 200, f1: 2600, q: 0.9, gain: 0.45, attack: 0.3, decay: 0.35 });
-    tone(t0, 60, 170, 0.6, 0.25, 'sine');
+    noise(t0, 0.7, { type: 'bandpass', f0: 200, f1: 2600, q: 0.9, gain: 0.45, attack: 0.3, decay: 0.35, dest: layerNode('world') });
+    tone(t0, 60, 170, 0.6, 0.25, 'sine', layerNode('world'));
   },
   // 换弹匣
   reload(dist = 10) {
     if (!ensure()) return;
-    const { node, t0 } = bus(dist);
+    const { node, t0 } = bus(dist, 0, 'weapon');
     noise(t0, 0.05, { type: 'bandpass', f0: 2200, f1: 1800, q: 3, gain: 0.4, decay: 0.04, dest: node });
     noise(t0 + 0.9, 0.05, { type: 'bandpass', f0: 1800, f1: 1500, q: 3, gain: 0.5, decay: 0.04, dest: node });
     noise(t0 + 1.4, 0.06, { type: 'bandpass', f0: 2600, f1: 2000, q: 3, gain: 0.6, decay: 0.05, dest: node });

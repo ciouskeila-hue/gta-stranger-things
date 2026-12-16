@@ -20,20 +20,49 @@ import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from './vendor/addons/utils/SkeletonUtils.js';
 import * as physics from './physics.js';
 import { createForestAtmosphere } from './forest-atmosphere.js';
-import { createDaySky, createGroundCoverage, createGroundMaterial } from './forest-environment.js';
-import { createForestGroundCover } from './forest-ground-cover.js';
+import { R15_ON, R15U, R15T, R15_TREE_STATS, hookR15Trees, applyR15TreeEmissive, hookR15Crowd, r15CrowdLife } from './r15-look.js';   // R15 (brief_r15)
+import { R16_ON, R16U, R16_DBG } from './r16-look.js';   // R16 (brief_r16): ?r16=0 / hkR16(0) = R15b; R16 only acts while R15 is on
+import { R17_ON, R17U, createR17Canopy, setR17Face, r17FaceTable } from './r17-look.js';   // R17 (brief_r17): ?r17=0 / hkR17(0) = R16; R17 only acts while R15 + R16 are on
+import { R18_ON, R18U, installR18 } from './r18-grime.js';   // R18 (brief_r18): ?r18=0 / hkR18(0) = R17; R18 only acts while R15 + R16 + R17 are on
+import { R20_ON, R20U, installR20 } from './r20-ue.js';   // R20 (brief_r20): UE5/6 realism approx; ?r20=0 / hkR20(0) = R19 look
+import { R21_ON, R21U, installR21 } from './r21-ref.js';   // R21 (brief_r21): reference-photo approach; ?r21=0 / hkR21(0) = R20 look
+import { R22_ON, R22U, R22_FILES, buildR22Kit, installR22 } from './r22-trees.js';   // R22 (brief_r22): procedural broadleaf trees; ?r22=0 / hkR22(0) = R21 look
+import { R23_ON, R23U, installR23 } from './r23-look.js';   // R23 (brief_r23): denser leaves / wall grime / leafy shrubs / no black spikes; ?r23=0 / hkR23(0) = R22 look
+import { R24_ON, R24U, R24_MASK, installR24 } from './r24-look.js';   // R24 (brief_r24): crown sun-side lift / near card fade / landmark wall grime / shrub+grass+litter shapes; ?r24=0 / hkR24(0) = R23 look
+import { R26_ON, R26U, R26K, R26_LEAFMASK, installR26 } from './r26-look.js';   // R26 (brief_r26): near foliage cluster cull 6-18 m (1.8 m cells) / visible wall rain runs + splash / deep-green shrubs + grass, dark stones + litter / asphalt white-blotch cap; ?r26=0 / hkR26(0) = R25 look
+import { R27_ON, R27U, R27K, installR27 } from './r27-look.js';   // R27 (brief_r27): scatter off the carriageway + shadowed / deep-green short grass / near-tree refill 5-10 m; ?r27=0 / hkR27(0) = R26 look
+import { R28_ON, R28U, R28K, R28KP, installR28 } from './r28-look.js';   // R28 (brief_r28): composite ground fleck suppression + highlight shoulder / asphalt fleck low-pass / bent deep-green grass / dark small stones; ?r28=0 / hkR28(0) = R27 look
+import { R29_ON, R29U, R29K, R29KP, installR29, hookGround29 } from './r29-look.js';   // R29 (brief_r29): ground grade curve (local-mean bright compression / softer contrast / toe lift / shoulder) + asphalt HF / thin bent grass + pale lawn layers / weathered siding; ?r29=0 / hkR29(0) = R28 look
+import { R30_ON, R30U, R30K, R30KP, installR30, hookGround30 } from './r30-look.js';   // R30 (brief_r30): road de-blue + grain / lawn base colour (pale root cause) / softer pale knee + fewer dark blotches / lighter tufts; ?r30=0 / hkR30(0) = R29 look
+import { R31_ON, R31U, R31K, R31KP, R31DBG, installR31 } from './r31-look.js';   // R31 (brief_r31): road lift back half + grain contrast down + composite speck on de-blue class / composite lit-lawn pale shoulder; ?r31=0 / hkR31(0) = R30 look
+import { R33_ON, R33U, R33K, R33_POST_UNIFORMS, installR33 } from './r33-look.js';
+import { R34_ON, R34U, R34K, installR34 } from './r34-look.js';
+import { R35_ON, R35U, R35K, installR35 } from './r35-look.js';
+import { R36_ON, R36U, R36K, installR36 } from './r36-look.js';
+import { R37_ON, R37U, R37K, installR37 } from './r37-look.js';
+import { R38_ON, R38U, R38K, installR38 } from './r38-look.js';
+import { R39_ON, R39U, R39K, installR39 } from './r39-look.js';
+import { R40_ON, R40U, R40K, installR40 } from './r40-look.js';
+import { R41_ON, R41U, R41K, installR41 } from './r41-look.js';
+import { R42_ON, R42U, R42K, installR42 } from './r42-look.js';
+import { R25_ON, R25U, R25K, installR25 } from './r25-look.js';   // R25 (brief_r25): crown lift + no horizon silhouette / 2-8 m near fade / wall grime x2-3 / shrub + grass + litter colour + shape; ?r25=0 / hkR25(0) = R24 look
+import { addCanopyLighting, createDaySky, createGroundCoverage, createGroundMaterial } from './forest-environment.js';
+import { createForestGroundCover, createLawnTufts } from './forest-ground-cover.js';
 import { createForestTerrain } from './forest-terrain.js';
 import { createWoodland } from './forest-trees.js';
 import { buildRoads } from './forest-roads.js';
 import * as HMAP from './hawkins-map.js';
 import { buildHawkins, makeHawkinsArt, alignCheck as hawkinsAlignCheck } from './hawkins-world.js';
+import { createOutdoorRT, pickRtTier } from './outdoor-rt.js';
 import { createLooseObjects } from './tk-objects.js';
 import { warmShaders } from './shader-warm.js';
 import { LEVELS, CHAIN, hasLevel } from './level-registry.js';
 import { attachNancyWind, updateNancyWind } from './nancy-wind.js';
 import { loadHeroMotions, createHeroMotion, HERO_ACTIONS, setMotionCamera, setMotionAttention } from './hero-motion.js';
 import { createRagdoll } from './ragdoll.js';
+import { CombatArena, FIGHTERS, startDuel } from './combat.js';
 import { makeFace } from './face-life.js';
+import { makeMouth } from './lipsync.js';
 import { spawnDebris, updateDebris, debrisCount, spawnProp } from './debris.js';
 import { sfx } from './sfx.js';
 import { initGunFx, makePistol, muzzleFlash, tracer, decal, updateGunFx, gunFxStats } from './gunfx.js';
@@ -49,11 +78,16 @@ import {
   computePoseAxes, setBoneDelta, addBoneDelta,
 } from './face.js';
 import { attachEyes, updateEyes, lookAt } from './eyes.js';
+import { playVoice, stopVoice, preloadVoice } from './voice-over.js';
 
 // ?legacy=1 keeps the old APK-tile overworld (assets/world/world3d.json) for
 // comparison; otherwise the town is generated from hawkins-map.js, and every
 // mission waypoint / hero home is moved onto that layout's real places.
 const LEGACY_WORLD = new URLSearchParams(location.search).get('legacy') === '1';
+// R4: ?terrain=0 keeps the old flat town (A/B + rollback); ?hills=0 drops the horizon hills
+const TERRAIN_R4 = new URLSearchParams(location.search).get('terrain') !== '0';
+const HILLS_R4 = TERRAIN_R4 && new URLSearchParams(location.search).get('hills') !== '0';
+const LAWN_TUFTS = new URLSearchParams(location.search).get('tufts') !== '0';   // R11: ?tufts=0 drops the lawn grass tufts (A/B)
 let hk = null;                   // hawkins-world.js result (roads, props, landmarks, map art)
 if (!LEGACY_WORLD) HMAP.remapMissions(MISSIONS, HEROES);
 
@@ -68,7 +102,8 @@ const FP_FOV = 72, FP_NEAR = 0.03;
 const PITCH_TP = [-0.9, 0.6], PITCH_FP = [-1.5, 1.25];
 
 const app = document.getElementById('app');
-const coarsePointer = matchMedia('(pointer: coarse)').matches;
+// R12: ?mobile=1 = phone render path on a desktop browser (texture caps, tuft ring, shadow size, rt tier) for the capture probe
+const coarsePointer = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).get('mobile') === '1';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -81,23 +116,102 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 app.appendChild(renderer.domElement);
 const atmosphere = createForestAtmosphere(renderer);
+if (atmosphere.r15) atmosphere.r15.hkR15 = R15U;   // R15: grade + crease AO share the one gate (before the first compile)
+if (atmosphere.r15) atmosphere.r15.hkR16 = R16U;   // R16: near-field crease AO off faces
+if (R28_ON && atmosphere.r28) atmosphere.r28(R28KP.post);   // R28: composite R28_POST define + hkR28 (before the first compile; ?r28=0 = R27 composite)
+if (R29_ON && atmosphere.r29) atmosphere.r29(R29KP.grade);   // R29: composite R29_POST define + hkR29 (before the first compile; ?r29=0 = R28 composite)
+if (R30_ON && atmosphere.r30) atmosphere.r30(R30KP.deblue, R30KP.lawn);   // R30: composite R30_POST define + hkR30 (deblue) / hkR30L (lawn) (before the first compile; ?r30=0 = R29 composite)
+if (R31_ON && atmosphere.r31) atmosphere.r31(R31KP.speck, R31KP.pale, R31DBG);   // R31: composite R31_POST define + hkR31S (speck) / hkR31P (pale) / hkR31Dbg (before the first compile; ?r31=0 = R30 composite)
+if (R33_ON && atmosphere.r33) atmosphere.r33(R33_POST_UNIFORMS);
+const R16_STATE = { want: R16_ON };
+R16U.value = R16_STATE.want && R15_ON ? 1 : 0;   // R16 edits R15 layers: ?r15=0 stays the R14b look whatever ?r16 says
+const R17_STATE = { want: R17_ON };
+R17U.value = R17_STATE.want && R16U.value > 0.5 ? 1 : 0;   // R17 edits R16 layers: needs R15 + R16
+const R18_STATE = { want: R18_ON };
+R18U.value = R18_STATE.want && R17U.value > 0.5 ? 1 : 0;   // R18 edits R17 layers: needs R15 + R16 + R17
 
 const scene = new THREE.Scene();
-// 白天：1983 年 11 月初的下午三点多 —— 太阳低（32°），暖黄，影子长；天空偏冷的蓝灰，远处有一层薄薄的秋雾
-const DAY = { sky: 0xa8b5b8, fog: 0x9aa8ab, amb: 1.32, sun: 0xffdfb0 };
+// 十一月午後的暖日光、冷天光與地平線薄霧。
+// R13 white band (root cause, combat_overhaul/outdoor_aaa/band_model_r13.mjs + band_profile_r13.mjs): the strip between the
+// house row and the treeline measured L~161 (after_r12_00 rows 140-162 / 360, pale px 144,164,175). The three things
+// that end on the fog colour at the horizon - sky at elevation 0 (= fog), FogExp2 lawns past ~300 m, the fog:false hills
+// foot (75 % fog) - all model to L 160-166 through the composite / ACES chain, while the R10-R12 far-woods foot (L~118),
+// hills ridge (~126) and the visible low sky (~120-135) had been pulled darker: the fog colour itself was the brightest
+// value at the horizon. Fix (fog stays on, same density): scene fog = a darker ground haze (L~130 modelled), the sky keeps
+// the pale R12 colour from ~2 deg up and feathers into the haze at the horizon line, the composite far mist follows the
+// haze, far woods keep their R12 tint reference; inside the woods (woodlandMist) the fog / mist ease back to R12.
+// ?band=0 (or window.hkBand(0) live) = R12 horizon for the A/B shot.
+const BAND_R13 = new URLSearchParams(location.search).get('band') !== '0';
+// R14: ?hills14=0 = R13 hill colours (window.hkHills14 live), ?npc14=0 = no crowd exposure shoulder (window.hkNpc14 live),
+// ?iso=id | red:<layers> | hide:<layers> = layer isolation at boot (window.hkIso live, see hkIso below)
+const R14Q = new URLSearchParams(location.search);
+const HILLS_R14 = R14Q.get('hills14') !== '0', NPC_R14 = R14Q.get('npc14') !== '0', ISO_Q = R14Q.get('iso');
+// declared at module top so frame() / bindScanned can never meet them in the TDZ during the async world build
+const HK_CROWD_CAP = { value: NPC_R14 ? 1 : 0 };   // R14 crowd exposure shoulder, one shared uniform
+// R14b: ?npc14b=0 = R14 crowd (window.hkNpc14b live: shoulder knee 0.20 -> 0.12 + SCAN_TAME b14 white-cloth multiply),
+// ?sky14b=0 = R14 sky (window.hkSky14b live: horizon tint / climb rate, see SKY14B)
+const NPC_R14B = R14Q.get('npc14b') !== '0', SKY_R14B = R14Q.get('sky14b') !== '0';
+const HK_CROWD_14B = { value: NPC_R14B ? 1 : 0 };
+const ISO_COL = { sky: 0x0000ff, hills: 0xff0000, woods: 0x00ff00, trees: 0x006000, ground: 0xffff00, skirt: 0xff8000, houses: 0xff00ff, crowd: 0x00ffff, other: 0x808080 };
+const ISO = { mode: 'off', saved: new Map(), hidden: [], sky: null, fog: null, fogOff: false, raw: false, mats: new Map(), urlDone: false };
+const SKY_HOR_R12 = 0x7c9fbf, GROUND_HAZE_R13 = 0x5e7d90;
+const DAY = {
+  sky: 0x89b3d5, fog: BAND_R13 ? GROUND_HAZE_R13 : SKY_HOR_R12, skyHor: SKY_HOR_R12, fogDensity: 0.0041, forestFogDensity: 0.0060,   // R10: fog 0x82a6c2 / 0.0047 -> bluer, thinner; R13: fog = ground haze, skyHor = R12 fog
+  skyLight: 0xc5ddf4, bounce: 0x827461, amb: 1.76,
+  sun: 0xffe0ba, sunIntensity: 3.35, fill: 0xb9cce2, fillIntensity: 1.18, exposure: 0.97,
+};
 const UD  = { sky: 0x1a0509, fog: 0x24070c, amb: 0.42, sun: 0xff3b32 };
 const DAY_SUN = new THREE.Vector3(-46, 34, -44).normalize();
 const NIGHT_SUN = new THREE.Vector3(0.42, 0.80, 0.43).normalize();
-const daySky = createDaySky(DAY_SUN);
+// R15 (brief_r15 #1, "noon flat light"): a low November-afternoon sun. Elevation 28 deg -> 19 deg (shadows ~1.6x longer,
+// raking light across lawns / siding / bark), azimuth swung ~8 deg so the street camera gets side light, warmer sun,
+// less flat hemisphere fill (amb 1.76 -> 1.32, cooler sky colour) and a weaker day fill, exposure 0.97 -> 1.0 (the
+// composite grade's S-curve sits on top). DAY_SUN is shared by reference (sky sun glow, trackSun, groundSlope), so the
+// switch is DAY_SUN.copy + DAY fields + applyPalette(DAY). ?r15=0 never touches any of it (R14b values).
+// R15b (brief_r15b, compare_r15 too dark: street meanL 77 -> 61, NPC 72 -> 45): amb 1.32 -> 1.5, fill 0.78 -> 0.96,
+// exposure 1.0 -> 1.08; sun (19 deg, warm, long shadows) unchanged.
+const R14_LIGHT = { sun: DAY_SUN.clone(), sunCol: DAY.sun, sunI: DAY.sunIntensity, skyLight: DAY.skyLight, bounce: DAY.bounce, amb: DAY.amb, fill: DAY.fill, fillI: DAY.fillIntensity, exposure: DAY.exposure };
+const R15_LIGHT = { sun: new THREE.Vector3(-50, 21, -36).normalize(), sunCol: 0xffcb92, sunI: 3.75, skyLight: 0xb2c9e4, bounce: 0x7a684e, amb: 1.5, fill: 0xa9bfd9, fillI: 0.96, exposure: 1.08 };
+function setR15Light(on) {
+  const L = on ? R15_LIGHT : R14_LIGHT;
+  DAY_SUN.copy(L.sun);
+  Object.assign(DAY, { sun: L.sunCol, sunIntensity: L.sunI, skyLight: L.skyLight, bounce: L.bounce, amb: L.amb, fill: L.fill, fillIntensity: L.fillI, exposure: L.exposure });
+}
+if (R15_ON) setR15Light(true);
+const canopyDaylight = { value: 1 };
+const daySky = createDaySky(DAY_SUN, DAY.skyHor);   // R5: horizon = fog colour, no bright seam band where fogged ground meets sky
 scene.add(daySky);
+// R3: the sky's horizon colour is the fog colour, so fogged ground / far woods meet the sky without a pale seam
+// R13: the seam-free meeting now happens in the ground haze at the horizon line (horizonHaze = DAY.fog), the pale R12
+// horizon colour starts ~2 deg up (hazeBand 0.035 of ray.y)
+daySky.material.uniforms.horizon.value.setHex(DAY.skyHor);
+daySky.material.uniforms.horizonHaze.value.setHex(DAY.fog);
+daySky.material.uniforms.hazeBand.value = BAND_R13 ? 0.035 : 0;
+// R14b (white band, street shot). hkIso census + a sky-mask pale census of the R14 street frame: 89 % of the band's pale
+// (> L150) pixels are SKY seen over / between the street trees at ray.y ~0.04-0.13, where the R12 horizon colour (#7c9fbf,
+// climb k 4.3) peaks at L 150-160 after ACES + grade (offline model of sky -> ACES 0.97 -> grade = measured +-3 L).
+// Not the mist: on the street woodlandMist = 0 -> composite amount 0, the mist / scatter branch never runs (R14 hide:post
+// 32 -> 2 % = ACES + grade off, not mist off). Fix: deeper horizon tint + faster climb to midSky (k 5.5): the ray.y
+// 0.02-0.13 glow drops ~L 150-160 -> 141-147 (model); ray.y 0 (R13 ground-haze seam) and the zenith unchanged; scene fog,
+// DAY.fog / DAY.skyHor (woodland fog lerp, hkBand) untouched, so the haze stays.
+const SKY14B = { on: SKY_R14B, hor: 0x7194b6, k: 5.5 };
+function applySky14b(on) {
+  SKY14B.on = on;
+  const U = daySky.material.uniforms;
+  U.horizon.value.setHex(on ? SKY14B.hor : DAY.skyHor);
+  if (U.elevK) U.elevK.value = on ? SKY14B.k : 4.3;
+  return { sky14b: on ? 1 : 0, horizon: '#' + U.horizon.value.getHexString(), elevK: U.elevK ? U.elevK.value : null };
+}
+applySky14b(SKY14B.on);
+window.hkSky14b = v => applySky14b(v == null ? !SKY14B.on : !!+v);
 
 const camera = new THREE.PerspectiveCamera(TP_FOV, innerWidth / innerHeight, TP_NEAR, 1600);
-scene.fog = new THREE.FogExp2(DAY.fog, 0.0022);
+scene.fog = new THREE.FogExp2(DAY.fog, DAY.fogDensity);
 scene.background = new THREE.Color(DAY.sky);
 
-const hemi = new THREE.HemisphereLight(0xb9cbe0, 0x3a3222, DAY.amb);
+const hemi = new THREE.HemisphereLight(DAY.skyLight, DAY.bounce, DAY.amb);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(DAY.sun, 3.9);
+const sun = new THREE.DirectionalLight(DAY.sun, DAY.sunIntensity);
 sun.castShadow = true;
 const shadowSize = Math.min(coarsePointer ? 1536 : 2048, renderer.capabilities.maxTextureSize);
 sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -121,6 +235,10 @@ function trackSun() {
 const fill = new THREE.DirectionalLight(0x9dc0dd, 0.38);
 fill.position.set(-160, 120, -140);
 scene.add(fill);
+// R4 outdoor fake ray tracing (outdoor-rt.js): ?rt=0/1/2, window.hkRT.set(n) live
+const rtPick = pickRtTier(coarsePointer);
+const outdoorRT = createOutdoorRT({ renderer, scene, hemi, fill, sunDir: DAY_SUN, tier: rtPick.tier, auto: rtPick.auto });
+let rtArmed = false;   // R8b: rt shader variants start only after the page is ready (outdoorRT.activate)
 
 // ---------------------------------------------------------------- input
 const keys = Object.create(null);
@@ -190,6 +308,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') toggleNight();
   if (e.code === 'KeyM') { state.showMap = !state.showMap; mm.style.display = state.showMap ? '' : 'none'; }
   if (e.code === 'KeyJ' || e.code === 'KeyE') attackPress();
+  if (e.code === 'KeyX' && !state.void && !cine) meleeArena.dodge(actor?.combat, state.yaw + Math.PI);
+  if (e.code === 'KeyB' && DEV && !cine) spawnCombatDuel();
   if (e.code === 'KeyH') { player.hp = player.maxHp; player.hand = 0; updateHpBar(); updateHandHud(); log('恢复体力（手伤也包扎好了）'); }
 });
 addEventListener('mousedown', e => {
@@ -280,10 +400,200 @@ const statusEl = document.getElementById('status');
 const totalEl = document.getElementById('panels');
 
 let worldArt = null;
-let groundCover;
+let groundCover, lawnTufts = null, r17Canopy = null;   // R17: November twig / residual leaf layer
+let r18 = null, r18LawnAt = null;   // R18: grime / greener crowns / debris (r18-grime.js)
+let r20 = null;   // R20: UE approx (r20-ue.js)
+let r21 = null;   // R21: reference approach (r21-ref.js)
+let r22 = null;   // R22: procedural broadleaf trees (r22-trees.js)
+let r23 = null;   // R23: shrubs / scatter / floor swaps (r23-look.js); leaf + wall parts read R23U in r22-trees / r18-grime
+let r26 = null;   // R26: near foliage cull / wall rain runs / pale vegetation + stone chains / asphalt cap (r26-look.js); leaf + wall parts read R26K
+let r27 = null;   // R27: carriageway scatter / grass / near-tree refill / leaf-mask re-assert (r27-look.js); tree parts read R27K
+let r29 = null;   // R29: grade / asphalt / grass geometry + colour / pale / ground lawn layers / siding on top of R28 (r29-look.js)
+let r30 = null;   // R30: road grain + tint / pale / ground lawn / in-place grass tuft rebuild on top of R29 (r30-look.js); composite parts in forest-atmosphere
+let r31 = null;   // R31: road chain on top of R30 (r31-look.js); speck / pale parts in forest-atmosphere
+let r33 = null;
+let r34 = null;
+let r35 = null;
+let r36 = null;
+let r37 = null;
+let r38 = null;
+let r39 = null;
+let r40 = null;
+let r41 = null;
+let r42 = null;
+let r28 = null;   // R28: composite post / asphalt / grass / stone / pale on top of R27 (r28-look.js); every term x R28KP[part]
+let r25 = null;   // R25: stronger crown lift / 2-8 m near fade / wall grime x2-3 / deep-green shrubs + tufts, dark litter (r25-look.js)
+let r24 = null;   // R24: landmark facade grime + shrub / tuft / litter swaps (r24-look.js); leaf parts read R24U in r22-trees
 let terrain;
 let woodland;
 let forestTileAt;
+let distantHills = null;   // R4 horizon hills
+// R7 lawn slope shading (rewrite of the R5 hook that R6 had to disable). Chained after
+// createGroundMaterial (forest-environment.js untouched) and scaled by that shader's own
+// `lawn` mask (0 on forest floor / roads / paving / verges-on-paved-tiles).
+//   shade = clamp(1 + gain * k * dot(N.xz, S.xz), 0.88, 1.12)
+// N = geometric world normal from the vertex stage (normal attribute * mat3(modelMatrix)),
+// so neither the litter normal map nor FLAT_SHADED / vNormal view-space conversion is involved.
+// S.xz = unit horizontal sun azimuth (DAY_SUN points ground -> sun). dot(N.xz,S.xz) =
+// sin(slope) * cos(azimuth to sun): sun-facing slopes > 1, lee slopes < 1, and the gain scales
+// with slope by construction; flat lawn (N.xz = 0) is exactly 1.0. No height term (R5's
+// hollow darkening changed flat-ish colour; dropped).
+// Switches: ?slope=0 off (uniform 0, shader still built so it can be raised live),
+// ?slope=1 default, ?slope=2 double gain (verification), ?slope=off skips the injection
+// entirely (hard rollback). Live: window.__hkSlope = 0 | 1 | 2 (any 0..3).
+const SLOPE_GAIN = 0.45;   // 10 deg sun-facing (sin 0.17) -> +7.8 %, 15 deg -> +11.6 %; k=2 hits the 0.88/1.12 clamp at ~7.6 deg
+const SLOPE_Q = new URLSearchParams(location.search).get('slope');
+const SLOPE_HOOK = SLOPE_Q !== 'off';
+const SLOPE_USER = SLOPE_Q == null || SLOPE_Q === '' || !SLOPE_HOOK || !Number.isFinite(+SLOPE_Q) ? (SLOPE_HOOK ? 1 : 0) : Math.max(0, Math.min(3, +SLOPE_Q));
+// R8: grass colour by grade / height on the same hook (lawn mask only, forest floor untouched): banks >~9 deg
+// go dry straw, > ~14 deg and knoll crests show bare soil (noise-broken), hollows below -0.25 m go damp
+// dark green, crests > 0.9 m a touch brighter. ?r8tint=0 (or window.__hkTint = 0) turns just this off.
+const R8_TINT_Q = new URLSearchParams(location.search).get('r8tint');
+const groundSlope = {
+  user: SLOPE_USER, night: 0.35, hooked: false,
+  k: { value: SLOPE_USER }, gain: { value: SLOPE_GAIN },
+  tint: { value: R8_TINT_Q === '0' ? 0 : 1 },
+  sun: { value: new THREE.Vector3(DAY_SUN.x, 0, DAY_SUN.z).normalize() },
+  apply(day) {
+    const d = day ? DAY_SUN : NIGHT_SUN;
+    this.sun.value.set(d.x, 0, d.z).normalize();
+    this.k.value = this.user * (day ? 1 : this.night);
+  },
+};
+if (typeof window !== 'undefined') Object.defineProperty(window, '__hkSlope', {
+  configurable: true,
+  get: () => groundSlope.user,
+  set: v => { groundSlope.user = Math.max(0, Math.min(3, +v || 0)); groundSlope.apply(daySky.visible); },
+});
+if (typeof window !== 'undefined') Object.defineProperty(window, '__hkTint', {
+  configurable: true,
+  get: () => groundSlope.tint.value,
+  set: v => { groundSlope.tint.value = Math.max(0, Math.min(1.5, +v || 0)); },
+});
+function hookGroundSlope(m) {
+  if (!SLOPE_HOOK) return;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  if (typeof prev !== 'function' || !prev.toString().includes('lawn')) return;   // texture fallback: no lawn mask
+  m.onBeforeCompile = function (sh, r) {
+    prev.call(this, sh, r);
+    if (!sh.fragmentShader.includes('float lawn =') || !sh.fragmentShader.includes('#include <emissivemap_fragment>')
+        || !sh.vertexShader.includes('#include <beginnormal_vertex>')) return;   // anything unexpected: leave the ground stock
+    const r8 = sh.vertexShader.includes('#include <begin_vertex>');
+    sh.uniforms.uHkSlopeK = groundSlope.k; sh.uniforms.uHkSlopeGain = groundSlope.gain; sh.uniforms.uHkSun = groundSlope.sun; sh.uniforms.uHkTint = groundSlope.tint;
+    // R9: the grade / height weights of the R8 tint are computed per vertex (vHkT = steep, wet, high, soil-by-grade);
+    // the fragment keeps one value-noise octave (R8: two octaves, 8 hashes per lawn pixel, the biggest fragment in
+    // the game). Flat lawn (grade 0, -0.25 m < y < 0.9 m) is still exactly untouched.
+    const vT = r8 ? `
+  {
+    float hkGradeV = 1.0 - clamp(vHkSlopeN.y, 0.0, 1.0);   // 0.012 ~ 9 deg, 0.034 ~ 15 deg, 0.06 ~ 20 deg
+    float hkYV = vHkWP.y;
+    vHkT = vec4(smoothstep(0.012, 0.05, hkGradeV),
+      smoothstep(-0.25, -1.3, hkYV) * (1.0 - smoothstep(-2.5, -4.0, hkYV)),
+      smoothstep(0.9, 2.6, hkYV),
+      smoothstep(0.03, 0.075, hkGradeV));
+  }` : '';
+    sh.vertexShader = 'varying vec3 vHkSlopeN;\nvarying vec3 vHkWP;\n' + (r8 ? 'varying vec4 vHkT;\n' : '') + sh.vertexShader.replace('#include <beginnormal_vertex>',
+      '#include <beginnormal_vertex>\n  vHkSlopeN = normalize(mat3(modelMatrix) * objectNormal);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHkWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' + vT);
+    // R8 grass by grade / height (lawn mask only)
+    const tint = r8 ? `
+        float hkNz = hkR8Noise(vHkWP.xz * 0.8);                  // R9: one octave (R8: 0.45 x 0.6 + 1.7 x 0.4)
+        float hkSoil = clamp(vHkT.w * smoothstep(0.35, 0.75, hkNz)
+          + smoothstep(1.7, 2.6, vHkWP.y) * smoothstep(0.55, 0.85, hkNz), 0.0, 1.0);
+        vec3 hkC = diffuseColor.rgb;
+        hkC *= mix(vec3(1.0), vec3(1.16, 1.04, 0.66), vHkT.x * 0.7);
+        hkC *= mix(vec3(1.0), vec3(0.72, 0.88, 0.70), vHkT.y * 0.8);
+        hkC *= 1.0 + 0.09 * vHkT.z;
+        hkC = mix(hkC, vec3(0.20, 0.135, 0.085) * (0.8 + 0.4 * hkNz), hkSoil * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, hkC, hkL * uHkTint);` : '';
+    sh.fragmentShader = (r8 ? 'varying vec4 vHkT;\n' : '') + `uniform float uHkSlopeK;
+uniform float uHkSlopeGain;
+uniform vec3 uHkSun;
+uniform float uHkTint;
+varying vec3 vHkSlopeN;
+varying vec3 vHkWP;
+float hkR8Hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hkR8Noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hkR8Hash(i), hkR8Hash(i + vec2(1.0, 0.0)), f.x), mix(hkR8Hash(i + vec2(0.0, 1.0)), hkR8Hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `{
+        vec3 hkN = normalize(vHkSlopeN);
+        float hkFace = dot(hkN.xz, uHkSun.xz);
+        float hkShade = clamp(1.0 + uHkSlopeGain * uHkSlopeK * hkFace, 0.88, 1.12);
+        float hkL = clamp(lawn, 0.0, 1.0);${tint}
+        diffuseColor.rgb *= mix(1.0, hkShade, hkL);
+      }
+      #include <emissivemap_fragment>`);
+  };
+  m.customProgramCacheKey = function () { return prevKey.call(this) + '|hk-r9-slope'; };   // R9 cache bump (was hk-r8-slope)
+  m.needsUpdate = true;
+  groundSlope.hooked = true;
+}
+
+// R4 terrain: rings of hill silhouettes past the map edge so the horizon is not a
+// dead-flat line. Fog-free, in the horizon-haze colour, one draw call (R8: 3 rings, ~1540 tris
+// desktop, ~770 touch). Day only (applyPalette); ?hills=0 or ?terrain=0 leaves it out.
+function buildDistantHills() {
+  const segs = coarsePointer ? 128 : 256;
+  const hw = WORLD.worldW / 2, hd = WORLD.worldD / 2;
+  // R8: three ridgelines, all inside the 1600 m far plane from anywhere in town. R6 (16-42 / 30-75 m at
+  // 380 / 620 m pad) stayed under the street trees / treeline from spawn (~2-3 deg); these clear it
+  // (~5-12 deg from Maple St). Near ridge is a darker blue-green, far ones step toward the haze but stay
+  // darker than the fog so they read as land, not a white wall.
+  // R14 (white band, hills layer): the hills are fog:false MeshBasic, their colours only pass the composite ACES
+  // (three's ACESFilmic pre-scales by exposure / 0.6, mid values come out LIGHTER than the hex). Offline model
+  // (combat_overhaul/outdoor_aaa/band_tone_r14.mjs): near / mid / far ridge 0x55705f / 0x66838f / 0x7491a8 -> L 101 / 130 / 150,
+  // foot (75 % ground haze) -> L 117, while the far treeline in front sits at L 45-90; R13 never touched them (hkBand A/B
+  // only moves fog / mist / sky haze / hill foot, hence 111 vs 112). col14 = the same hues scaled in linear to land at
+  // L 78 / 92 / 104 (every ridge under the low sky, L >= 122, still stepping lighter with distance); the foot is 60 %
+  // ridge + 40 % ground haze (~L 97) instead of 25 / 75. Geometry / fog / sky unchanged.
+  const layers = [
+    { pad: 230, h0: 34, h1: 88, col: 0x55705f, col14: 0x465d4e, seed: 1.3, rough: 1.0 },   // R10: bluer value steps toward the sky,
+    { pad: 450, h0: 62, h1: 138, col: 0x66838f, col14: 0x506771, seed: 4.1, rough: 0.8 },  // far ridge no longer ~ the fog colour
+    { pad: 690, h0: 95, h1: 196, col: 0x7491a8, col14: 0x586f81, seed: 7.7, rough: 0.6 },
+  ];
+  const pos = [], col = [], idx = [], c = new THREE.Color(), ridgeCols = [];
+  const hillCol = (L, fogHex, foot, r14) => foot
+    ? (r14 ? c.setHex(fogHex).lerp(new THREE.Color(L.col14), 0.60) : c.setHex(fogHex).lerp(new THREE.Color(L.col), 0.25))
+    : c.setHex(r14 ? L.col14 : L.col);
+  for (const L of layers) {
+    const start = pos.length / 3;
+    for (let s = 0; s <= segs; s++) {
+      const a = s / segs * Math.PI * 2;
+      const x = Math.cos(a) * (hw + L.pad), z = Math.sin(a) * (hd + L.pad);
+      // R8: broad swells + ridged (1-|sin|) crests at co-prime harmonics (seamless around the ring): no straight runs
+      const broad = 0.5 + 0.5 * (0.6 * Math.sin(a * 3 + L.seed) + 0.4 * Math.sin(a * 5 + L.seed * 2.1));
+      const ridge = (1 - Math.abs(Math.sin(a * 8 + L.seed * 1.7))) ** 2 * 0.5 + (1 - Math.abs(Math.sin(a * 13 + L.seed * 2.9))) ** 2 * 0.3
+        + (1 - Math.abs(Math.sin(a * 29 + L.seed * 0.7))) ** 2 * 0.2;
+      const n = Math.min(1, 0.62 * broad + 0.38 * L.rough * ridge + 0.05 * Math.sin(a * 61 + L.seed));
+      pos.push(x, -8, z, x, L.h0 + (L.h1 - L.h0) * n, z);
+      hillCol(L, DAY.fog, true, HILLS_R14); col.push(c.r, c.g, c.b);   // R5: foot melts into the horizon haze (R10: 25 % ridge colour; R13: DAY.fog = ground haze; R14: 60 % ridge)
+      ridgeCols.push(L);
+      hillCol(L, DAY.fog, false, HILLS_R14); col.push(c.r, c.g, c.b);     // ridge reads as a darker aerial-perspective silhouette
+    }
+    for (let s = 0; s < segs; s++) { const i = start + s * 2; idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: true, side: THREE.DoubleSide }));
+  m.name = 'distant hills'; m.frustumCulled = false;
+  // R13: repaint the foot vertices (even index of each column) for a new haze colour (window.hkBand A/B)
+  // R14: foot + ridge (odd index) for the R13 / R14 palette too (window.hkHills14 A/B)
+  m.userData.r14 = HILLS_R14;
+  m.userData.paint = (fogHex, r14 = m.userData.r14) => {
+    m.userData.r14 = r14;
+    const C = g.attributes.color;
+    for (let i = 0; i < ridgeCols.length; i++) {
+      hillCol(ridgeCols[i], fogHex, true, r14); C.setXYZ(i * 2, c.r, c.g, c.b);
+      hillCol(ridgeCols[i], fogHex, false, r14); C.setXYZ(i * 2 + 1, c.r, c.g, c.b);
+    }
+    C.needsUpdate = true;
+  };
+  m.userData.paintFoot = fogHex => m.userData.paint(fogHex);
+  return m;
+}
 
 function surfaceY(x, z) {
   return terrain?.heightAt(x, z) ?? 0;
@@ -294,16 +604,113 @@ function nearFootprint(footprints, x, z, margin) {
     x + margin > box.minX && x - margin < box.maxX && z + margin > box.minZ && z - margin < box.maxZ);
 }
 
+// =========================================================================
+//  启动分两段（序章先行）
+//   core  ：渲染器 / 场景 / 相机（模块顶层已建）+ 序章演员的扫描和主角动作 → 马上能进序章
+//   world ：地面 / 建筑 / 植被 / NPC / 物理碰撞体（buildWorld）
+//  新游戏 / ?prologue=1 / ?act1= 只等 core，world 在后台建（buildWorldInBackground），建完 worldReady；
+//  其它路径（老存档、DEV、autostart=1）照旧：boot() 把世界整个建完才算就绪。
+//  window.__bootTiming：各节点距页面导航开始的毫秒数（截图脚本读）
+// =========================================================================
+const PROLOGUE_SCANS = ['eleven', 'brenner', 'carla', 'claudia', 'eric'];   // prologue.js 里 new Actor(...) 用到的
+window.__bootTiming = { coreMs: null, prologueMs: null, worldMs: null };
+function bootMark(label, key) {
+  if (window.__bootTiming[key] != null) return;
+  const ms = Math.round(performance.now());
+  window.__bootTiming[key] = ms;
+  console.log(`[boot] ${label} @ ${ms} ms`);
+}
+let worldReady = false, worldPromise = null, pendingHome = null, worldWaitEl = null, worldStatus = '';
+
 async function boot() {
-  statusEl.textContent = '读取霍金斯世界数据…';
+  loadStory();                      // 提前：要不要先进序章得看存档（原来在 loadScans 之后；只读 localStorage）
+  const qs = new URLSearchParams(location.search);
+  const direct = qs.get('act1') || qs.get('prologue') === '1';
+  willSkipWorld = !!direct || (!DEV && !story.done.has('m00') && story.done.size === 0 && qs.get('autostart') !== '1');
+  if (willSkipWorld) {
+    // core：只载序章演员（?act1= 直接进关卡要所有人，全载）；世界几何交给 buildWorldInBackground
+    statusEl.textContent = '载入真人角色…';
+    await loadScans(qs.get('act1') ? null : PROLOGUE_SCANS);
+    statusEl.textContent = '就绪 — 点击开始';
+    return;
+  }
+  await buildWorld(false);
+  onWorldReady(false);
+}
+
+function setDefaultMarker() {
+  const nc = nextMission(story.done);
+  if (nc && !story.marker) {
+    story.marker = { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id };
+    refreshObjective();
+  }
+}
+
+function onWorldReady(bg) {
+  worldReady = true;
+  bootMark('worldReady', 'worldMs');
+  if (!bg) return;                  // 前台路径：boot().then 照旧接着跑
+  // 后台建完：补跑 boot().then 里跟世界有关的那部分（worldPromise 只建一次，这里也只跑一次）
+  refreshObjective();
+  setDefaultMarker();
+  showWorldWait(false);
+  log('霍金斯世界已在后台建好');
+}
+
+function buildWorldInBackground() {
+  if (!worldPromise) {
+    // 让序章先出两帧（建场景 / 编着色器）再开始抢主线程
+    worldPromise = new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 200))))
+      .then(() => buildWorld(true))
+      .then(() => onWorldReady(true))
+      .catch(err => {
+        console.error(err);
+        log('霍金斯载入失败: ' + err.message, 'err');
+        worldStatus = '载入失败: ' + err.message;
+        showWorldWait(true);
+      });
+  }
+  return worldPromise;
+}
+
+function whenWorld(fn) {
+  if (worldReady) return fn();
+  buildWorldInBackground().then(() => { if (worldReady) fn(); });
+}
+
+// 退出序章 / 关卡回霍金斯时世界还没建完：黑场 + 载入提示盖住空场景，建完自动撤掉（frame() 里每帧调）
+function showWorldWait(on) {
+  if (on && !worldWaitEl) {
+    worldWaitEl = document.createElement('div');
+    worldWaitEl.id = 'worldWait';
+    Object.assign(worldWaitEl.style, {
+      position: 'fixed', inset: '0', zIndex: '9000', display: 'none', alignItems: 'center', justifyContent: 'center',
+      background: '#000', color: '#cfd6d0', font: '15px/1.5 system-ui, sans-serif', letterSpacing: '.08em', pointerEvents: 'none',
+    });
+    document.body.appendChild(worldWaitEl);
+  }
+  if (!worldWaitEl) return;
+  const disp = on ? 'flex' : 'none';
+  if (worldWaitEl.style.display !== disp) worldWaitEl.style.display = disp;
+  const t = '霍金斯载入中…' + (worldStatus ? ' · ' + worldStatus : '');
+  if (on && worldWaitEl.textContent !== t) worldWaitEl.textContent = t;
+}
+
+// bg = true：后台建（序章 / 关卡正在跑）。进度写到载入提示而不是开始界面，重活之间让出主线程
+async function buildWorld(bg) {
+  const setStatus = t => { if (bg) worldStatus = t; else statusEl.textContent = t; };
+  const breathe = () => (bg ? new Promise(r => setTimeout(r, 0)) : null);
+  const scansP = bg ? loadScans() : null;   // 后台：剩下的人物和世界几何并行下载（第一幕要用）
+  setStatus('读取霍金斯世界数据…');
   const data = LEGACY_WORLD
     ? await fetch('./assets/world/world3d.json').then(r => r.json())
     : HMAP.generateWorldData();
+  if (!LEGACY_WORLD && TERRAIN_R4) data.townHeight = HMAP.makeTownRelief();   // R4 lawn swells / ditches / forest banks
   Object.assign(WORLD, {
     tileM: data.tileM, cols: data.cols, rows: data.rows,
     worldW: data.worldW, worldD: data.worldD,
   });
-  statusEl.textContent = '载入地面贴图…';
+  setStatus('载入地面贴图…');
 
   // The stitched artwork locates the roads, water and terrain on the map.
   // The ground uses a de-redded copy (hawkins_ground.png): the 2D map paints
@@ -322,11 +729,19 @@ async function boot() {
   const cover = createGroundCoverage(data);
   forestTileAt = (x, z) => cover.sampleCover(x, z) && !nearFootprint(buildings, x, z, 1.2);
   terrain = createForestTerrain(data, cover);
+  if (terrain.relief) log(`地形 R4：起伏 ${terrain.relief.min}..${terrain.relief.max} m · ${terrain.relief.vertices}/${terrain.relief.of} 顶点`);
   const groundMat = await createGroundMaterial(renderer, worldArt, data, cover, coarsePointer);
+  // R7: slope shading back on (rewritten, world normal from the vertex stage; ?slope=off skips it)
+  hookGroundSlope(groundMat);
+  if (R29_ON) hookGround29(groundMat);   // R29: lawn leaf / straw / stroke / grit layers + lawn normal map x hkR29 (?r29=0: not hooked)
+  if (R30_ON) hookGround30(groundMat);   // R30: leaf drift / single leaf mid olive-brown + tuft self-shadow 0.85 -> 0.50 x hkR30 (after R29's hook; ?r30=0: not hooked)
+  // R7: rt shade sky-fill on the ground, weighted (1 - forest): lawn + paving only, forest floor untouched
+  if (typeof groundMat.onBeforeCompile === 'function' && groundMat.onBeforeCompile.toString().includes('forest')) outdoorRT.hookShade(groundMat, 'forest');
   const ground = new THREE.Mesh(terrain.geometry, groundMat);
   ground.name = 'Hawkins ground';
   ground.receiveShadow = true;
   scene.add(ground);
+  await breathe();
 
   groundCover = createForestGroundCover({
     sampleCover: forestTileAt,
@@ -336,23 +751,42 @@ async function boot() {
     coarse: coarsePointer,
   });
   scene.add(groundCover.group);
+  await breathe();
+  // R11: instanced grass tufts on the town lawns only (hawkins-map lawn mask; 2 draw calls, ring around the camera)
+  if (!LEGACY_WORLD && LAWN_TUFTS) {
+    const lawnMask = HMAP.makeLawnMask(1);
+    r18LawnAt = lawnMask.at;   // R18 debris: lawn-edge cells
+    lawnTufts = createLawnTufts({ lawnAt: lawnMask.at, surfaceY, coarse: coarsePointer,
+      // R15: denser / wider ring, wind, leaf litter under the street trees, foundation shrubs (lists fill later)
+      r15: { U: R15U, T: R15T, on: () => R15U.value > 0.5, trees: () => treeSpots, buildings: () => buildings },
+      r16: { U: R16U, on: () => R16U.value > 0.5 },   // R16: wide bent bright-tipped blades, clumped tussocks
+      r17: { U: R17U, on: () => R17U.value > 0.5 } });   // R17: dense inner ring, 12-blade clump tufts with straw blades
+    lawnTufts.stats.maskOpenM2 = lawnMask.open;
+    scene.add(lawnTufts.group);
+    if (typeof window !== 'undefined') window.__lawnTufts = lawnTufts;
+    log(`草坪草叢 R12：遮罩 ${lawnMask.open} m² · 半徑 ${lawnTufts.stats.radius} m · 間距 ${lawnTufts.stats.spacing} m · 2 draw calls`);
+    if (terrain && terrain.slopeLimit) log(`地形坡度上限 R12：${JSON.stringify(terrain.slopeLimit)}`);
+  }
 
   // a skirt so the horizon does not show the void past the map edge
   const skirtMat = new THREE.MeshStandardMaterial({ color: 0x8e9c94, roughness: 1 });
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(WORLD.worldW + 4000, WORLD.worldD + 4000), skirtMat);
   skirt.rotation.x = -Math.PI / 2;
   skirt.position.y = -0.6;
+  skirt.name = 'skirt';   // R14 iso layer
   scene.add(skirt);
+  if (!LEGACY_WORLD && HILLS_R4) { distantHills = buildDistantHills(); distantHills.visible = daySky.visible; scene.add(distantHills); }
 
-  statusEl.textContent = `生成 ${data.buildings.length} 栋建筑…`;
+  setStatus(`生成 ${data.buildings.length} 栋建筑…`);
   // City roads as geometry (asphalt + centre dashes + curbs). This only
   // adds meshes on top of the road tiles; the forest ground is untouched.
   buildCity(data);
+  await breathe();
   if (LEGACY_WORLD) buildRoads(scene, data);
   else {
     // roads, sidewalks, lots, props, landmark stand-ins / GLBs, far woods
     hk = buildHawkins(scene, { renderer, surfaceY, coarse: coarsePointer, wallSurface, roofSurface, buildingRoot, art: hkArt });
-    statusEl.textContent = '载入霍金斯地标模型…';
+    setStatus('载入霍金斯地标模型…');
     await hk.ready;              // landmark GLBs (assets/town/manifest.json) decide their own colliders
     for (const c of hk.colliders) {
       const rec = { minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, h: c.h, y: c.y || surfaceY((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2) };
@@ -360,12 +794,17 @@ async function boot() {
       addToGrid(rec);
     }
     if (mapc.width / mapc.height !== WORLD.worldW / WORLD.worldD) { mapc.width = 1100; mapc.height = Math.round(1100 * WORLD.worldD / WORLD.worldW); }
+    outdoorRT.attach(hk.root, hk.materials);   // R4: wet roads, water, env on cars / glass, foot AO; R7b: shade on GLB facades only
+    outdoorRT.attach(buildingRoot, null, { shade: 'building' });   // R7: merged house walls / roofs get the shade sky-fill
+    // R7b: parked Tripo cars stream in after boot; hook them when they land (info().vehicles.state)
+    if (hk.vehiclesReady) outdoorRT.trackVehicles(hk.vehiclesReady.then(() => outdoorRT.attach(hk.root, hk.materials))).catch(e => console.warn('rt vehicles', e));
     log(`霍金斯布局：${HMAP.info().houses} 栋住宅 · ${HMAP.info().landmarks} 处地标 · ${hk.colliders.length} 个碰撞体`);
   }
   // No water surface: every non-road tile is grass, so the lake quads that
   // used to sit on the ground are gone (buildWater removed).
   buildProps(data);
   buildLoose(data);
+  await breathe();
   const solidFootprints = buildings.concat(propBoxes, looseFoot);
   woodland = createWoodland(scene, data, {
     coarse: coarsePointer,
@@ -373,25 +812,126 @@ async function boot() {
     surfaceY,
     blocked: (x, z, margin) => nearFootprint(solidFootprints, x, z, margin),
     nearBuilding: (x, z, margin) => nearFootprint(buildings, x, z, margin),
+    r16: () => R16U.value > 0.5,   // R16: fuller far leaf-card LODs
+    r17: () => R17U.value > 0.5,   // R17: smaller, more far leaf cards (no hanging curtain)
+    r22: () => !!r22 && R22U.value > 0.5, r22Files: R22_FILES,   // R22: GLB oak/elm crowns hidden while the procedural trees are on
   });
   treeSpots = woodland.trunks;
   for (const { x, z, radius } of treeSpots) {
     addToGrid({ minX: x - radius, maxX: x + radius, minZ: z - radius, maxZ: z + radius, h: 3 });
   }
 
+  await breathe();
   spawnPlayer(data);
-  statusEl.textContent = '载入真人角色…';
-  await Promise.all([loadScans(), woodland.ready]);
+  setStatus('载入真人角色…');
+  await Promise.all([scansP || loadScans(), woodland.ready]);
+  addCanopyLighting(scene.getObjectByName('Hawkins woodland'), canopyDaylight);
+  addCanopyLighting(hk?.root.getObjectByName('far woods'), canopyDaylight, true);
+  hookR15Trees(scene.getObjectByName('Hawkins woodland'));   // R15: crown depth / clumps / wind / bark (gate R15U)
+  r17Canopy = createR17Canopy({ trees: () => woodland.trees, coarse: coarsePointer, U: R17U, T: R15T });   // R17: twigs + residual leaf clumps
+  scene.add(r17Canopy.group);
+  if (R18_ON) r18 = installR18({ scene, hkRoot: hk?.root, hkMaterials: hk?.materials, buildingRoot, woodlandRoot: scene.getObjectByName('Hawkins woodland'),
+    ground: scene.getObjectByName('Hawkins ground'), vehiclesReady: hk?.vehiclesReady, buildings: () => buildings, trees: () => woodland.trees,
+    treeSpots: () => treeSpots, lawnAt: r18LawnAt || (LEGACY_WORLD ? null : HMAP.makeLawnMask(1).at), surfaceY, coarse: coarsePointer });   // R18: grime + greener crowns + debris
+  if (r18) scene.add(r18.group);   // ?r18=0 at boot = not installed at all (exact R17 programs); hkR18(0) live = same frame A/B
+  if (R20_ON) r20 = installR20({ scene, sunDir: DAY_SUN, surfaceY, buildings: () => buildings, treeSpots: () => treeSpots,
+    lawnAt: r18LawnAt, coarse: coarsePointer, renderer });   // R20: Lumen/Substrate/SSS/MegaLights/PCG approx
+  if (r20) scene.add(r20.group);   // ?r20=0 at boot = not installed; hkR20(0) live = same frame A/B vs R19
+  if (R21_ON) r21 = installR21({ scene, sunDir: DAY_SUN, surfaceY, buildings: () => buildings, trees: () => woodland.trees,
+    lawnAt: r18LawnAt, coarse: coarsePointer, canopy: !R22_ON,   // R22 on at boot: no big R21 disc canopy cards
+    lights: { hemi, fill, sun, day: DAY, isDay: () => daySky.visible } });   // R21: brighter/denser/dappled/props
+  if (r21) scene.add(r21.group);   // ?r21=0 at boot = not installed; hkR21(0) live = same frame A/B vs R20
+  if (R22_ON) {   // R22: procedural trees replace the GLB oak/elm crowns + the R21 disc cards; ?r22=0 at boot = not installed (R21 look)
+    const treeFar = data.treeFar ? (coarsePointer ? data.treeFar * 0.8 : data.treeFar) : (coarsePointer ? 112 : 152);   // = woodland.update far
+    r22 = installR22({ woodland, kit: buildR22Kit({ coarse: coarsePointer, time: R15T }), coarse: coarsePointer, far: treeFar, sunDir: DAY_SUN,
+      r21Canopy: build => (r21 ? r21.canopy(build) : null), r17Group: () => (r17Canopy ? r17Canopy.group : null) });
+    scene.add(r22.group);
+    log(`R22：${Object.values(r22.info().trees).reduce((a, b) => a + b, 0)} 棵程序化闊葉樹（GLB 橡樹/榆樹樹冠與 R21 圓盤葉卡已關）`);
+  }
+  if (R23_ON) {   // R23 after R20 / R21 / R22 (needs their scatter / shrub meshes and the R22 leaf atlas); ?r23=0 at boot = not installed
+    r23 = installR23({ r20, r21, lawn: lawnTufts, atlas: r22 ? r22.atlas : null, coarse: coarsePointer });
+    const i23 = r23.info();
+    log(`R23：灌木 ${i23.shrubs} 叢改葉簇 · 散佈物 ${i23.swaps} 組換幾何 · 草/灌木暗面補環境色（?r23=0 / hkR23(0) 回 R22）`);
+    if (R24_ON) {   // R24 after R23 (swaps on top of R23's geometry; landmark GLBs are re-scanned in update while they load)
+      r24 = installR24({ scene, r23, r21, coarse: coarsePointer });
+      if (r24) { const i24 = r24.info(); log(`R24：灌木/草/落葉換形 ${i24.geoSwaps + i24.shrubSwaps} 組 · 地標牆灰 ${i24.hooked.wall} 材質（?r24=0 / hkR24(0) 回 R23）`); }
+      if (R25_ON && r24) {   // R25 after R24 (fills s.b25 in R24's swap lists + colour chains; leaf / wall / ground parts read R25K)
+        r25 = installR25({ scene, r24, r21, lawn: lawnTufts, coarse: coarsePointer });
+        if (r25) { const i25 = r25.info(); log(`R25：換形 ${i25.b25.geo + i25.b25.shrub} 組 · 顏色鏈 ${i25.hooked.length} 材質 · 葉卡淡出 2-8 m · 牆灰×2-3（?r25=0 / hkR25(0) 回 R24）`); }
+        if (R26_ON && r25) {   // R26 after R25 (colour chains run after R25's; leaf / bark / wall parts read R26K)
+          r26 = installR26({ scene, r20, r21, r24, lawn: lawnTufts });
+          if (r26) { const i26 = r26.info(); log(`R26：近鏡頭葉簇剔除 6-18 m · 牆灰雨痕/濺泥 · 顏色鏈 ${i26.hooked.length} 材質 · 路面白斑壓制（?r26=0 / hkR26(0) 回 R25）`); }
+          if (R27_ON && r26) {   // R27 after R26 (chains run after R26's; tree parts read R27K; carriageway = asphalt roads of hawkins-map)
+            const r27RoadAt = LEGACY_WORLD ? null : (x, z) => { const d = HMAP.roadDist(x, z, rd => (HMAP.ROAD_KINDS[rd.kind] || {}).surf === 'asphalt').d; return d < -0.7 ? 1 : d > 0.15 ? 0 : (0.15 - d) / 0.85; };
+            r27 = installR27({ scene, r18: r18 ? r18.group : null, r20, r21, lawn: lawnTufts, roadAt: r27RoadAt, post: v => { if (atmosphere.isoRaw) atmosphere.isoRaw.value = v ? 1 : 0; } });
+            if (r27) { const i27 = r27.info(); log(`R27：散佈石/葉離車道+收陰影 · 草深綠矮彎 · 近樹 5-10 m 回補 · 顏色鏈 ${i27.hooked.length} 材質（?r27=0 / hkR27(0) 回 R26）`); }
+            if (R28_ON && r27) {   // R28 after R27 (chains on top of every R27 chained material; hard-surface mask on hk:concrete / walk / ...)
+              r28 = installR28({ scene, postInfo: atmosphere.r28Info || null });
+              if (r28) { const i28 = r28.info(); log(`R28：路面亮斑低通+後處理地面雪斑壓制/高光軟肩 · 草彎葉深綠 · 石暗小扁 · 顏色鏈 ${i28.hooked.length} 材質（?r28=0 / hkR28(0) 回 R27）`); }
+              if (R29_ON && r28) {   // R29 after R28 (chains on top of every R28-chained material; grass geometry swaps re-asserted after R24's)
+                r29 = installR29({ scene, lawn: lawnTufts, r21, r24, postInfo: atmosphere.r29Info || null, iso: atmosphere.isoRaw || null, coarse: coarsePointer });
+                if (r29) { const i29 = r29.info(); log(`R29：grade 地面局部均值壓亮+對比減+暗部抬+軟肩 · 瀝青高頻 · 細彎草葉幾何 · pale 草坪層 · 牆板舊木 · 鏈 ${i29.hooked.length} 材質（?r29=0 / hkR29(0) 回 R28）`); }
+                if (R30_ON && r29) {   // R30 after R29 (chains on top of every R29-chained material; R29 tuft geometries rebuilt in place)
+                  r30 = installR30({ scene, lawn: lawnTufts, r21, r24, postInfo: atmosphere.r30Info || null, coarse: coarsePointer });
+                  if (r30) { const i30 = r30.info(); log(`R30：路面去藍+顆粒 · 草坪底色（pale 根因）· pale 軟膝+少暗斑 · 草叢減面 · 鏈 ${i30.hooked.length} 材質（?r30=0 / hkR30(0) 回 R29）`); }
+                  if (R31_ON && r30) {   // R31 after R30 (chains on top of every R30-chained hk:asphalt material)
+                    r31 = installR31({ postInfo: atmosphere.r31Info || null });
+                    if (r31) { const i31 = r31.info(); log(`R31：路面亮度回抬一半+顆粒降對比 · 去藍類雪斑局部壓 · 受光草坪 pale 肩 · 鏈 ${i31.hooked.length} 材質（?r31=0 / hkR31(0) 回 R30）`); }
+                    if (R33_ON && r31) {
+                      r33 = installR33({ groundMat, postInfo: atmosphere.r33Info || null });
+                      if (r33) log(`R33：路面顆粒 · 近景散佈物縮小 · 草坪亮部壓低 · 鏈 ${r33.info().hooked.length} 材質（?r33=0 / hkR33(0) 回 R31）`);
+                      if (R34_ON && r33) { r34 = installR34(); if (r34) log(`R34：顆粒 hf 回抬 · 鏈 ${r34.info().hooked.length} 材質（?r34=0 / hkR34(0) 回 R33）`); }
+                      if (R35_ON && r34) {
+                        r35 = installR35();
+                        if (r35) log(`R35：路面顆粒增益與細粒頻率提高 · 鏈 ${r35.info().hooked.length} 材質（?r35=0 / hkR35(0) 回 R34）`);
+                        if (R36_ON && r35) {
+                          r36 = installR36({ scene });
+                          if (r36) log(`R36：路面中間調提亮 · 人行道壓暗 · 鏈 ${r36.info().hooked.length} 材質（?r36=0 / hkR36(0) 回 R35）`);
+                          if (R37_ON && r36) {
+                            r37 = installR37({ scene });
+                            if (r37) log(`R37：瀝青修補與裂縫 · 人行道伸縮縫 · 鏈 ${r37.info().hooked.length} 材質（?r37=0 / hkR37(0) 回 R36）`);
+                            if (R38_ON && r37) {
+                              r38 = installR38({ scene });
+                              if (R39_ON && r38) {
+                                r39 = installR39({ scene });
+                                if (R40_ON && r39) {
+                                  r40 = installR40({ scene });
+                                  if (R41_ON && r40) {
+                                    r41 = installR41({ scene });
+                                    if (R42_ON && r41) {
+                                      r42 = installR42({ scene });
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  applyR15TreeEmissive(R15U.value > 0.5);
   log(`植被：${treeSpots.length} 棵乔木 · 林下草丛与蕨类`);
-  loadStory();
   buildActor(story.hero);
   initParticles();
   initGunFx(scene);
+  await breathe();
   spawnNPCs(6);
   updateHpBar();
-  statusEl.textContent = '就绪 — 点击开始';
+  setStatus('就绪 — 点击开始');
   log(`世界载入：${data.cols}×${data.rows} 格 / ${data.buildings.length} 栋建筑 / ${data.roadCount || data.roads.length} 条道路格`);
-  initPhysics();
+  // 后台建世界期间 switchHero 过（序章 / 关卡退出）：spawnPlayer 把位置放回了地图起点，补挪到主角家
+  if (pendingHome) { pendingHome = null; if (HEROES[story.hero]) teleportHome(story.hero); }
+  initPhysics();   // physics 要 buildings / treeSpots：仍在世界建完之后；之前 physReady=false 走网格碰撞
 }
 
 // Rapier boots in the background: the WASM module is 3.4 MB of base64 and
@@ -881,6 +1421,7 @@ function buildCity(data) {
     const cx = toSceneX(b.x + b.w / 2);
     const cz = toSceneZ(b.y + b.d / 2);
     const h = b.h;
+    const y0 = surfaceY(cx, cz);   // R8: garages / sheds stand on their house terrace (flat pad, hawkins-map.js)
     const w = b.w, d = b.d;
     const st = styleOf(b);
     const wallCol = col.set(b.wall).clone();
@@ -890,17 +1431,17 @@ function buildCity(data) {
     const racc = bucket('r:' + st.roofKind, 'r:' + st.roofKind);
 
     // ---- body: four wall quads in real-metre UVs ----
-    place(makeWalls(w, h, d), cx, 0, cz, wallCol, wacc);
+    place(makeWalls(w, h, d), cx, y0, cz, wallCol, wacc);
 
     if (b.style === 'house') {
       // pitch by footprint: small sheds get steep roofs, wide ones shallow
       const rise = Math.min(3.4, Math.max(1.5, Math.min(w, d) * 0.26));
       // gable ends are wall, drawn just inside the wall plane so they close the attic
-      place(makeGableEnds(w * 0.995, d * 0.995, rise), cx, h, cz, wallCol, wacc);
+      place(makeGableEnds(w * 0.995, d * 0.995, rise), cx, y0 + h, cz, wallCol, wacc);
       // then the shingled slopes, overhanging the walls
-      place(makeGable(w * 1.06, d * 1.06, rise), cx, h, cz, roofCol, racc);
+      place(makeGable(w * 1.06, d * 1.06, rise), cx, y0 + h, cz, roofCol, racc);
       // eave shadow band under the overhang
-      place(makeWalls(w * 1.1, 0.22, d * 1.1), cx, h - 0.22, cz,
+      place(makeWalls(w * 1.1, 0.22, d * 1.1), cx, y0 + h - 0.22, cz,
             roofCol.clone().multiplyScalar(0.55), racc);
 
       // chimney on two houses in three, offset off the ridge so it reads
@@ -908,27 +1449,27 @@ function buildCity(data) {
       if (rr() < 0.66) {
         const chW = 0.62, chH = Math.min(1.9, rise + 0.55);
         const ox = (rr() - 0.5) * w * 0.5, oz = (rr() - 0.5) * d * 0.34;
-        place(makeWalls(chW, chH, chW), cx + ox, h + rise * 0.42, cz + oz, wallCol, wacc);
-        place(makeWalls(chW * 1.28, 0.14, chW * 1.28), cx + ox, h + rise * 0.42 + chH, cz + oz,
+        place(makeWalls(chW, chH, chW), cx + ox, y0 + h + rise * 0.42, cz + oz, wallCol, wacc);
+        place(makeWalls(chW * 1.28, 0.14, chW * 1.28), cx + ox, y0 + h + rise * 0.42 + chH, cz + oz,
               roofCol.clone().multiplyScalar(0.5), racc);
       }
     } else {
       // commercial block: flat roof deck, a parapet rim and a cornice
-      place(makeDeck(w, d), cx, h + 0.02, cz, roofCol, racc);
-      place(makeWalls(w * 1.05, 0.44, d * 1.05), cx, h, cz,
+      place(makeDeck(w, d), cx, y0 + h + 0.02, cz, roofCol, racc);
+      place(makeWalls(w * 1.05, 0.44, d * 1.05), cx, y0 + h, cz,
             roofCol.clone().multiplyScalar(0.86), racc);
       // rooftop plant: a small box offset from centre, deterministic per index
       const seed = Math.abs(b.tiles * 7 + b.w + b.d) % 5;
       if (seed < 3) {
         place(makeWalls(w * 0.22, 0.9, d * 0.22),
-              cx + (seed - 1) * w * 0.16, h + 0.44, cz + (seed - 1) * d * 0.14,
+              cx + (seed - 1) * w * 0.16, y0 + h + 0.44, cz + (seed - 1) * d * 0.14,
               roofCol.clone().multiplyScalar(0.6), racc);
       }
     }
 
     const minX = cx - w / 2, maxX = cx + w / 2;
     const minZ = cz - d / 2, maxZ = cz + d / 2;
-    const rec = { minX, maxX, minZ, maxZ, h };
+    const rec = { minX, maxX, minZ, maxZ, h, y: y0 };
     buildings.push(rec);
     addToGrid(rec);
   }
@@ -1160,6 +1701,7 @@ const SCAN_FILES = {
   // 十一和布伦纳：Uthana 自动绑骨（和南希同一套 Mixamo 52 骨）
   eleven: 'assets/models/people/eleven.glb',
   brenner: 'assets/models/people/brenner.glb',
+  police: 'assets/models/people/police_officer.glb',
   // 《怪奇物语》角色（ygsmoke69，Sketchfab，CC BY 4.0；骨骼改名成 Mixamo 名：tools/blender/import_rpm_char.py）
   will: 'assets/models/people/will_st.glb',
   // 霍普：Sketchfab sealandair 做的《Chief Jim Hopper》，Uthana 自动绑骨（52 根 mixamorig: 骨架，走下面
@@ -1170,12 +1712,16 @@ const SCAN_FILES = {
   // 卢卡斯 / 达斯汀：第一章开场 D&D 的另外两个玩家（模型在做，文件不在时只是警告、角色不显示）
   lucas: 'assets/models/people/lucas_st.glb',
   dustin: 'assets/models/people/dustin_st.glb',
+  // Sketchfab CC BY 真人路人（jungle_jim；減面+貼圖降階，無 blink morph，眼骨保留）
+  npc_alina: 'assets/models/people/npc_alina.glb',
+  npc_woman: 'assets/models/people/npc_woman.glb',
+  npc_husband: 'assets/models/people/npc_husband.glb',
 };
 // The player is Mike himself: an AI-reconstructed photoreal body wearing the
 // game's own outfit (brown jacket, red striped tee, jeans, white sneakers).
 // The RenderPeople scans remain for the crowd, minus Mike's own slot.
 const PLAYER_SCAN = 'mike';
-const CROWD_SCANS = ['eric', 'claudia', 'carla'];
+const CROWD_SCANS = ['eric', 'claudia', 'carla', 'npc_alina', 'npc_woman', 'npc_husband'];
 const SCAN_BONE_MAP = {
   hips: 'hip', spine: 'spine_01', chest: 'spine_03', neck: 'neck', head: 'head',
   shoulderL: 'shoulder_l', armL: 'upperarm_l', forearmL: 'lowerarm_l',
@@ -1196,7 +1742,7 @@ const MIXAMO_BONE_MAP = {
   thighR: 'mixamorigRightUpLeg', shinR: 'mixamorigRightLeg', footR: 'mixamorigRightFoot',
 };
 // Uthana 导出的南希只有 0.94 m 高（麦克 1.45 m、霍普 1.86 m），按角色身高缩放
-const MIXAMO_HEIGHT = { nancy: 1.62, eleven: 1.52, brenner: 1.85, will: 1.43, hopper: 1.88, joyce: 1.6, lucas: 1.46, dustin: 1.41 };   // 麦克不缩放：身高由 MakeHuman 按 12 岁男孩生成（build_mike.py）
+const MIXAMO_HEIGHT = { nancy: 1.62, eleven: 1.52, brenner: 1.85, police: 1.82, will: 1.43, hopper: 1.88, joyce: 1.6, lucas: 1.46, dustin: 1.41, npc_alina: 1.65, npc_woman: 1.68, npc_husband: 1.78 };   // 麦克不缩放：身高由 MakeHuman 按 12 岁男孩生成（build_mike.py）
 const MIXAMO_MEASURE = new Map();
 const SCAN_REST = {};          // filled by alignArms() at bind time
 
@@ -1252,21 +1798,29 @@ function makeDoubleSided(root) {
   });
 }
 
-function loadScans() {
+const scanJobs = new Map();         // key → Promise：序章 core 先载一部分，之后全载时不重复下载
+let scansAllReady = false, motionsLogged = false;
+function loadScans(keys = null) {
   const loader = new GLTFLoader();
-  const jobs = Object.entries(SCAN_FILES).map(([key, url]) =>
-    new Promise(res => loader.load(url, g => {
-      if (key === 'eleven' || key === 'brenner') shrinkTextures(g.scene);
+  const want = Object.keys(SCAN_FILES).filter(key => key !== 'police' && (!keys || keys.includes(key)));
+  const jobs = want.map(key => {
+    if (!scanJobs.has(key)) scanJobs.set(key, new Promise(res => loader.load(SCAN_FILES[key], g => {
+      // R11: phone only (coarse pointer) - Jonathan's old Tripo body (mike_real, m33a-m39) has one 4096 atlas (85 MB VRAM);
+      // same 2048 policy as eleven / brenner, desktop unchanged
+      if (key === 'eleven' || key === 'brenner' || (coarsePointer && key === 'mike_real')) shrinkTextures(g.scene);
       makeDoubleSided(g.scene);
       scanCache.set(key, g);
       res(key);
     }, undefined, err => { console.warn('scan failed', key, err); res(null); })));
-  // 主角的动捕动作（web/motions，UE5 骨架，载入后在 buildActor 里重定向到各自骨架）
+    return scanJobs.get(key);
+  });
+  // 主角的动捕动作（web/motions，UE5 骨架，载入后在 buildActor 里重定向到各自骨架）；loadHeroMotions 自己会去重
   const motions = loadHeroMotions().catch(err => { console.warn('hero motions failed', err); return false; });
   return Promise.all([Promise.all(jobs), motions]).then(([list, motionOk]) => {
-    scanReady = list.some(Boolean);
-    log(`真人扫描：${list.filter(Boolean).length} 个（${list.filter(Boolean).join(' / ')}）`);
-    if (motionOk) log('主角动作：待机 / 走 / 跑 + 8 个动作 已载入');
+    scanReady = scanReady || list.some(Boolean);
+    if (!keys) scansAllReady = true;
+    log(`真人扫描${keys ? '（序章）' : ''}：${list.filter(Boolean).length} 个（${list.filter(Boolean).join(' / ')}）`);
+    if (motionOk && !motionsLogged) { motionsLogged = true; log('主角动作：待机 / 走 / 跑 + 8 个动作 已载入'); }
     return scanReady;
   });
 }
@@ -1297,8 +1851,102 @@ function shrinkTextures(root) {
   });
 }
 
+// R7: the white-clothed crowd NPC is the RenderPeople 'claudia' scan. Its single atlas
+// (rp_claudia_rigged_002_dif) averages sRGB 178 vs 55-73 for eric / carla, i.e. white blouse +
+// trousers at albedo ~0.9 linear; under sun 3.35 + hemi 1.76 that lands far past ACES white,
+// and its KHR_materials_specular specularColor is 2 (doubles F0). Fix, this scan only, body atlas
+// only (eyes / teeth / mouth untouched): soft-knee albedo compression (monotonic, so folds and
+// seams keep their order: linear 0.9 -> ~0.55, 0.5 -> ~0.47, <= 0.42 unchanged) and specular 1.
+// R11: R10's soft knee (0.34 / 0.48) mapped linear 0.9 -> 0.452 but also 0.7 -> 0.441, so every fold of the blouse
+// collapsed to one value: a flat bright silhouette. Now a plain multiply on bright, unsaturated texels (white cloth)
+// only, so the ratios between folds survive (0.9 -> 0.41, 0.7 -> 0.32, 0.5 -> 0.25); skin (saturation >= 0.30) and
+// dark hair (max < 0.04) keep their colour, and the luminance ramp is wide enough that the curve stays monotonic.
+// Street crowd only (bindScanned opts.crowd); eyes / teeth / mouth do not match /^rp_/. env: envMapIntensity cap.
+// R13 (white ghost NPC far down the street, street shot bottom-left): SCAN_TAME only listed claudia, but the CC / Sketchfab
+// crowd bodies added later were never tamed. Offline atlas census (combat_overhaul/outdoor_aaa/scan_albedo_r13.mjs,
+// linear max-channel p50 / p90): npc_woman Shirt 0.67 / 0.99, npc_alina Camisole 0.71 / 0.77 (100 % of texels > 0.6), Canvas_shoes 0.42 / 0.96,
+// skin 0.69-0.74; npc_woman skin 0.58-0.68; vs npc_husband skin 0.30-0.34, eric body p50 0.03, carla 0.01. White cloth
+// gets the R11 fold-preserving multiply (bright + unsaturated texels only); the over-bright skin a flat multiply
+// (flat: weight 1, so tone ratios inside the skin atlas stay exact). Entries are per material name, first match wins.
+// Street crowd only, as before (bindScanned opts.crowd): prologue / dialogue listeners / act1 bodies untouched.
+const SCAN_TAME = {
+  claudia: [{ match: /^rp_/, scale: 0.46, lum: [0.04, 0.60], sat: [0.12, 0.30], env: 0.6, b14: 0.66 }],
+  npc_alina: [
+    { match: /^(Camisole|Canvas_shoes)$/, scale: 0.50, lum: [0.04, 0.55], sat: [0.12, 0.30], env: 0.6, b14: 0.78 },
+    { match: /^Std_(Skin_|Nails)/, scale: 0.62, flat: true, env: 0.6 },
+  ],
+  npc_woman: [
+    // R13: the white Shirt (linear max-channel p50 0.67 / p90 0.99, 99 % of texels > 0.6) = the street-shot ghost
+    { match: /^Shirt$/, scale: 0.50, lum: [0.04, 0.55], sat: [0.12, 0.30], env: 0.6, b14: 0.78 },
+    { match: /^Std_(Skin_|Nails)/, scale: 0.66, flat: true, env: 0.6 },
+  ],
+};
+const scanTameFor = (key, m) => (SCAN_TAME[key] || []).find(t => t.match.test((m && m.name) || ''));
+function tameScanAlbedo(m, t) {
+  if (!m || !t || !m.isMeshStandardMaterial || !t.match.test(m.name || '')) return;
+  if (m.specularColor) m.specularColor.setScalar(1);
+  if (t.env != null) m.envMapIntensity = Math.min(m.envMapIntensity, t.env);
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey, f = v => (+v).toFixed(3);
+  const body = `{
+        float hkTameL = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+        float hkTameS = (hkTameL - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b)) / max(hkTameL, 1e-4);
+        float hkTameW = ${t.flat ? '1.0' : `smoothstep(${f(t.lum[0])}, ${f(t.lum[1])}, hkTameL) * (1.0 - smoothstep(${f(t.sat[0])}, ${f(t.sat[1])}, hkTameS))`};
+        diffuseColor.rgb *= 1.0 - ${f(1 - t.scale)} * hkTameW;${t.b14 ? `
+        diffuseColor.rgb *= 1.0 - hkCrowd14b * ${f(1 - t.b14)} * hkTameW;   // R14b white-cloth multiply (hkNpc14b)` : ''}
+      }`;
+  m.onBeforeCompile = function (sh, r) {
+    prev.call(this, sh, r);
+    if (t.b14) sh.uniforms.hkCrowd14b = HK_CROWD_14B;   // R14b
+    if (sh.fragmentShader.includes('hkTameL')) return;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      ${body}`);
+    if (t.b14 && !sh.fragmentShader.includes('uniform float hkCrowd14b;')) sh.fragmentShader = 'uniform float hkCrowd14b;\n' + sh.fragmentShader;
+  };
+  const tKey = '|hk-r13-tame-' + f(t.scale) + (t.flat ? 'f' : '') + (t.b14 ? 'b' + f(t.b14) : '');
+  m.customProgramCacheKey = function () { return prevKey.call(this) + tKey; };
+  m.userData.hkTame = 'r13';
+  m.needsUpdate = true;
+}
+
+// R14 (white-clothed crowd NPC still a pale ghost in the street shot, bottom-left): SCAN_TAME works on albedo per listed
+// material; whichever scan / material the figure is, its lit colour under sun 3.35 + hemi 1.76 can still land near ACES
+// white. Street crowd only (bindScanned opts.crowd; prologue / dialogue bindScanned(key) untouched), every body material
+// except eyes / teeth / mouth: a soft shoulder on the lit colour (outgoingLight, linear, before tone mapping) above
+// luminance 0.20 toward an asymptote 0.34 (~L 170 after the composite), rgb scaled together (hue kept), monotonic (fold
+// order kept). Faded in with view distance 6 -> 16 m, so a crowd body at talking range keeps its R13 look.
+// HK_CROWD_CAP (module top): window.hkNpc14(0/1) live A/B, ?npc14=0 at boot.
+// R14b: the R14 A/B was ~0 because the ghost (claudia, street bottom-left, 15 m, in tree shade) never reached the knee:
+// crowd-mask probe of the R14 shot = body mean L81 / p99 106 vs shaded asphalt L70, a flat blue-grey figure, not a clip.
+// The shoulder only bites sunlit highlights; the ghost needs albedo: SCAN_TAME b14 (white cloth, extra multiply under
+// hkCrowd14b) + knee 0.20 -> 0.12 / asymptote 0.14 -> 0.10 for the sunlit crowd. Street crowd only, as before.
+const CROWD_CAP_SKIP = /Eye|Cornea|Teeth|Tongue|Mouth|Moisture|Lash/i;
+function capCrowdExposure(m) {
+  if (!m || !m.isMeshStandardMaterial || CROWD_CAP_SKIP.test(m.name || '') || m.userData.hkCap) return;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = function (sh, r) {
+    prev.call(this, sh, r);
+    sh.uniforms.hkCrowdCap = HK_CROWD_CAP;
+    sh.uniforms.hkCrowd14b = HK_CROWD_14B;   // R14b
+    if (sh.fragmentShader.includes('hkCapL')) return;
+    const decl14b = sh.fragmentShader.includes('uniform float hkCrowd14b;') ? '' : 'uniform float hkCrowd14b;\n';   // tame (prev) may have declared it
+    sh.fragmentShader = 'uniform float hkCrowdCap;\n' + decl14b + sh.fragmentShader.replace('#include <opaque_fragment>', `{
+        float hkCapOn = hkCrowdCap * smoothstep(6.0, 16.0, length(vViewPosition));
+        float hkCapL = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+        float hkCapK = mix(0.20, 0.12, hkCrowd14b), hkCapA = mix(0.14, 0.10, hkCrowd14b);   // R14b knee / asymptote
+        if (hkCapOn > 0.0 && hkCapL > hkCapK) {
+          float hkCapX = hkCapL - hkCapK;
+          outgoingLight *= mix(1.0, (hkCapK + hkCapX / (1.0 + hkCapX / hkCapA)) / hkCapL, hkCapOn);
+        }
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = function () { return prevKey.call(this) + '|hk-r14b-cap'; };
+  m.userData.hkCap = 'r14';
+  m.needsUpdate = true;
+}
+
 // Build a body from a loaded scan, with our bone names, standing at the origin.
-function bindScanned(key) {
+function bindScanned(key, opts = {}) {
   const gltf = scanCache.get(key);
   if (!gltf) return null;
   // RenderPeople scans bind in a T-pose; Mike's reconstruction was generated
@@ -1314,6 +1962,9 @@ function bindScanned(key) {
       if (o.material) {
         o.material = o.material.clone();
         o.material.envMapIntensity = 0.85;
+        if (opts.crowd) tameScanAlbedo(o.material, scanTameFor(key, o.material));   // R7/R13: street crowd only (prologue / dialogue untouched)
+        if (opts.crowd) capCrowdExposure(o.material);   // R14: lit-colour shoulder, street crowd only
+        if (opts.crowd) hookR15Crowd(o.material, key);       // R15: far white cap, cavity AO, skin warmth, hair strands
       }
     }
   });
@@ -1471,7 +2122,30 @@ function poseRig(bones, t, speed, add = null) {
   if (add) add(bones);
 }
 
+function liftMikeClothingShadows(material) {
+  const compile = material.onBeforeCompile;
+  const cacheKey = material.customProgramCacheKey();
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer);
+    // Mike's shirt and trousers share a material. Bind height keeps the lift below the shirt during animation.
+    shader.vertexShader = 'varying float vClothingHeight;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n  vClothingHeight = position.y;');
+    shader.fragmentShader = 'varying float vClothingHeight;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float lowerBody = 1.0 - smoothstep(0.70, 0.77, vClothingHeight);
+      float albedoLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+      diffuseColor.rgb *= 1.0 + lowerBody * 0.084 / (0.012 + albedoLuma);
+    `);
+  };
+  material.customProgramCacheKey = () => `${cacheKey}|mike-clothing-shadows`;
+}
+
 function buildActor(heroKey = 'mike') {
+  if (actor?.combat) meleeArena.remove(actor.combat);
+  // 换身体之前把旧身体从场景里拿掉。boot() 在 loadScans() 之后会再 buildActor 一次；如果在那之前
+  // （scanReady 还是 false）就 switchHero 过，旧的是程序化方块人（makeRig），以前它不会被移走：
+  // 一直站在真十一身上不动 —— 棕色方块躯干 + 下垂的胳膊，念力时被染绿，还挡住举着的 NPC。
+  if (actor?.root) { actor.motion?.setOverlay?.(null); scene.remove(actor.root); }
   const hero = HEROES[heroKey] || HEROES.mike;
   const scanned = scanReady ? bindScanned(hero.scan) : null;
   // bindScanned() returns { model, bones } — keep the same shape the NPC
@@ -1488,7 +2162,7 @@ function buildActor(heroKey = 'mike') {
   root.rotation.order = 'YXZ';
   scene.add(root);
   actor = {
-    root, mesh, bones, t: 0, speed: 0, swing: 0, flinch: 0, hero: heroKey,
+    root, mesh, bones, t: 0, speed: 0, vel: state.vel, hero: heroKey,
     // the player wears a face too: he speaks during cutscenes and his mouth has
     // to move on the lines captioned with his own name
     face: attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh }),
@@ -1507,7 +2181,13 @@ function buildActor(heroKey = 'mike') {
   // 低头时看到的是胸口、腿和脚，而不是从脖子里往下看
   mesh.traverse(o => {
     if (!o.isMesh || !o.material) return;
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) installFpClip(m);
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (hero.scan === 'mike' && (m.name === 'mike_male_casualsuit03' || m.name === 'mike_shoes02')) {
+        liftMikeClothingShadows(m);
+        if (m.name === 'mike_shoes02') m.roughness = 0.54;
+      }
+      installFpClip(m);
+    }
   });
   // 所有主角都用动捕素材（重定向到各自骨架）驱动走跑待机和动作，不走程序化 poseRig
   if (scanned) {
@@ -1522,6 +2202,17 @@ function buildActor(heroKey = 'mike') {
       actor.motion = null;
     }
   }
+  // 南希（nancy.glb）没有 eye_A / eye_B 球眼，attachEyes 是 null：以前开放世界里的主角南希从不眨眼、眼珠不动（对话时直勾勾盯着）。
+  //   她的眨眼是 blinkL / blinkR 形态键 + mixamorig 眼骨，和路人 / 关卡演员一样交给 face-life
+  actor.faceLife = null;
+  if (scanned && !actor.eyes) { try { actor.faceLife = makeFace(mesh, actor); } catch (err) { console.warn('hero makeFace failed', heroKey, err); } }
+  // 音频驱动说话手势（hero-motion 内建 talk-gesture）：眼神 / 眨眼交给 faceLife（有球眼的主角 faceLife = null，眼珠仍走 eyes.js）
+  // batch1：主角口型（lipsync.js，有 jawOpen 形态键才有，否则 null）；有形态键口型就藏掉 face.js 的程序化口腔，免得两张嘴
+  actor.mouth = null;
+  if (scanned) { try { actor.mouth = makeMouth(mesh); } catch (err) { console.warn('hero makeMouth failed', heroKey, err); } }
+  if (actor.mouth && actor.face && actor.face.mouth) actor.face.mouth.visible = false;
+  if (actor.motion && actor.motion.bindFace) actor.motion.bindFace(actor.faceLife, actor.mouth);
+  meleeArena.add(actor, { profile: FIGHTERS.player, faction: 'player', ai: false, player: true, health: player });
 }
 
 const ACTOR_HEAD = out => (actor && actor.bones && actor.bones.head ? actor.bones.head.getWorldPosition(out) : null);
@@ -1531,30 +2222,6 @@ function animateActor(dt) {
   // 倒地：骨骼完全交给布娃娃
   if (player.rag) { FP_CLIP.uFpOn.value = 0; return; }
   const overlay = b => {
-    // melee swing: a short, sharp sweep of the whole upper body. The arms are
-    // replaced outright (setBoneDelta), the torso is composed on top of the
-    // walk cycle so it keeps the existing sway.
-    if (actor.swing > 0) {
-      const k = actor.swing / SWING_TIME;             // 1 → 0
-      const s = Math.sin(k * Math.PI);
-      if (actor.motion) {
-        // 动捕姿态上按权重混入挥拳，起手和收手都从当前动作平滑过渡，不会一下弹回静止姿态
-        blendBoneDelta(b.armR, -2.5, 0, 0.5, s);
-        blendBoneDelta(b.forearmR, -1.4, 0, 0, s);
-      } else {
-        setBoneDelta(b.armR, -2.5 * s, 0, 0.5 * s);
-        setBoneDelta(b.forearmR, -0.5 - 0.9 * s, 0, 0);
-      }
-      addBoneDelta(b.chest, 0, -0.65 * s, 0);
-      addBoneDelta(b.spine, 0, -0.3 * s, 0);
-      addBoneDelta(b.head, 0, -0.25 * s, 0);
-    }
-    // flinch when the player takes a hit
-    if (actor.flinch > 0) {
-      const f = actor.flinch;
-      addBoneDelta(b.spine, -0.45 * f, 0, 0);
-      addBoneDelta(b.head, 0.5 * f, 0, 0);
-    }
     // 中弹：0.06 秒内猛地一抽，然后慢慢缓过来；方向跟着子弹从哪边来
     if (actor.hitReact) {
       const h = actor.hitReact, s = h.side;
@@ -1587,7 +2254,9 @@ function animateActor(dt) {
       addBoneDelta(b.head, 0.25 * s, -0.3 * s, 0);
     }
   };
-  if (actor.motion) {
+  if (actor.combat?.driven) {
+    // The shared combat update samples both fighters before resolving contact.
+  } else if (actor.motion) {
     // 程序化层（锁脚 / 看向 / 待机四处看）：远处的人物跳过；第一人称时不动自己的头
     setMotionCamera(camera);
     actor.motion.headLife = !(state.fp && !cine && !state.freecam);
@@ -1618,9 +2287,12 @@ function animateActor(dt) {
     else if (cine && cine.standIn) lookAt(actor.eyes, cine.standIn.position);
     updateEyes(actor.eyes, dt);
   }
-  if (heroTalking) applyGesture(actor.bones, actor.t, true, actor.gesture, actor.seed || 0);
-  if (actor.swing > 0) actor.swing = Math.max(0, actor.swing - dt);
-  if (actor.flinch > 0) actor.flinch = Math.max(0, actor.flinch - dt * 3.2);
+  // 有 motion 的主角：说话手势交给 motion-life 文字节奏 / talk-gesture 音频手势，不再叠程序化 applyGesture（两层打架）；没 motion 的照旧
+  const heroMoTalk = !!(actor.motion && (actor.motion.talkGestureBusy || (actor.motion.life && actor.motion.life.talking)));
+  if (heroTalking && !heroMoTalk) applyGesture(actor.bones, actor.t, true, actor.gesture, actor.seed || 0);
+  // 眨眼 / 眼骨放在动捕、受击叠加、说话点头、手势全部写完之后（眼睛按这一帧最终的头算）；第一人称头缩没了，不做
+  if (actor.faceLife && !fpBody) actor.faceLife.update(dt);
+  if (actor.mouth) actor.mouth.update(dt);   // batch1：口型形态键在动捕 / 手势之后写
   if (actor.handPain > 0) actor.handPain = Math.max(0, actor.handPain - dt * (1.6 - Math.min(0.9, (player.hand || 0) / 110)));
 }
 
@@ -1772,29 +2444,107 @@ function initParticles() {
 }
 
 // =========================================================================
-//  COMBAT — NPCs, melee, hit reaction, damage, death
-//
-//  The model is deliberately simple and physical:
-//   · every NPC has mass, velocity and a ground/building collision test, so a
-//     knockback slides and stops against a wall instead of passing through;
-//   · a hit applies an impulse, a stagger timer that overrides the walk pose,
-//     an emissive flash, a blood burst, a spark ring and hit-stop;
-//   · health drives a three-stage state machine: upright → hurt → down.
+//  COMBAT — world actors, combat feedback and physics integration
 // =========================================================================
-const SWING_TIME = 0.34;
-const SWING_REACH = 2.55;
-const SWING_ARC = 0.55;          // cos of the half-angle in front of the player
 let npcs = [];
 let gameTime = 0;
 let hitStop = 0;
 let shake = 0;
+let worldDuel = null;
+let combatObserver = null;
+const knockdownSpeed = { jab: 2.2, cross: 2.5, grapple: 2.7, kick: 3, victory: 3 };
+function hasNpcPhysicsBody(n) { return !!(n.rag || n.combat?.knockback); }
+
+const meleeArena = new CombatArena({
+  ground: surfaceY,
+  blocked: collides,
+  onMove(f) {
+    if (!f.player) return;
+    state.pos.copy(f.p);
+    if (physReady) physics.setPlayerPosition(f.p.x, f.p.y, f.p.z);
+  },
+  onImpulse(f, dir, push) {
+    if (f.player || !physReady) return false;
+    if (!f.knockback) {
+      const world = physics.worldRef();
+      const { RAPIER, P_RADIUS } = physics;
+      const feetOffset = f.height * 0.5;
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(f.p.x, f.p.y + feetOffset, f.p.z)
+        .lockRotations().setLinearDamping(1.6).setCcdEnabled(true));
+      world.createCollider(RAPIER.ColliderDesc.capsule(feetOffset - P_RADIUS, P_RADIUS)
+        .setMass(70).setFriction(0.25).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setCollisionGroups(physics.GROUP_RAGDOLL), body);
+      f.knockback = { body, feetOffset, destroy: () => world.removeRigidBody(body) };
+      f.pushX = f.pushZ = 0;
+      f.actor.vel.set(0, 0, 0);
+    }
+    const kb = f.knockback;
+    const impulse = kb.body.mass() * push;
+    kb.body.applyImpulse({ x: dir.x * impulse, y: (dir.y ?? 0) * impulse, z: dir.z * impulse }, true);
+    kb.until = gameTime + 0.75;
+    return true;
+  },
+  onHit(f, attacker, blocked, damage, point, dir) {
+    if (!f.player) {
+      if (!f.duel) f.actor.hostile = true;
+      if (!blocked) f.actor.flash = 0.68;
+    }
+    if (f.player) playerHurt(blocked);
+    if (f.player || attacker.player) shake = Math.max(shake, blocked ? 0.14 : 0.22);
+    if (blocked) {
+      sparkPS.emit({ x: point.x, y: point.y, z: point.z, dir, spread: 1.8,
+        count: 5, color: 0xffdcbc, size: 0.034, life: 0.16, drag: 5 });
+    } else if (!f.duel) {
+      bloodPS.emit({ x: point.x, y: point.y, z: point.z, dir, spread: 2.7,
+        count: 13, color: 0x8a0f12, size: 0.047, life: 0.45, drag: 3, gravity: 9 });
+    }
+  },
+  onDown(f, dir, lethal, attack) {
+    meleeArena.clearKnockback(f);
+    const a = f.actor;
+    if (lethal) { if (f.player) playerDown(dir, 'body'); else a.die(dir); return false; }
+    // Keep the Rapier load bounded even when several finishers connect together.
+    let active = player.rag ? 1 : 0;
+    for (const n of npcs) if (n.rag) active++;
+    if (active >= 2) return false;
+    const rag = makeRagdollFor(a, 0.07);
+    if (!rag) return false;
+    if (f.player) player.rag = rag;
+    else a.ragState = 'melee';
+    const speed = knockdownSpeed[attack] ?? (f.heavy ? 2.7 : 2.2);
+    rag.setVelocity({ x: dir.x * speed, y: 0.16, z: dir.z * speed },
+      { x: dir.z * 2.1, y: 0, z: -dir.x * 2.1 });
+    return true;
+  },
+  onRise(f) {
+    if (!f.actor.rag) return;
+    beginGetUp(f.actor);
+    if (f.player) { player.rag = null; meleeArena.onMove(f); }
+  },
+  onPose(f, dt) {
+    if (f.actor.rising) applyRising(f.actor, dt);
+    const flinch = f.flinch * f.flinch;
+    if (flinch > 0) {
+      const side = f.facing === 'left' ? -1 : f.facing === 'right' ? 1 : 0;
+      const front = f.facing === 'back' ? -1 : 1;
+      addBoneDelta(f.bones.chest, -0.07 * front * flinch, 0.12 * side * flinch, 0.08 * side * flinch);
+      addBoneDelta(f.bones.head, 0.12 * front * flinch, 0.14 * side * flinch, 0);
+    }
+  },
+  onContact(f, target, frame, outcome, damage, gap, point, direction) {
+    if (f.player && !target && outcome === 'miss' && f.attack !== 'kick' && f.attack !== 'victory') punchWorld(direction);
+    if (combatObserver) combatObserver(f, target, frame, outcome, damage, gap, point);
+  },
+});
 
 class NPC {
   constructor(x, z, opts = {}) {
     const look = opts.look || NPC_LOOKS[(Math.random() * NPC_LOOKS.length) | 0];
     const scanKeys = CROWD_SCANS;
     const scanKey = opts.scan || scanKeys[(Math.random() * scanKeys.length) | 0];
-    const scanned = scanReady ? bindScanned(scanKey) : null;
+    const scanned = scanReady ? bindScanned(scanKey, { crowd: true }) : null;
+    this.scanKey = scanned ? scanKey : 'rig:' + NPC_LOOKS.indexOf(look);   // R14 probe: which body this is
     const rig = scanned ? { mesh: scanned.model, bones: scanned.bones }
                         : makeRig(look);
     const { mesh, bones } = rig;
@@ -1802,6 +2552,7 @@ class NPC {
     root.add(mesh);
 
     root.position.set(x, surfaceY(x, z), z);
+    root.userData.hkNpc = this.scanKey;   // R14 iso layer 'crowd'
     scene.add(root);
 
     this.root = root;
@@ -1820,7 +2571,6 @@ class NPC {
     this.home = new THREE.Vector3(x, 0, z);
     this.wander = new THREE.Vector3(x, 0, z);
     this.wanderT = 0;
-    this.attackCd = 0;
     this.hostile = false;
     this.rag = null;           // 念力举起 / 抛飞时的布娃娃（ragdoll.js）
     this.ragState = null;      // 'held' | 'flying' | 'down' | 'dead'
@@ -1829,45 +2579,16 @@ class NPC {
     // 路人也用动捕的待机 / 走 / 跑（和主角同一套素材，重定向到各自的扫描骨架）
     this.motion = null;
     if (scanned) {
-      try { this.motion = createHeroMotion(mesh, scanCache.get(scanKey).scene, 'scan', { randomPhase: true, groundY: surfaceY }); }
+      try { this.motion = createHeroMotion(mesh, scanCache.get(scanKey).scene, scanned.mixamo ? 'mixamo' : 'scan', { randomPhase: true, groundY: surfaceY }); }
       catch (err) { console.warn('npc motion retarget failed', scanKey, err); }
     }
     // 路人也眨眼（face-life.js）：只有带 blinkL / blinkR 形态键或眼骨的扫描模型才有，程序化假人是 null
     this.faceLife = null;
     if (scanned) { try { this.faceLife = makeFace(mesh, this); } catch (err) { console.warn('npc makeFace failed', scanKey, err); } }
-  }
-
-  hurt(point, dir, power) {
-    if (this.dead || this.rag) return false;
-    this.hostile = true;   // being hit is what turns a pedestrian into a fight
-    this.hp -= power;
-    this.stagger = 1;
-    this.flash = 1;
-    // knockback: heavier hits push further, and the impulse is vertical too so
-    // the body lifts slightly before the ground check catches it
-    const kb = 2.2 + power * 0.055;
-    this.vel.x += dir.x * kb;
-    this.vel.z += dir.z * kb;
-    this.vel.y = Math.max(this.vel.y, 1.1 + power * 0.012);
-
-    bloodPS.emit({
-      x: point.x, y: point.y, z: point.z, dir, spread: 5.5, count: 46,
-      color: 0x8a0f12, colorJitter: 0.35, size: 0.085, sizeJitter: 0.9,
-      life: 0.85, lifeJitter: 0.6, drag: 1.6, gravity: 13,
-    });
-    sparkPS.emit({
-      x: point.x, y: point.y, z: point.z, dir, spread: 3.4, count: 14,
-      color: 0xffc27a, colorJitter: 0.2, size: 0.05, sizeJitter: 0.7,
-      life: 0.22, lifeJitter: 0.4, drag: 5, gravity: 3,
-    });
-    dustPS.emit({
-      x: point.x, y: point.y, z: point.z, spread: 1.6, count: 8,
-      color: 0x9c8f7c, colorJitter: 0.15, size: 0.14, sizeJitter: 0.6,
-      life: 0.5, lifeJitter: 0.5, drag: 3.2, gravity: -0.4,
-    });
-
-    if (this.hp <= 0) this.die(dir);
-    return true;
+    // batch1：路人口型（有 jawOpen 才有）；开放世界路人目前没有台词触发，先接好 update / bindFace，以后 NPC 开口直接 this.mouth.speak(text, sec)
+    this.mouth = null;
+    if (scanned) { try { this.mouth = makeMouth(mesh); } catch (err) { console.warn('npc makeMouth failed', scanKey, err); } }
+    if (this.motion && this.motion.bindFace) this.motion.bindFace(this.faceLife, this.mouth);
   }
 
   die(dir) {
@@ -1941,8 +2662,8 @@ class NPC {
     }
     this.t += dt;
 
-    // 布娃娃状态：骨骼由物理驱动（见 TELEKINESIS 一节），这里什么都不做
-    if (this.rag || this.gone) return;
+    // The knockback capsule or ragdoll owns the NPC's motion until release.
+    if (hasNpcPhysicsBody(this) || this.gone) return;
 
     if (this.dead) {
       this.deadT += dt;
@@ -1997,6 +2718,7 @@ class NPC {
       return;
     }
 
+    if (this.combat?.driven) return;
     const dx = playerPos.x - this.root.position.x;
     const dz = playerPos.z - this.root.position.z;
     const dist = Math.hypot(dx, dz);
@@ -2012,10 +2734,6 @@ class NPC {
       // staggered: no steering, the impulse owns the motion
       this.stagger = Math.max(0, this.stagger - dt * 2.6);
       this.speed *= 0.85;
-    } else if (this.hostile && dist < 14 && dist > 1.35) {
-      // only someone you have already hit comes after you; the rest are
-      // pedestrians going about their day
-      wantX = dx / dist; wantZ = dz / dist;
     } else if (wantX === 0 && wantZ === 0 && dist >= 1.35 && this.t > this.wanderT) {
       const wx = this.wander.x - this.root.position.x;
       const wz = this.wander.z - this.root.position.z;
@@ -2048,42 +2766,14 @@ class NPC {
     while (d < -Math.PI) d += Math.PI * 2;
     this.root.rotation.y += d * Math.min(1, 7 * dt);
 
-    // 有动捕时，受击 / 挥手按权重混入当前动作姿态；没有（扫描没载入）就走老的程序化姿态
-    const D = (b, x, y, z, s) => this.motion ? blendBoneDelta(b, x, y, z, s) : setBoneDelta(b, x * s, y * s, z * s);
-    const overlay = b => {
-      if (this.stagger > 0) {
-        const s = this.stagger;
-        D(b.spine, -0.7, 0, 0, s);
-        D(b.chest, -0.5, 0, 0, s);
-        D(b.head, 0.8, 0, 0, s);
-        D(b.armL, -0.9, 0, 0.9, s);
-        D(b.armR, -1.1, 0, -0.9, s);
-      }
-      // reaching swipe at melee range
-      if (this.attackCd > 0) this.attackCd = Math.max(0, this.attackCd - dt);
-      if (this.hostile && !this.gun && !this.rising && dist < 1.9 && this.attackCd <= 0) {
-        this.attackCd = 0.9;
-        playerHurt(6, this.root.position);
-      }
-      if (this.attackCd > 0.55) {
-        const s = (this.attackCd - 0.55) / 0.35;
-        D(b.armR, -1.9, 0, 0, s);
-        D(b.chest, 0, -0.5, 0, s);
-      }
-    };
     if (this.motion) {
-      // 被击退时的滑动不算走路：受击期间不让腿跟着速度迈步
-      this.motion.update(dt, this.speed * (1 - this.stagger));
-      if (this.rising) applyRising(this, dt);
-      overlay(this.bones);
-      if (this.gun) updateGunPose(this, dt);
-      // 眨眼：离玩家 45 m 以内才更新（远处看不见，省 CPU）；死了、布娃娃时不眨
-      if (this.faceLife && !this.dead && playerPos && this.root.position.distanceToSquared(playerPos) < 2025) this.faceLife.update(dt);
-    } else {
-      poseRig(this.bones, this.t, this.speed, overlay);
-      if (this.rising) applyRising(this, dt);
-      if (this.gun) updateGunPose(this, dt);
-    }
+      this.motion.update(dt, this.speed);
+      if (dist < 45) r15CrowdLife(this, dt, addBoneDelta);   // R15: synced arm swing, breathing, weight shift, head look-around
+      if (this.faceLife && dist < 45) this.faceLife.update(dt);
+      if (this.mouth && dist < 45) this.mouth.update(dt);
+    } else poseRig(this.bones, this.t, this.speed);
+    if (this.rising) applyRising(this, dt);
+    if (this.gun) updateGunPose(this, dt);
   }
 }
 
@@ -2108,7 +2798,9 @@ function spawnNPCs(count = 6) {
     let z = base.z + Math.sin(a) * r;
     // nudge out of a building if the ring landed inside one
     for (let k = 0; k < 12 && collides(x, z); k++) { x += Math.cos(a) * 1.2; z += Math.sin(a) * 1.2; }
-    npcs.push(new NPC(x, z));
+    const npc = new NPC(x, z, { scan: CROWD_SCANS[i % CROWD_SCANS.length] });
+    npcs.push(npc);
+    meleeArena.add(npc, { faction: 'crowd' });
   }
   log(`NPC：${npcs.length} 名（动捕动画 · 受击 / 击倒）`);
 }
@@ -2116,15 +2808,10 @@ function spawnNPCs(count = 6) {
 // ---- player combat state ----
 const player = { hp: 100, maxHp: 100, hurtT: 0 };
 
-function playerHurt(amount, from) {
-  if (player.hp <= 0) return;
-  player.hp = Math.max(0, player.hp - amount);
+function playerHurt(blocked) {
   player.hurtT = 1;
-  actor && (actor.flinch = 1);
-  shake = Math.max(shake, 0.28);
-  flashScreen(0.35);
+  flashScreen(blocked ? 0.13 : 0.31);
   updateHpBar();
-  if (player.hp <= 0) log('你受了重伤 — 按 H 恢复', 'err');
 }
 
 let hurtEl = null;
@@ -2158,46 +2845,74 @@ function updateHpBar() {
   hpFillEl.style.width = (100 * player.hp / player.maxHp) + '%';
 }
 
-// a melee swing: hit the nearest NPC inside the arc, once per swing
 function doMelee() {
-  if (!state.running || state.void) return;
-  if (actor.swing > 0.05) return;
-  actor.swing = SWING_TIME;
-  const origin = new THREE.Vector3(state.pos.x, 0, state.pos.z);
-  const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
-  let best = null, bestD = 1e9, bestPoint = null;
-  for (const n of npcs) {
-    if (n.dead || n.rag) continue;
-    const dx = n.root.position.x - origin.x;
-    const dz = n.root.position.z - origin.z;
-    const d = Math.hypot(dx, dz);
-    if (d > SWING_REACH + 0.45) continue;
-    const dot = (dx / d) * fwd.x + (dz / d) * fwd.z;
-    if (dot < SWING_ARC) continue;
-    if (d < bestD) {
-      bestD = d; best = n;
-      bestPoint = new THREE.Vector3(
-        n.root.position.x - dx / d * 0.16,
-        1.25 + Math.random() * 0.25,
-        n.root.position.z - dz / d * 0.16);
-    }
+  if (!state.running || state.void || cine || !actor) return false;
+  return meleeArena.press(actor.combat, state.yaw + Math.PI);
+}
+// Melee events → hit-stop / camera shake / sound hooks. Call once per frame right after
+// `meleeArena.step(dt)`. Sounds are events only: listen with
+//   addEventListener('melee', e => { /* e.detail.sound: punch_light | punch_heavy | kick_heavy | block | guard_break | whiff | body_fall | getup | grunt | grapple_throw */ })
+const meleeLog = [];
+const _mev = new THREE.Vector3();
+function applyMeleeEvents() {
+  if (!meleeArena || !meleeArena.drainEvents) return;
+  const evs = meleeArena.drainEvents();
+  for (const ev of evs) {
+    const camD = ev.point ? camera.position.distanceTo(_mev.fromArray(ev.point)) : 10;
+    const falloff = THREE.MathUtils.clamp(1 - camD / 25, 0, 1);
+    if (ev.hitStop > 0) hitStop = Math.max(hitStop, ev.hitStop);
+    if (ev.shake > 0) shake = Math.max(shake, ev.pv ? ev.shake : ev.shake * falloff);
+    ev.camD = +camD.toFixed(2);
+    meleeLog.push(ev);
+    if (meleeLog.length > 48) meleeLog.shift();
+    if (ev.sound) dispatchEvent(new CustomEvent('melee', { detail: ev }));
   }
-  if (!best) {
-    // 没打到人：看拳头前面是不是树 / 墙（Rapier 射线打静态碰撞体）
-    if (punchWorld(fwd)) return;
-    // whiff: a little dust at the feet so the swing still reads
-    dustPS.emit({
-      x: origin.x + fwd.x * 1.2, y: 0.1, z: origin.z + fwd.z * 1.2,
-      spread: 1.1, count: 6, color: 0x8d8577, size: 0.1,
-      life: 0.35, drag: 3, gravity: -0.2,
-    });
-    return;
+}
+
+function clearCombatDuel() {
+  if (!worldDuel) return;
+  for (const f of [worldDuel.a, worldDuel.b]) {
+    const n = f.actor;
+    if (n.rag) n.rag.destroy();
+    meleeArena.remove(f);
+    n.motion?.mixer.stopAllAction();
+    scene.remove(n.root);
+    const i = npcs.indexOf(n);
+    if (i >= 0) npcs.splice(i, 1);
   }
-  // 手打伤了，出拳也就没那么狠
-  best.hurt(bestPoint, fwd, (34 + Math.random() * 12) * (1 - (player.hand || 0) / 170));
-  hitStop = Math.max(hitStop, 0.055);
-  shake = Math.max(shake, 0.34);
-  updateHpBar();
+  worldDuel = null;
+}
+
+function spawnCombatDuel(opts = {}) {
+  if (!DEV || !state.running || state.void || pro?.active || !scanCache.has('nancy')) return null;
+  const scan = opts.opponent || 'brenner';
+  if (!scanCache.has(scan)) return null;
+  const yaw = opts.yaw ?? state.yaw + Math.PI / 2;
+  const dx = Math.sin(yaw) * 1.5, dz = Math.cos(yaw) * 1.5;
+  let x = opts.x ?? state.pos.x - Math.sin(state.yaw) * 4;
+  let z = opts.z ?? state.pos.z - Math.cos(state.yaw) * 4;
+  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+  for (let i = 0; i < 32; i++) {
+    if (!collides(x, z) && !collides(x - dx, z - dz) && !collides(x + dx, z + dz)) break;
+    if (opts.x != null || opts.z != null || i === 31) return null;
+    x += fx * 0.45; z += fz * 0.45;
+  }
+  clearCombatDuel();
+  const nanxi = new NPC(x - dx, z - dz, { scan: 'nancy' });
+  const opponent = new NPC(x + dx, z + dz, { scan });
+  nanxi.wanderT = opponent.wanderT = Infinity;
+  nanxi.root.rotation.y = yaw;
+  opponent.root.rotation.y = yaw + Math.PI;
+  let seed = opts.seed;
+  const random = Number.isInteger(seed) ? () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  } : Math.random;
+  worldDuel = startDuel(meleeArena, nanxi, opponent, { opponentProfile: opts.profile || FIGHTERS.trained, random });
+  if (!worldDuel) { scene.remove(nanxi.root, opponent.root); return null; }
+  npcs.push(nanxi, opponent);
+  log('南希对练 · E / J 出拳 · C 格挡 · X 闪躲');
+  return worldDuel;
 }
 
 // =========================================================================
@@ -2417,6 +3132,7 @@ function enterTK() { log('念力已并到左键：十一对着人或物件按左
 function exitTK() {
   if (TK.held) releaseHeld(null);
   if (TK.obj) { const o = TK.obj; TK.obj = null; loose.release(o, null, null); }
+  TK.phase = 'idle'; TK.queuedThrow = false; TK.thrT = 0;
   setTkGlow(null);
   setTkMark(null);
   if (actor && actor.motion) actor.motion.setOverlay(null);
@@ -2601,10 +3317,125 @@ function setTkMark(p, r = 0.6, label = '') {
   tkMarkEl.style.opacity = '1';
 }
 
+// ===================== TK v2 — lift / hold / throw / Eleven pose =====================
+// Timeline of one lift (all numbers are the constants below):
+//   click ─ raise 0.28 s (arms come up by IK, NPC gripped in place) ─ lift 1.10 s (quintic, no snap)
+//         ─ hold (spring-damper, sway, struggle, strain) ─ click ─ windup 0.07 s ─ RELEASE
+//         ─ extension to 0.20 s ─ arms held out to 0.45 s ─ fade to 0.75 s
+const TK_RAISE = 0.22;          // s, arms rise before the body leaves the ground (v2: 0.28)
+const TK_LIFT = 0.75;           // s, quintic smootherstep start → hold point (v2: 1.10). Lift complete at holdT 0.97 s
+const TK_K = 47.6;              // 1/s², per-unit-mass stiffness (ωn 6.90 rad/s = 1.10 Hz; 70 kg → 3.33 kN/m)
+const TK_C = 7.6;               // 1/s,  per-unit-mass damping  (ζ 0.55;              70 kg → 532 N·s/m)
+const TK_AMAX = 26;             // m/s², spring acceleration cap (gravity compensation not included)
+const TK_HOLD_Y = 2.05;         // m, held COM above Eleven's feet at level aim
+const TK_OBJ_HOLD_Y = 1.90;     // m, held prop centre above Eleven's feet
+const TK_AIM_RANGE = [-0.45, 0.55]; // m, pitch moves the hold point this much
+const TK_MAX_H = 2.60;          // m, hard cap: COM ≤ Eleven feet + 2.60
+const TK_MIN_CLEAR = 1.25;      // m, COM ≥ ground + 1.25 while held (feet ~0.1 m clear)
+const TK_YAW_TAU = 0.30;        // s, hold point follows Eleven's yaw with this lag …
+const TK_YAW_RATE = 2.0;        // rad/s … and at most this angular speed
+const TK_SWAY_ACC = 0.05;       // m per m/s² of Eleven's (low-passed) acceleration, opposite direction
+const TK_SWAY_TURN = 0.15;      // m per rad/s of hold-yaw rate (×d/3), trailing the turn
+const TK_SWAY_MAX = 0.60;       // m, sway offset cap
+const TK_BOB = 0.05;            // m, idle float bob at 1.7 rad/s
+const TK_FACE_K = 2.2, TK_FACE_C = 2.0;   // 1/s², 1/s: yaw toward Eleven (ζ 0.67, ~2.5 s to face)
+const TK_UP_K = 16, TK_UP_C = 3.2;        // 1/s², 1/s: upright assist (ζ 0.40 → visible pendulum)
+const TK_STRAIN_T = 9;          // s of lifted hold to reach strain 1 at 70 kg (heavier = faster)
+const TK_DROP_AFTER = 1.5;      // s at strain 1 → drops it
+const TK_SAG = 0.22;            // m the hold point sags at strain 1
+const TK_JIT = 0.02;            // m body jitter at strain 1 (7.9 + 11.3 Hz)
+const TK_TREM = [0.003, 0.012, 0.008];    // m hand tremble: base, ×strain, while victim struggles
+const TK_REACH_HOLD = 0.86, TK_REACH_WIND = 0.62, TK_REACH_THRUST = 0.99;   // × arm length
+const TK_REL = 0.07, TK_FULL = 0.20, TK_FADE = 0.45, TK_END = 0.75;         // s after throw click
+const TK_THROW_MIN = 12;        // m/s at charge 0; charge 1 = TK_THROW (19 m/s, line 14, unchanged). |v| never exceeds TK_THROW
+const TK_CHARGE_T = [0.4, 2.0]; // s of hold → charge 0..1 (smoothstep)
+const TK_SPIN = [2.0, 2.0];     // rad/s forward tumble = a + b·charge (deterministic → predictable)
+const TK_PULLBACK = 0.25;       // m the body is drawn toward Eleven during windup
+// struggle (alive victims)
+const TK_CALM = [0.7, 1.3];     // s between struggle bursts (seeded)
+const TK_BURST = [0.35, 0.55];  // s burst length
+const TK_KICK_DT = 0.12;        // s between alternating kicks inside a burst
+const TK_KICK_DV = 2.6;         // m/s shin velocity kick per impulse
+const TK_FLAIL_DV = 2.0;        // m/s forearm velocity kick per impulse
+const TK_TWIST = 1.4;           // rad/s chest yaw kick at burst start
+const TK_TONES = {                 // [k 1/s², c 1/s] per joint group (Rapier acceleration-based motors)
+  dead:  { trunk: [0, 0.7], neck: [0, 0.7], shoulder: [0, 0.7], elbow: [0, 0.7], hip: [0, 0.7], knee: [0, 0.7] },
+  grip:  { trunk: [60, 7], neck: [20, 3], shoulder: [14, 2.2], elbow: [10, 1.8], hip: [20, 3], knee: [16, 2.5] },
+  calm:  { trunk: [40, 6], neck: [14, 2.4], shoulder: [10, 1.8], elbow: [8, 1.4], hip: [12, 2], knee: [9, 1.5] },
+  burst: { trunk: [55, 6.5], neck: [25, 3.5], shoulder: [60, 5], elbow: [50, 4.5], hip: [70, 5.5], knee: [60, 5] },
+};
+// dangling targets (rad, character axes; see ragdoll.js LIM): knees bent, thighs slightly forward,
+// arms a little forward/out with bent elbows, head drooped forward
+const TK_HANG = {
+  thighL: [-0.18, 0, 0.06], thighR: [-0.18, 0, -0.06], shinL: [0.42], shinR: [0.30],
+  armL: [-0.25, 0, 0.22], armR: [-0.30, 0, -0.22], foreL: [-0.55], foreR: [-0.45],
+  head: [0.18, 0, 0], abdomen: [0.06, 0, 0], chest: [0.04, 0, 0],
+};
+// impact damage from contact impulse (thrown NPCs) — v3
+//   Δv = | ΣJ_contact / M − g·T_contact |   (J from physics.drainGroups(): momentum-derived, N·s, vector)
+//   impact dmg = min(60, 4·(Δv − 4)) × fallMult;  fallMult = 1 + 0.08·clamp(fallH − 1.2, 0, 3.75)  (first impact only, ≤ 1.3)
+//   per flight (all impacts + bystander hit) ≤ 85  → a 100 hp NPC survives one throw with ≥ 15 hp
+//   Δv is physically bounded by |v_in|·(1+e): a 19 m/s throw can never produce Δv > ~20 m/s.
+const TK_DMG_WIN = 0.10;        // s, contact impulses inside this window form one impact
+const TK_DMG_DV0 = 4.0;         // m/s, no damage below
+const TK_DMG_K = 4.0;           // hp per m/s above TK_DMG_DV0 (linear)
+const TK_DMG_IMPACT_MAX = 60;   // hp, cap per impact
+const TK_DMG_FLIGHT_MAX = 60;   // hp, cap per flight (a thrown NPC loses 40–60 and survives with ≥ 40)
+// First impact of a real throw: Δv alone undercounts it — a 16.5 m/s throw that meets the ground at a
+// shallow angle only arrests ~5.6 m/s vertically and skids, which scored 7 hp. Score it from
+// max(Δv, incoming COM speed) instead, clamped to [40, 60]: 12 m/s (charge 0) → 40, 19 m/s (charge 1) → 60.
+const TK_THROW_HIT_V = 8.0;     // m/s incoming speed that counts as a thrown hit
+const TK_THROW_DMG = [40, 60];  // hp range of that first impact
+const TK_FALL_H0 = 1.2, TK_FALL_MULT = 0.08, TK_FALL_MULT_MAX = 1.3;   // fall height scales the first impact
+const TK_FLIGHT_MAX = 8;        // s a thrown body is tracked
+// chain knockdown of bystanders
+const TK_CHAIN_V = 4.0;         // m/s min COM speed to knock someone down
+const TK_CHAIN_R = 0.55;        // m horizontal radius of the sweep
+const TK_CHAIN_H = [-0.2, 2.0]; // m COM height above bystander feet that counts
+const TK_CHAIN_E = 0.15;        // restitution of the body-body hit
+const TK_CHAIN_MAX = 3;         // chain depth (thrown → hit → hit → hit)
+const TK_CHAIN_VY = 1.5;        // m/s min upward velocity given to a bystander
+const TK_CHAIN_DMG = 1.6;       // hp per m/s of hitting speed
+const _tkF1 = new THREE.Vector3(), _tkF2 = new THREE.Vector3(), _tkF3 = new THREE.Vector3(), _tkF4 = new THREE.Vector3();
+const _tkI0 = new THREE.Vector3(), _tkI1 = new THREE.Vector3(), _tkI2 = new THREE.Vector3(), _tkI3 = new THREE.Vector3();
+const _ika = new THREE.Vector3(), _ikb = new THREE.Vector3(), _ikc = new THREE.Vector3();
+const _ikAC = new THREE.Vector3(), _ikAB = new THREE.Vector3(), _ikBA = new THREE.Vector3(), _ikBC = new THREE.Vector3(), _ikAT = new THREE.Vector3();
+const _ikX0 = new THREE.Vector3(), _ikX1 = new THREE.Vector3(), _ikPole = new THREE.Vector3(0, -1, 0);
+const _ikR0 = new THREE.Quaternion(), _ikR1 = new THREE.Quaternion(), _ikR2 = new THREE.Quaternion();
+const _ikQA = new THREE.Quaternion(), _ikQB = new THREE.Quaternion(), _ikQ = new THREE.Quaternion(), _ikD = new THREE.Quaternion();
+const tkSmooth = u => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
+const tkS5 = u => { u = Math.min(1, Math.max(0, u)); return u * u * u * (u * (u * 6 - 15) + 10); };
+const tkS5d = u => (u <= 0 || u >= 1) ? 0 : 30 * u * u * (u - 1) * (u - 1);
+const tkS5dd = u => (u <= 0 || u >= 1) ? 0 : 60 * u * (1 - u) * (1 - 2 * u);
+const tkWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+function tkRng(seed) {                    // mulberry32, deterministic struggle per victim
+  let s = seed >>> 0;
+  return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+Object.assign(TK, {
+  phase: 'idle', thrT: 0, liftT: 0, frame: 0, poseFrame: -1, queuedThrow: false,
+  start: new THREE.Vector3(), tgt: new THREE.Vector3(), vt: new THREE.Vector3(), at: new THREE.Vector3(),
+  hpt: new THREE.Vector3(), hptPrev: new THREE.Vector3(), vHold: new THREE.Vector3(),
+  hy: 0, hyRate: 0, vE: new THREE.Vector3(), aE: new THREE.Vector3(),
+  strain: 0, strainFullT: 0, charge: 0, mass: 70, massK: 1, bled: false, hudT: 0, hudStrain: -1,
+  throwDir: new THREE.Vector3(0, 0, -1), thrFocus: new THREE.Vector3(),
+  ikW: 0, ikT: { L: new THREE.Vector3(), R: new THREE.Vector3() }, reach: TK_REACH_HOLD, lean: 0,
+  sg: { next: 0.6, burst: 0, kickT: 0, side: 1, rnd: Math.random },
+  spring: null, preOff: null, lastContacts: 0, lastThrow: null,
+});
+TK.spring = { target: TK.tgt, vt: TK.vt, at: TK.at, k: TK_K, c: TK_C, aMax: TK_AMAX, gComp: 1,
+  faceYaw: 0, kFace: TK_FACE_K, cFace: TK_FACE_C, kUp: TK_UP_K, cUp: TK_UP_C };
+
 // 返回 true = 这一下被念力用掉了（不再出拳）
 function tkClick() {
   if (!actor || player.down || story.busy || cine) return false;
-  if (TK.held || TK.obj) { if (TK.cool <= 0) { TK.cool = 0.25; throwHeld(); } return true; }
+  if (TK.held || TK.obj) {
+    if (TK.phase === 'thrust') return true;
+    if (TK.holdT < TK_RAISE) { TK.queuedThrow = true; return true; }   // throw fires the moment the raise ends
+    if (TK.cool <= 0) { TK.cool = 0.25; tkBeginThrow(); }
+    return true;
+  }
+  if (TK.phase === 'thrust' && TK.thrT < TK_FADE) return true;         // still mid-thrust: swallow, no punch
   if (TK.cool > 0) return false;
   const t = tkTarget();
   if (!t) return false;
@@ -2613,14 +3444,28 @@ function tkClick() {
   return true;
 }
 
+function tkBeginLift(c, mass, massK) {
+  TK.holdT = 0; TK.liftT = 0; TK.phase = 'raise'; TK.thrT = 0; TK.queuedThrow = false;
+  TK.strain = 0; TK.strainFullT = 0; TK.bled = false; TK.charge = 0; TK.hudStrain = -1;
+  TK.mass = mass; TK.massK = massK;
+  TK.start.copy(c); TK.tgt.copy(c); TK.vt.set(0, 0, 0); TK.at.set(0, 0, 0);
+  TK.hy = state.yaw; TK.hyRate = 0;
+  tkHoldPoint(TK.hpt); TK.hptPrev.copy(TK.hpt); TK.vHold.set(0, 0, 0);
+  if (!TK.preOff && physics.addPreStep) TK.preOff = physics.addPreStep(tkPrestep);
+  if (actor.motion) { actor.motion.cancel(); actor.motion.setOverlay('tk_hold'); }
+}
+
 function liftObj(o) {
   if (!loose.lift(o)) { log('物理还没准备好，稍等一下', 'warn'); return; }
-  TK.obj = o; TK.holdT = 0;
+  TK.obj = o;
   const d = Math.hypot(o.pos.x - state.pos.x, o.pos.z - state.pos.z);
   TK.holdDist = THREE.MathUtils.clamp(d * 0.6, 2.4 + o.radius * 0.6, 4.0 + o.radius * 0.6);
+  let mass = 80;
+  try { mass = o.body.mass(); } catch (e) {}
+  o.mass = mass;
+  tkBeginLift(o.pos, mass, THREE.MathUtils.clamp(mass / 150, 0.3, 1.6));
   setTkGlow(null); setTkMark(null);
   tkVisual(true);
-  if (actor.motion) { actor.motion.cancel(); actor.motion.setOverlay('tk_hold'); }
   shake = Math.max(shake, 0.16);
   pulseReticle(1.5);
   const c = o.pos;
@@ -2628,15 +3473,17 @@ function liftObj(o) {
     size: 0.06, sizeJitter: 0.8, life: 0.7, lifeJitter: 0.5, drag: 2.5, gravity: -1.2 });
   dustPS.emit({ x: c.x, y: surfaceY(c.x, c.z) + 0.05, z: c.z, spread: 1.6 + o.radius, count: 18, color: 0x8b8270,
     colorJitter: 0.15, size: 0.14, sizeJitter: 0.6, life: 0.8, lifeJitter: 0.5, drag: 2.8, gravity: -0.3 });
-  tkHud(`${o.name} · 左键 抛出 · 抬高视角扔得更远`);
+  tkHud(`${o.name} · 左键 抛出 · 举得越久扔得越远`);
   log(`念力：举起了${o.name} — 再按左键抛出`, 'warn');
 }
 
 function makeRagdollFor(n, tone) {
+  meleeArena.clearKnockback(n.combat);
   if (n.gun) dropGun(n);
   n.root.updateMatrixWorld(true);
-  const rag = createRagdoll(n.root, n.bones, { tone });
+  const rag = createRagdoll(n.root, n.bones, { tone, owner: n });
   if (!rag) return null;
+  rag.owner = n;
   // 皮肤的包围球按站立位置算，人被扔远了会被视锥剔掉
   n.mesh.traverse?.(o => { if (o.isMesh) o.frustumCulled = false; });
   n.rag = rag;
@@ -2648,12 +3495,16 @@ function makeRagdollFor(n, tone) {
 function liftNPC(n) {
   if (!n.rag && !makeRagdollFor(n, 0.5)) { log('这个人没法用念力举起（骨架不全）', 'err'); return; }
   n.ragState = 'held'; n.ragT = 0;
-  TK.held = n; TK.holdT = 0;
+  n.tkFlight = null;
+  TK.held = n;
   const c = n.rag.center(_tk1);
   TK.holdDist = THREE.MathUtils.clamp(Math.hypot(c.x - state.pos.x, c.z - state.pos.z) * 0.6, 2.8, 4.2);
+  const seed = (npcs.indexOf(n) + 1) * 7919 + 17;
+  TK.sg = { next: 0.45, burst: 0, kickT: 0, side: 1, flip: 1, rnd: tkRng(seed) };
+  tkBeginLift(c, n.rag.total, THREE.MathUtils.clamp(n.rag.total / 70, 0.5, 1.6));
+  n.rag.setJointTones(n.dead ? TK_TONES.dead : TK_TONES.grip, n.dead ? null : TK_HANG);
   setTkGlow(n); setTkMark(null);
   tkVisual(true);
-  if (actor.motion) { actor.motion.cancel(); actor.motion.setOverlay('tk_hold'); }
   shake = Math.max(shake, 0.2);
   pulseReticle(1.6);
   sparkPS.emit({ x: c.x, y: c.y, z: c.z, spread: 2.2, count: 40, color: 0x8dffb4, colorJitter: 0.25,
@@ -2661,21 +3512,30 @@ function liftNPC(n) {
   const gx = n.root.position.x, gz = n.root.position.z;
   dustPS.emit({ x: gx, y: surfaceY(gx, gz) + 0.05, z: gz, spread: 2.4, count: 24, color: 0x8b8270,
     colorJitter: 0.15, size: 0.16, sizeJitter: 0.6, life: 0.8, lifeJitter: 0.5, drag: 2.8, gravity: -0.3 });
-  tkHud('再按左键 抛出 · 抬高视角扔得更远');
+  tkHud('再按左键 抛出 · 举得越久扔得越远');
   log(n.dead ? '念力：举起了尸体' : '念力：把人举到了半空 — 再按左键抛出', 'warn');
 }
 
-// 托举点：南希前方 holdDist，0.9 秒慢慢升到离地约 1 m，跟着视角上下
-function tkHoldTarget(out) {
-  const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+// 托举点（不含起举插值）：十一前方 holdDist，跟着视角上下，带摆荡 / 吃力下沉 / 漂浮
+function tkHoldPoint(out) {
+  const fx = -Math.sin(TK.hy), fz = -Math.cos(TK.hy);
   let d = TK.holdDist;
   for (let k = 0; k < 6 && collides(state.pos.x + fx * d, state.pos.z + fz * d); k++) d *= 0.8;
-  const x = state.pos.x + fx * d, z = state.pos.z + fz * d;
-  const lift = Math.min(1, TK.holdT / 0.9), e = lift * lift * (3 - 2 * lift);
-  const aim = THREE.MathUtils.clamp(Math.sin(state.pitch + 0.08) * d, -0.5, 1.8);
-  const y = state.pos.y + 0.95 + e * (1.05 + aim) + Math.sin(TK.holdT * 1.7) * 0.06;
-  return out.set(x, Math.max(y, surfaceY(x, z) + 0.95), z);
+  let sx = -TK_SWAY_ACC * TK.aE.x, sz = -TK_SWAY_ACC * TK.aE.z;
+  const tr = -TK_SWAY_TURN * TK.hyRate * d / 3;          // along d(forward)/d(yaw) = (−cos, +sin)
+  sx += tr * -Math.cos(TK.hy); sz += tr * Math.sin(TK.hy);
+  const sl = Math.hypot(sx, sz);
+  if (sl > TK_SWAY_MAX) { sx *= TK_SWAY_MAX / sl; sz *= TK_SWAY_MAX / sl; }
+  const x = state.pos.x + fx * d + sx, z = state.pos.z + fz * d + sz;
+  const aim = THREE.MathUtils.clamp(Math.sin(state.pitch + 0.08) * d * 0.35, TK_AIM_RANGE[0], TK_AIM_RANGE[1]);
+  const obj = TK.obj;
+  let y = state.pos.y + (obj ? TK_OBJ_HOLD_Y : TK_HOLD_Y) + aim - TK.strain * TK_SAG + Math.sin(TK.t * 1.7) * TK_BOB;
+  y = Math.min(y, state.pos.y + TK_MAX_H);
+  const floor = surfaceY(x, z) + (obj ? obj.half.y + 0.35 : TK_MIN_CLEAR);
+  return out.set(x, Math.max(y, floor), z);
 }
+// 兼容旧调用（沙盒可能直接调 tkHoldTarget）：返回当前弹簧目标
+function tkHoldTarget(out) { return out.copy(TK.tgt); }
 
 // 被举着的活人：蹬腿、乱抓（马达目标按角色轴：髋 / 肩 [前后, 扭转, 左右]，膝 / 肘一个角）
 function struggleTargets(t) {
@@ -2689,29 +3549,155 @@ function struggleTargets(t) {
   };
 }
 
-function releaseHeld(vel, spin) {
+// per physics substep (registered with physics.addPreStep)
+function tkPrestep(h) {
   const n = TK.held;
-  if (!n) return;
-  TK.held = null;
-  n.ragState = 'flying'; n.ragT = 0; n.restT = 0; n.impactPeak = 0;
-  n.relPos = n.rag.center(new THREE.Vector3());
-  n.rag.setTone(n.dead ? 0 : 0.1);
-  if (vel) n.rag.setVelocity(vel, spin);
-  setTkGlow(null);
-  if (actor && actor.motion) actor.motion.setOverlay(null);
-  if (!vel) tkVisual(false);          // 放下（被打断）：立刻关；抛出：throwHeld 闪一下再关
+  if (n && n.rag && n.ragState === 'held') n.rag.tkSpring(TK.spring, h);
 }
 
-// 抛出后的画面：一闪，0.4 秒后绿色退掉
-function tkAfterThrow() {
-  canvas.style.filter = TK_FILTER + ' brightness(1.45) saturate(1.3)';
-  clearTimeout(TK.visT);
-  setTimeout(() => { if (TK.on) canvas.style.filter = TK_FILTER; }, 110);
-  TK.visT = setTimeout(() => { if (!TK.held && !TK.obj) tkVisual(false); }, 420);
+// 每帧：十一的速度 / 加速度（低通）和托举点偏航（滞后 + 限速）
+function tkTrackEleven(dt) {
+  if (dt <= 0) return;
+  const vx = state.vel ? state.vel.x : 0, vz = state.vel ? state.vel.z : 0;
+  const a = 1 - Math.exp(-dt * 6);
+  let ax = (vx - TK.vE.x) / dt, az = (vz - TK.vE.z) / dt;
+  const al = Math.hypot(ax, az);
+  if (al > 12) { ax *= 12 / al; az *= 12 / al; }
+  TK.aE.x += (ax - TK.aE.x) * a; TK.aE.z += (az - TK.aE.z) * a;
+  TK.vE.set(vx, 0, vz);
+  if (!TK.held && !TK.obj) { TK.hy = state.yaw; TK.hyRate = 0; return; }
+  const dy = tkWrap(state.yaw - TK.hy);
+  const step = THREE.MathUtils.clamp(dy * (1 - Math.exp(-dt / TK_YAW_TAU)), -TK_YAW_RATE * dt, TK_YAW_RATE * dt);
+  TK.hy = tkWrap(TK.hy + step);
+  TK.hyRate = step / dt;
+}
+
+function tkHoldStep(dt) {
+  TK.holdT += dt;
+  const n = TK.held, o = TK.obj;
+  if (TK.queuedThrow && TK.holdT >= TK_RAISE && TK.phase !== 'thrust') { TK.queuedThrow = false; tkBeginThrow(); }
+  if (TK.phase !== 'thrust') TK.phase = TK.holdT < TK_RAISE ? 'raise' : TK.holdT < TK_RAISE + TK_LIFT ? 'lift' : 'hold';
+  // hold point and its velocity (low-passed, 12/s)
+  tkHoldPoint(TK.hpt);
+  if (dt > 0) {
+    const a = 1 - Math.exp(-dt * 12);
+    TK.vHold.x += ((TK.hpt.x - TK.hptPrev.x) / dt - TK.vHold.x) * a;
+    TK.vHold.y += ((TK.hpt.y - TK.hptPrev.y) / dt - TK.vHold.y) * a;
+    TK.vHold.z += ((TK.hpt.z - TK.hptPrev.z) / dt - TK.vHold.z) * a;
+  }
+  TK.hptPrev.copy(TK.hpt);
+  // lift profile: tgt = start + (hold − start)·s(u), analytic feed-forward v/a
+  const u = (TK.holdT - TK_RAISE) / TK_LIFT;
+  const s = tkS5(u), sd = tkS5d(u) / TK_LIFT, sdd = tkS5dd(u) / (TK_LIFT * TK_LIFT);
+  const grip = 0.03 * tkSmooth(TK.holdT / TK_RAISE);               // heels come off the ground during the raise
+  _tkF1.subVectors(TK.hpt, TK.start);
+  TK.tgt.copy(TK.start).addScaledVector(_tkF1, s); TK.tgt.y += grip * (1 - s);
+  TK.vt.copy(_tkF1).multiplyScalar(sd).addScaledVector(TK.vHold, s);
+  TK.at.copy(_tkF1).multiplyScalar(sdd);
+  // throw windup: draw the body toward Eleven
+  if (TK.phase === 'thrust') {
+    const w = tkSmooth(TK.thrT / TK_REL) * TK_PULLBACK;
+    TK.tgt.x += Math.sin(TK.hy) * w; TK.tgt.z += Math.cos(TK.hy) * w;
+  }
+  // strain: grows only after the lift completes; heavier and struggling victims strain faster
+  TK.liftT = Math.max(0, TK.holdT - TK_RAISE - TK_LIFT);
+  if (TK.liftT > 0 && TK.phase !== 'thrust') {
+    const struggling = n && TK.sg.burst > 0 ? 1.25 : 1;
+    TK.strain = Math.min(1, TK.strain + dt * TK.massK * struggling / TK_STRAIN_T);
+  }
+  if (TK.strain > 0) {
+    const j = TK.strain * TK_JIT;
+    TK.tgt.x += j * Math.sin(TK.t * 49.6); TK.tgt.y += j * Math.sin(TK.t * 71.0 + 1.3); TK.tgt.z += j * Math.sin(TK.t * 57.2 + 2.6);
+  }
+  if (TK.strain >= 1) TK.strainFullT += dt;
+  if (TK.strain > 0.25) shake = Math.max(shake, 0.05 * TK.strain);
+  if (TK.strain >= 0.75 && !TK.bled && actor?.bones?.head) {
+    TK.bled = true;
+    const p = actor.bones.head.getWorldPosition(_tkF2);
+    bloodPS.emit({ x: p.x - Math.sin(state.yaw) * 0.08, y: p.y - 0.06, z: p.z - Math.cos(state.yaw) * 0.08, spread: 0.15, count: 6,
+      color: 0x8a0f12, colorJitter: 0.2, size: 0.02, sizeJitter: 0.4, life: 0.9, lifeJitter: 0.3, drag: 1.2, gravity: 9 });
+    log('十一流鼻血了 — 快撑不住了', 'warn');
+  }
+  TK.hudT -= dt;
+  if (TK.hudT <= 0 && Math.abs(TK.strain - TK.hudStrain) >= 0.05) {
+    TK.hudT = 0.2; TK.hudStrain = TK.strain;
+    tkHud(`再按左键 抛出 · 蓄力 ${Math.round(tkChargeNow() * 100)}% · 吃力 ${Math.round(TK.strain * 100)}%`);
+  }
+  if (TK.strainFullT >= TK_DROP_AFTER && TK.phase !== 'thrust') {
+    log('十一撑不住了，东西掉了下来', 'warn');
+    if (n) releaseHeld(null); else if (o) { TK.obj = null; loose.release(o, null, null); TK.phase = 'idle'; actor?.motion?.setOverlay(null); tkVisual(false); }
+    return;
+  }
+  if (o) {
+    loose.hold(o, TK.tgt, dt);
+    if (Math.random() < 0.6) {
+      const c = o.pos, r = o.radius + 0.2;
+      sparkPS.emit({ x: c.x + (Math.random() - 0.5) * r * 2, y: c.y + (Math.random() - 0.5) * r, z: c.z + (Math.random() - 0.5) * r * 2,
+        spread: 0.5, count: 2, color: 0x86ffae, colorJitter: 0.25, size: 0.05, sizeJitter: 0.6,
+        life: 0.6, lifeJitter: 0.4, drag: 1.5, gravity: -0.9 });
+    }
+    return;
+  }
+  if (!n || !n.rag) return;
+  // spring parameters for this frame (applied per substep in tkPrestep)
+  const c = n.rag.center(_tkF3);
+  const sp = TK.spring;
+  sp.faceYaw = Math.atan2(state.pos.x - c.x, state.pos.z - c.z);
+  const limp = n.dead || n.hp <= 0;
+  sp.kFace = limp ? 0.6 : TK_FACE_K; sp.cFace = limp ? 1.2 : TK_FACE_C;
+  sp.kUp = limp ? 4 : TK_UP_K; sp.cUp = limp ? 1.5 : TK_UP_C;
+  if (!physics.addPreStep) n.rag.tkSpring(sp, dt);       // old physics.js: once per frame
+  tkHeldPose(n, dt, limp);
+  if (Math.random() < 0.7) {
+    sparkPS.emit({ x: c.x + (Math.random() - 0.5) * 0.7, y: c.y + (Math.random() - 0.5) * 1.1, z: c.z + (Math.random() - 0.5) * 0.7,
+      spread: 0.5, count: 2, color: 0x86ffae, colorJitter: 0.25, size: 0.05, sizeJitter: 0.6,
+      life: 0.6, lifeJitter: 0.4, drag: 1.5, gravity: -0.9 });
+  }
+}
+
+// dangle / struggle: motor tones + periodic impulses
+function tkHeldPose(n, dt, limp) {
+  const rag = n.rag, sg = TK.sg;
+  if (limp) { rag.setJointTones(TK_TONES.dead, null); sg.burst = 0; return; }
+  if (TK.holdT < TK_RAISE) { rag.setJointTones(TK_TONES.grip, TK_HANG); return; }
+  if (sg.burst > 0) {
+    sg.burst -= dt; sg.kickT -= dt;
+    rag.setJointTones(TK_TONES.burst, struggleTargets(TK.t * 1.25));
+    if (sg.kickT <= 0) {
+      sg.kickT = TK_KICK_DT;
+      sg.side = -sg.side;
+      if (sg.side > 0) sg.flip = -sg.flip;
+      const yaw = rag.heading(), fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const S = sg.side > 0 ? 'L' : 'R', O = sg.side > 0 ? 'R' : 'L';
+      const k = TK_KICK_DV * sg.flip * Math.min(1, n.hp / 40 + 0.35);
+      rag.kick('shin' + S, fx * k, -0.3 * Math.abs(k), fz * k);
+      const rx = fz, rz = -fx, fl = TK_FLAIL_DV * (sg.side > 0 ? 1 : -1);
+      rag.kick('fore' + O, rx * fl, 0.4 * TK_FLAIL_DV, rz * fl);
+    }
+    if (sg.burst <= 0) sg.next = TK_CALM[0] + (TK_CALM[1] - TK_CALM[0]) * sg.rnd();
+  } else {
+    rag.setJointTones(TK_TONES.calm, TK_HANG);
+    sg.next -= dt;
+    if (sg.next <= 0 && TK.holdT > TK_RAISE + 0.3 && TK.phase !== 'thrust') {
+      sg.burst = TK_BURST[0] + (TK_BURST[1] - TK_BURST[0]) * sg.rnd();
+      sg.kickT = 0;
+      rag.addSpin('chest', 0, (sg.rnd() < 0.5 ? -1 : 1) * TK_TWIST, 0);
+      if (sg.rnd() < 0.35) sfx.grunt?.(camera.position.distanceTo(rag.center(_tkF4)));
+    }
+  }
+}
+
+function tkChargeNow() { return tkSmooth((TK.holdT - TK_CHARGE_T[0]) / (TK_CHARGE_T[1] - TK_CHARGE_T[0])); }
+
+function tkBeginThrow() {
+  if (!TK.held && !TK.obj) return false;
+  TK.phase = 'thrust'; TK.thrT = 0;
+  TK.charge = tkChargeNow();
+  return true;
 }
 
 // 抛出速度：视线前方 8° 以内有人 → 算一条抛物线正好砸中他的胸口（带一点提前量）；
-// 没有 → 顺着视线 + 往上抛一点
+// 没有 → 顺着视线 + 往上抛一点。保证 |v| ≤ speed（CCD 验证的上限）。
 function tkAimVelocity(from, speed, up, skip) {
   const dir = camera.getWorldDirection(_tk1);
   const h = Math.hypot(dir.x, dir.z) || 1;
@@ -2725,45 +3711,657 @@ function tkAimVelocity(from, speed, up, skip) {
     const a = Math.acos(THREE.MathUtils.clamp((dx * hx + dz * hz) / d, -1, 1));
     if (a < bestA) { bestA = a; best = m; }
   }
-  if (!best) return { v: new THREE.Vector3().copy(dir).multiplyScalar(speed).add(new THREE.Vector3(0, up, 0)), target: null };
+  if (!best) {
+    const v = new THREE.Vector3().copy(dir).multiplyScalar(speed).add(new THREE.Vector3(0, up, 0));
+    return { v: v.setLength(speed), target: null };
+  }
+  const hs = speed * 0.95, vyMax = speed * 0.31;          // 0.95² + 0.31² < 1 → |v| ≤ speed
   const tp = best.root.position.clone();
   tp.y += 1.15;
   const dx0 = tp.x - from.x, dz0 = tp.z - from.z;
-  let t = Math.hypot(dx0, dz0) / speed;
+  let t = Math.hypot(dx0, dz0) / hs;
   if (best.vel) { tp.x += best.vel.x * t; tp.z += best.vel.z * t; }
   const dx = tp.x - from.x, dz = tp.z - from.z, dh = Math.hypot(dx, dz) || 1;
-  t = dh / speed;
-  const vy = THREE.MathUtils.clamp((tp.y - from.y + 0.5 * 9.81 * t * t) / t, -speed, speed);
-  return { v: new THREE.Vector3(dx / dh * speed, vy, dz / dh * speed), target: best };
+  t = dh / hs;
+  const vy = THREE.MathUtils.clamp((tp.y - from.y + 0.5 * 9.81 * t * t) / t, -vyMax, vyMax);
+  return { v: new THREE.Vector3(dx / dh * hs, vy, dz / dh * hs), target: best };
 }
 
-function throwObj() {
-  const o = TK.obj;
-  if (!o) return;
-  TK.obj = null;
-  const dir = camera.getWorldDirection(_tk1).clone();
-  let mass = 80;
-  try { mass = o.body.mass(); } catch (e) {}
-  o.mass = mass;
-  const k = THREE.MathUtils.clamp(1.2 - mass / 300, 0.72, 1.1);    // 越重扔得越慢
-  const aim = tkAimVelocity(o.pos, TK_THROW * k, 3.6, null);
-  const v = aim.v;
-  if (aim.target) log(`念力：瞄准了路人`, 'warn');
-  const spin = { x: (Math.random() - 0.5) * 9, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 9 };
-  loose.release(o, { x: v.x, y: v.y, z: v.z }, spin);
-  setTkMark(null);
-  if (actor.motion) { actor.motion.setOverlay(null); actor.motion.play('push'); }
-  shake = Math.max(shake, 0.36);
-  pulseReticle(1.9);
-  tkAfterThrow();
-  const c = o.pos;
-  sparkPS.emit({ x: c.x, y: c.y, z: c.z, dir, spread: 3, count: 50, color: 0x9dffbf, colorJitter: 0.25,
+// 预测落点：质心按重力 + 线阻尼 0.04 积分，逐段打静态射线（与真实落点比较可得“弧线可预测性”）
+// v3: the old version cast a zero-thickness RAY from the COM. A tumbling 1.7 m ragdoll touches a trunk /
+// pole / wall up to ~0.5 m before its COM line does, so the ray flew past the tree and "landed" ~12 m further
+// (landErr 11.99). Now a COM-centred sphere of the body's half-extent is swept (castStaticBall), the hit is
+// classified ground vs obstacle, and the result is the COM at first contact — the same thing f.landed records.
+const TK_PRED_R = 0.50;          // m, NPC body sweep radius (pelvis→hand/foot reach while tumbling)
+const TK_AIM_R = 0.75;           // m, wider clearance used only when choosing a clear throw line
+function tkPredict(from, v, r = TK_PRED_R) {
+  if (!physReady) return null;
+  const ball = physics.castStaticBall;
+  const p = _tkF1.copy(from), vel = _tkF2.copy(v), h = 1 / 60, damp = 1 / (1 + 0.04 * h);   // Rapier damping form
+  for (let t = 0; t < 3; t += h) {
+    const nx = p.x + vel.x * h, ny = p.y + vel.y * h, nz = p.z + vel.z * h;
+    const L = Math.hypot(nx - p.x, ny - p.y, nz - p.z);
+    if (L > 1e-6) {
+      const dx = (nx - p.x) / L, dy = (ny - p.y) / L, dz = (nz - p.z) / L;
+      const hit = ball ? ball(p.x, p.y, p.z, dx, dy, dz, L, r) : physics.castStatic(p.x, p.y, p.z, dx, dy, dz, L);
+      if (hit) {
+        const gy = surfaceY(hit.x, hit.z);
+        const obs = hit.ny < 0.55 || hit.y - (ball ? r : 0) - gy > 0.6;     // wall / trunk / pole side or top of a prop
+        return { x: +hit.x.toFixed(2), y: +hit.y.toFixed(2), z: +hit.z.toFixed(2), t: +(t + hit.toi / L * h).toFixed(3), obs };
+      }
+    }
+    p.set(nx, ny, nz);
+    vel.y -= 9.81 * h; vel.multiplyScalar(damp);
+  }
+  return null;
+}
+// free throws only (no NPC target): if the arc meets an obstacle before the ground, search small yaw
+// offsets (≤ 15°) and extra loft for the nearest line whose wide sweep lands on open ground. |v| is kept.
+function tkClearAim(from, v) {
+  const p0 = tkPredict(from, v, TK_AIM_R);
+  if (!p0 || !p0.obs) return { v, adjDeg: 0, clear: !!p0 };
+  const sp = v.length(), yaw0 = Math.atan2(v.x, v.z), hs0 = Math.hypot(v.x, v.z);
+  const tmp = new THREE.Vector3();
+  for (const loft of [0, 0.12, 0.24]) {
+    for (const a of [0.05, -0.05, 0.10, -0.10, 0.15, -0.15, 0.20, -0.20, 0.26, -0.26]) {
+      const vy = Math.min(sp * 0.6, v.y + sp * loft), hs = Math.sqrt(Math.max(0, sp * sp - vy * vy));
+      tmp.set(Math.sin(yaw0 + a) * hs, vy, Math.cos(yaw0 + a) * hs);
+      const q = tkPredict(from, tmp, TK_AIM_R);
+      if (q && !q.obs) return { v: tmp.clone(), adjDeg: +(a * 180 / Math.PI).toFixed(1), loft, clear: true };
+    }
+  }
+  return { v, adjDeg: 0, clear: false, blockedAt: { x: p0.x, z: p0.z } };
+}
+
+function tkNewFlight(n, chain, v) {
+  const c = n.rag.center(new THREE.Vector3());
+  return { t: 0, chain, thrown: !!v, maxY: c.y, prev: c.clone(), hit: new Set([n]), dmg: 0, peakDv: 0, hp0: n.hp,
+    win: null, fallH: 0, fallDone: false, landed: null, impacts: [],
+    v0: v ? [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)] : null, pred: v ? tkPredict(c, v) : null };
+}
+
+
+function releaseHeld(vel, spin) {
+  const n = TK.held;
+  if (!n) return;
+  TK.held = null;
+  n.ragState = 'flying'; n.ragT = 0; n.restT = 0; n.impactPeak = 0;
+  n.relPos = n.rag.center(new THREE.Vector3());
+  n.rag.setTone(n.dead ? 0 : 0.1);
+  if (vel) n.rag.setVelocity(vel, spin);
+  n.tkFlight = tkNewFlight(n, 0, vel);          // dropped bodies are tracked too
+  n.tkOwnDmg = true;                            // TK owns this body's impact damage until it stands up / is re-lifted
+  setTkGlow(null);
+  if (!vel) {
+    TK.phase = 'idle';
+    if (actor && actor.motion) actor.motion.setOverlay(null);
+    tkVisual(false);
+  }
+}
+
+
+// 抛出后的画面：一闪，0.4 秒后绿色退掉
+function tkAfterThrow() {
+  canvas.style.filter = TK_FILTER + ' brightness(1.45) saturate(1.3)';
+  clearTimeout(TK.visT);
+  setTimeout(() => { if (TK.on) canvas.style.filter = TK_FILTER; }, 110);
+  TK.visT = setTimeout(() => { if (!TK.held && !TK.obj) tkVisual(false); }, 420);
+}
+
+function tkThrowFx(c, dir, count) {
+  sparkPS.emit({ x: c.x, y: c.y, z: c.z, dir, spread: 3, count, color: 0x9dffbf, colorJitter: 0.25,
     size: 0.07, sizeJitter: 0.8, life: 0.55, lifeJitter: 0.5, drag: 2.2, gravity: -0.6 });
   const gy = surfaceY(state.pos.x, state.pos.z);
-  dustPS.emit({ x: state.pos.x + dir.x, y: gy + 0.05, z: state.pos.z + dir.z, spread: 3, count: 22, color: 0x8b8270,
+  dustPS.emit({ x: state.pos.x + dir.x, y: gy + 0.05, z: state.pos.z + dir.z, spread: 3.2, count: 26, color: 0x8b8270,
     colorJitter: 0.15, size: 0.18, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.5, drag: 3, gravity: -0.25 });
-  log(`念力：把${o.name}扔了出去！`, 'warn');
+  shake = Math.max(shake, 0.42);
+  pulseReticle(1.9);
+  tkAfterThrow();
 }
+
+// the actual release (end of windup)
+function tkRelease() {
+  const charge = TK.charge;
+  const speed = TK_THROW_MIN + (TK_THROW - TK_THROW_MIN) * charge;
+  const standing = Math.hypot(TK.vE.x, TK.vE.z) < 0.5;
+  if (TK.obj) {
+    const o = TK.obj;
+    TK.obj = null;
+    const k = THREE.MathUtils.clamp(1.2 - o.mass / 300, 0.72, 1.1);    // 越重扔得越慢
+    const aim = tkAimVelocity(o.pos, Math.min(TK_THROW, speed * k), 3.6, null);
+    const v = aim.v, h = Math.hypot(v.x, v.z) || 1;
+    const tumble = TK_SPIN[0] + TK_SPIN[1] * charge;
+    const spin = { x: (v.z / h) * tumble, y: 0.6, z: (-v.x / h) * tumble };
+    loose.release(o, { x: v.x, y: v.y, z: v.z }, spin);
+    TK.throwDir.copy(v).normalize();
+    TK.lastThrow = { kind: 'obj', name: o.name, speed: +v.length().toFixed(2), charge: +charge.toFixed(2), v: v.toArray().map(x => +x.toFixed(2)), pred: tkPredict(o.pos, v, o.radius || 0.3) };
+    setTkMark(null);
+    if (aim.target) log('念力：瞄准了路人', 'warn');
+    tkThrowFx(o.pos, TK.throwDir, 50);
+    log(`念力：把${o.name}扔了出去！`, 'warn');
+  } else if (TK.held) {
+    const n = TK.held;
+    const from = n.rag.center(new THREE.Vector3());
+    const aim = tkAimVelocity(from, speed, 4.2, n);
+    const clr = aim.target ? null : tkClearAim(from, aim.v);
+    const v = clr ? clr.v : aim.v, h = Math.hypot(v.x, v.z) || 1;
+    const tumble = TK_SPIN[0] + TK_SPIN[1] * charge;
+    const spin = new THREE.Vector3((v.z / h) * tumble, 0, (-v.x / h) * tumble);   // 往前翻滚：ω = up × 前进方向
+    releaseHeld(v.clone(), spin);
+    TK.throwDir.copy(v).normalize();
+    TK.lastThrow = { kind: 'npc', speed: +v.length().toFixed(2), charge: +charge.toFixed(2), v: n.tkFlight.v0, pred: n.tkFlight.pred, target: !!aim.target,
+      aimAdjDeg: clr ? clr.adjDeg : 0, aimLoft: clr ? clr.loft || 0 : 0, aimClear: clr ? clr.clear : null, landErr: null };
+    if (aim.target) log('念力：瞄准了路人', 'warn');
+    tkThrowFx(from, TK.throwDir, 60);
+    log('念力：抛出！', 'warn');
+  }
+  if (actor?.bones?.chest) TK.thrFocus.copy(actor.bones.chest.getWorldPosition(_tkF1)).addScaledVector(TK.throwDir, 4);
+  if (actor && actor.motion) { actor.motion.setOverlay(null); if (standing) actor.motion.play('push'); }
+}
+
+function tkThrustStep(dt) {
+  TK.thrT += dt;
+  if ((TK.held || TK.obj) && TK.thrT >= TK_REL) tkRelease();
+  if (TK.thrT >= TK_END && !TK.held && !TK.obj) TK.phase = 'idle';
+}
+
+// 旧接口：沙盒 / 测试直接调 throwHeld() 时立即出手（不等 70 ms 预备），手臂照样前推
+function throwHeld() {
+  if (!TK.held && !TK.obj) return;
+  if (TK.phase !== 'thrust') tkBeginThrow();
+  TK.thrT = Math.max(TK.thrT, TK_REL);
+  tkRelease();
+}
+function throwObj() { if (TK.obj) throwHeld(); }
+
+// ---------------------------------------------------------------- flights: chain knockdown + damage windows
+function tkFlights(dt) {
+  for (const n of npcs) {
+    const f = n.tkFlight;
+    if (!f) continue;
+    if (!n.rag || n.gone || n.ragState === 'held') { n.tkFlight = null; continue; }
+    f.t += dt;
+    const c = n.rag.center(_tkF1);
+    if (!f.landed) f.maxY = Math.max(f.maxY, c.y);
+    if (f.win && TK.t - f.win.t0 >= TK_DMG_WIN) tkResolveImpact(n, f);
+    if (f.t > TK_FLIGHT_MAX) { if (f.win) tkResolveImpact(n, f); n.tkFlight = null; continue; }
+    const v = n.rag.linvel(_tkF2), sp = v.length();
+    if (!f.landed) f.vIn = sp;                      // last airborne COM speed = speed into the first impact
+    if (f.chain < TK_CHAIN_MAX && sp > TK_CHAIN_V && n.ragState === 'flying') tkSweep(n, f, c, v, sp);
+    f.prev.copy(c);
+  }
+}
+
+function tkSweep(n, f, c, v, sp) {
+  const a = f.prev;
+  const sx = c.x - a.x, sz = c.z - a.z, L2 = sx * sx + sz * sz;
+  for (const m of npcs) {
+    if (m === n || m.rag || m.dead || m.gone || m.rising || f.hit.has(m)) continue;
+    const px = m.root.position.x, pz = m.root.position.z;
+    const u = L2 > 1e-6 ? THREE.MathUtils.clamp(((px - a.x) * sx + (pz - a.z) * sz) / L2, 0, 1) : 1;
+    const qx = a.x + sx * u, qy = a.y + (c.y - a.y) * u, qz = a.z + sz * u;
+    if (Math.hypot(px - qx, pz - qz) > TK_CHAIN_R) continue;
+    const hgt = qy - m.root.position.y;
+    if (hgt < TK_CHAIN_H[0] || hgt > TK_CHAIN_H[1]) continue;
+    f.hit.add(m);
+    const hp0 = m.hp;
+    const rag = makeRagdollFor(m, 0.15);
+    if (!rag) continue;
+    const m1 = n.rag.total, m2 = rag.total, e = TK_CHAIN_E;
+    const k2 = (1 + e) * m1 / (m1 + m2), k1 = (m1 - e * m2) / (m1 + m2);      // momentum-conserving split
+    const hv = Math.hypot(v.x, v.z) || 1;
+    rag.setVelocity({ x: v.x * k2, y: Math.max(TK_CHAIN_VY, v.y * 0.3 + 1.2), z: v.z * k2 },
+      { x: (v.z / hv) * 3.5, y: 0, z: (-v.x / hv) * 3.5 });
+    n.rag.scaleVelocity(Math.max(0.1, k1));
+    const spHit = sp;
+    const dmg = Math.min(TK_DMG_FLIGHT_MAX, Math.round(TK_CHAIN_DMG * spHit));
+    v.multiplyScalar(Math.max(0.1, k1)); sp = v.length();
+    m.hp -= dmg;
+    m.ragState = 'flying'; m.ragT = 0; m.restT = 0; m.hostile = true;
+    m.relPos = rag.center(new THREE.Vector3());
+    m.impactPeak = 0;
+    m.tkFlight = tkNewFlight(m, f.chain + 1, null);
+    m.tkFlight.thrown = true; m.tkFlight.hit = f.hit; m.tkFlight.dmg = dmg; m.tkFlight.hp0 = hp0;
+    m.tkOwnDmg = true;
+    f.impacts.push({ t: +f.t.toFixed(3), kind: 'bystander', speed: +spHit.toFixed(2), dmg, chain: f.chain + 1 });
+    if (spHit > 8) bloodPS.emit({ x: qx, y: qy, z: qz, dir: _tk3.copy(v).normalize(), spread: 3, count: 26,
+      color: 0x7d0c10, colorJitter: 0.35, size: 0.07, sizeJitter: 0.9, life: 0.7, lifeJitter: 0.5, drag: 1.6, gravity: 12 });
+    sfx.impact(camera.position.distanceTo(c), false);
+    shake = Math.max(shake, 0.32);
+    hitStop = Math.max(hitStop, 0.03);
+    log(f.chain ? '连环撞倒！' : '飞出去的人撞倒了路人！', 'warn');
+    if (sp < TK_CHAIN_V) break;
+  }
+}
+
+function tkOpenWindow(n, f) {
+  if (!f.win) f.win = { t0: TK.t, Px: 0, Py: 0, Pz: 0, steps: 0, h: physics.PHYS_H || 1 / 120, part: 'pelvis', other: 'static', peak: 0 };
+  if (!f.landed) {
+    const c = n.rag.center(_tkF3);
+    f.landed = { x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2), t: +f.t.toFixed(3) };
+    f.fallH = Math.max(0, f.maxY - c.y);
+    if (f.pred && f.v0) {
+      f.landErr = +Math.hypot(f.pred.x - c.x, f.pred.z - c.z).toFixed(2);
+      f.landDt = +(f.t - f.pred.t).toFixed(3);
+      if (TK.lastThrow && TK.lastThrow.v === f.v0) { TK.lastThrow.landErr = f.landErr; TK.lastThrow.landDt = f.landDt; }
+      (TK.landLog || (TK.landLog = [])).push({ landErr: f.landErr, landDt: f.landDt, predObs: !!f.pred.obs, v0: f.v0 });
+      if (TK.landLog.length > 8) TK.landLog.shift();
+      console.info(`[tk] landErr ${f.landErr} m · dt ${f.landDt} s · pred ${f.pred.obs ? 'obstacle' : 'ground'}`);
+    }
+  }
+  return f.win;
+}
+
+// contact impulses → per-NPC impact windows.
+//   pairs  (drainContacts): which body part, what it hit
+//   groups (drainGroups):   the momentum-derived impulse VECTOR on the whole ragdoll (used for damage)
+
+
+// contact impulses (physics.drainContacts) → per-NPC impact windows
+function tkContacts() {
+  if (!physReady || !physics.drainContacts) return;
+  const list = physics.drainContacts();
+  const gl = physics.drainGroups ? physics.drainGroups() : [];
+  TK.lastContacts = list.length;
+  for (const r of list) {
+    for (let s = 0; s < 2; s++) {
+      const ta = s ? r.tagB : r.tagA, tb = s ? r.tagA : r.tagB;
+      if (!ta || ta.kind !== 'ragdoll' || !ta.rd || !ta.rd.owner) continue;
+      const n = ta.rd.owner, f = n.tkFlight;
+      if (!f || n.ragState === 'held' || !n.rag) continue;
+      const w = tkOpenWindow(n, f);
+      if (r.peak > w.peak) { w.peak = r.peak; w.part = ta.part; w.other = tb ? tb.kind : 'static'; }
+    }
+  }
+  for (const g of gl) {
+    const rd = g.key && g.key.rd;
+    if (!rd || !rd.owner) continue;
+    const n = rd.owner, f = n.tkFlight;
+    if (!f || n.ragState === 'held' || !n.rag) continue;
+    const w = tkOpenWindow(n, f);
+    w.Px += g.P.x; w.Py += g.P.y; w.Pz += g.P.z; w.steps += g.steps; w.h = g.h;
+  }
+}
+
+
+// pure damage formula (shared by tkResolveImpact and the tkDmgSelfTest probe)
+function tkImpactDmg(dv, vIn, first, thrown, mult, already = 0) {
+  let dmg = dv > TK_DMG_DV0 ? Math.min(TK_DMG_IMPACT_MAX, TK_DMG_K * (dv - TK_DMG_DV0) * mult) : 0;
+  if (first && thrown && vIn >= TK_THROW_HIT_V)
+    dmg = THREE.MathUtils.clamp(TK_DMG_K * (Math.max(dv, vIn) - TK_DMG_DV0) * mult, TK_THROW_DMG[0], TK_THROW_DMG[1]);
+  return Math.max(0, Math.min(Math.round(dmg), TK_DMG_FLIGHT_MAX - already));
+}
+// __game.tkDmgSelfTest(): formula table + PASS flag (no scene needed)
+function tkDmgSelfTest() {
+  const rows = [[5.6, 12, 1], [5.6, 16.5, 1], [5.6, 19, 1], [20, 19, 1.3], [5.6, 18, 1.05]].map(([dv, vIn, m]) => ({ dv, vIn, mult: m, dmg: tkImpactDmg(dv, vIn, true, true, m, 0) }));
+  const drop = tkImpactDmg(5.6, 6, true, false, 1, 0), later = tkImpactDmg(8, 0, false, true, 1, 50);
+  return { rows, dropNotThrown: drop, laterCappedAt60: later,
+    pass: rows.every(r => r.dmg >= TK_THROW_DMG[0] && r.dmg <= TK_THROW_DMG[1]) && drop < TK_THROW_DMG[0] && later <= 10 };
+}
+
+function tkResolveImpact(n, f) {
+  const w = f.win;
+  f.win = null;
+  if (!n.rag) return;
+  const M = n.rag.total, Tc = w.steps * w.h;
+  // contact Δv of the whole body; the weight-support part (g·T_contact, upward) is removed
+  const dvx = w.Px / M, dvy = w.Py / M - 9.81 * Tc, dvz = w.Pz / M;
+  const dv = Math.hypot(dvx, dvy, dvz);
+  f.peakDv = Math.max(f.peakDv, dv);
+  let mult = 1, first = false;
+  if (!f.fallDone) {
+    f.fallDone = true; first = true;
+    mult = Math.min(TK_FALL_MULT_MAX, 1 + TK_FALL_MULT * Math.max(0, f.fallH - TK_FALL_H0));
+  }
+  const vIn = f.vIn || 0;
+  let dmg = tkImpactDmg(dv, vIn, first, f.thrown, mult, f.dmg);
+  if (!n.dead && dmg > 0) n.hp -= dmg;
+  f.dmg += dmg;
+  f.impacts.push({ t: +f.t.toFixed(3), kind: w.other, part: w.part, J: +(M * dv).toFixed(1), dv: +dv.toFixed(2), vIn: first ? +vIn.toFixed(2) : undefined,
+    mult: +mult.toFixed(2), steps: w.steps, dmg });
+  if (dv < 2.5) return;
+  const p = n.rag.pos(w.part, _tkF4), gy = surfaceY(p.x, p.z), camD = camera.position.distanceTo(p);
+  dustPS.emit({ x: p.x, y: Math.max(gy + 0.05, p.y - 0.1), z: p.z, spread: 1 + dv * 0.12, count: Math.min(24, dv * 2) | 0, color: 0x8f8474,
+    colorJitter: 0.2, size: 0.14, sizeJitter: 0.7, life: 0.8, lifeJitter: 0.5, drag: 2.6, gravity: -0.35 });
+  if (dv > 9) bloodPS.emit({ x: p.x, y: p.y, z: p.z, spread: 2, count: Math.min(30, dv * 2) | 0, color: 0x7d0c10, colorJitter: 0.35,
+    size: 0.06, sizeJitter: 0.9, life: 0.7, lifeJitter: 0.5, drag: 1.6, gravity: 12 });
+  sfx.impact(camD, false);
+  shake = Math.max(shake, Math.min(0.35, dv * 0.025) * THREE.MathUtils.clamp(1 - camD / 30, 0, 1));
+  if (dv > 10 && camD < 14) hitStop = Math.max(hitStop, 0.04);
+}
+
+// Old landing damage in syncRagdolls (“飞出去多远 + 撞得多狠”) reads n.relPos and n.impactPeak.
+// While TK owns a body, keep relPos at the body and impactPeak at 0 so that formula sees ~0 distance
+// and ~0 impact. probe flights[].otherDmg shows any HP loss TK did not cause.
+function tkOwnDamage() {
+  for (const n of npcs) {
+    if (!n.tkOwnDmg) continue;
+    if (!n.rag || n.gone || n.rising) { n.tkOwnDmg = false; continue; }
+    if (n.ragState === 'held') continue;
+    n.impactPeak = 0;
+    if (n.relPos) n.rag.center(n.relPos);
+  }
+}
+
+function tkLiftStats(dt) {
+  const n = TK.held;
+  if (!n || !n.rag) return;
+  if (TK.holdT <= dt + 1e-6) { TK.liftErrMax = 0; TK.liftErrAtDone = null; }
+  const err = n.rag.center(_tkF4).distanceTo(TK.tgt);
+  if (TK.phase === 'raise' || TK.phase === 'lift') TK.liftErrMax = Math.max(TK.liftErrMax || 0, err);
+  if (TK.liftErrAtDone == null && TK.holdT >= TK_RAISE + TK_LIFT) TK.liftErrAtDone = err;
+}
+
+
+// ---------------------------------------------------------------- Eleven: arm IK + chest lean (post-animation)
+// two-bone IK (Holden): keeps the clip's elbow plane, solves shoulder+elbow so the
+// hand lands on T; slerped with weight w over the animated pose.
+function tkTwoBoneIK(A, B, C, T, w) {
+  A.getWorldPosition(_ika); B.getWorldPosition(_ikb); C.getWorldPosition(_ikc);
+  const lab = _ikb.distanceTo(_ika), lcb = _ikc.distanceTo(_ikb);
+  if (lab < 1e-4 || lcb < 1e-4) return;
+  const lat = THREE.MathUtils.clamp(T.distanceTo(_ika), 0.01, (lab + lcb) * 0.999);
+  const cl = x => Math.min(1, Math.max(-1, x));
+  _ikAC.subVectors(_ikc, _ika).normalize(); _ikAB.subVectors(_ikb, _ika).normalize();
+  _ikBA.subVectors(_ika, _ikb).normalize(); _ikBC.subVectors(_ikc, _ikb).normalize();
+  _ikAT.subVectors(T, _ika).normalize();
+  const acab0 = Math.acos(cl(_ikAC.dot(_ikAB))), babc0 = Math.acos(cl(_ikBA.dot(_ikBC))), acat0 = Math.acos(cl(_ikAC.dot(_ikAT)));
+  const acab1 = Math.acos(cl((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat)));
+  const babc1 = Math.acos(cl((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb)));
+  _ikX0.crossVectors(_ikAC, _ikAB);
+  if (_ikX0.lengthSq() < 1e-8) _ikX0.crossVectors(_ikAC, _ikPole);
+  if (_ikX0.lengthSq() < 1e-8) return;
+  _ikX0.normalize();
+  _ikR0.setFromAxisAngle(_ikX0, acab1 - acab0);
+  _ikR1.setFromAxisAngle(_ikX0, babc1 - babc0);
+  _ikX1.crossVectors(_ikAC, _ikAT);
+  if (_ikX1.lengthSq() > 1e-10) _ikR2.setFromAxisAngle(_ikX1.normalize(), acat0); else _ikR2.identity();
+  A.getWorldQuaternion(_ikQA); B.getWorldQuaternion(_ikQB);
+  _ikD.copy(_ikR2).multiply(_ikR0);
+  _ikQ.copy(_ikQA).invert().multiply(_ikD).multiply(_ikQA);
+  _ikD.copy(A.quaternion).multiply(_ikQ);
+  A.quaternion.slerp(_ikD, w);
+  _ikQ.copy(_ikQB).invert().multiply(_ikR1).multiply(_ikQB);
+  _ikD.copy(B.quaternion).multiply(_ikQ);
+  B.quaternion.slerp(_ikD, w);
+  A.updateMatrixWorld(true);
+}
+function tkRotateBoneWorld(bone, ax, ay, az, angle) {
+  _ikX0.set(ax, ay, az).normalize();
+  _ikR0.setFromAxisAngle(_ikX0, angle);
+  bone.getWorldQuaternion(_ikQA);
+  _ikQ.copy(_ikQA).invert().multiply(_ikR0).multiply(_ikQA);
+  bone.quaternion.multiply(_ikQ);
+  bone.updateMatrixWorld(true);
+}
+// weight / reach / lean for this frame
+function tkPoseParams(dt) {
+  if (TK.phase === 'raise' || TK.phase === 'lift' || TK.phase === 'hold') {
+    const r = tkSmooth(TK.holdT / TK_RAISE);
+    TK.ikW = r;
+    TK.reach = THREE.MathUtils.lerp(0.70, TK_REACH_HOLD, r) - 0.04 * TK.strain;
+    TK.lean = -(0.05 + 0.06 * TK.strain) * r;
+  } else if (TK.phase === 'thrust') {
+    const t = TK.thrT;
+    TK.ikW = t < TK_FADE ? 1 : 1 - tkSmooth((t - TK_FADE) / (TK_END - TK_FADE));
+    if (t < TK_REL) TK.reach = THREE.MathUtils.lerp(TK_REACH_HOLD, TK_REACH_WIND, tkSmooth(t / TK_REL));
+    else TK.reach = THREE.MathUtils.lerp(TK_REACH_WIND, TK_REACH_THRUST, tkSmooth((t - TK_REL) / (TK_FULL - TK_REL)));
+    if (t < TK_REL) TK.lean = -0.05 - 0.07 * tkSmooth(t / TK_REL);
+    else { const u = Math.min(1, (t - TK_REL) / (TK_END - TK_REL)); TK.lean = -0.12 * (1 - u) * (1 - u) + 0.24 * Math.sin(Math.PI * Math.pow(u, 0.7)); }
+  } else {
+    TK.ikW = Math.max(0, TK.ikW - dt * 8);
+    TK.lean *= Math.exp(-dt * 8);
+  }
+}
+function tkFocus(out) {
+  if (TK.held && TK.held.rag) return TK.held.rag.center(out);
+  if (TK.obj) return out.copy(TK.obj.pos);
+  return out.copy(TK.thrFocus);
+}
+function tkPostPose() {
+  if (TK.poseFrame === TK.frame) return;
+  if (!actor || !actor.bones || story.hero !== 'eleven' || TK.ikW < 0.002) return;
+  TK.poseFrame = TK.frame;
+  const B = actor.bones;
+  actor.root.updateMatrixWorld(true);
+  const fx = -Math.sin(TK.hy), fz = -Math.cos(TK.hy);
+  if (B.chest && Math.abs(TK.lean) > 1e-3) tkRotateBoneWorld(B.chest, fz, 0, -fx, TK.lean * TK.ikW);   // axis = up × forward
+  const focus = tkFocus(_tkI0);
+  const chestP = B.chest ? B.chest.getWorldPosition(_tkF4) : null;
+  const trem = TK_TREM[0] + TK_TREM[1] * TK.strain + (TK.held && TK.sg.burst > 0 ? TK_TREM[2] : 0);
+  for (const S of ['L', 'R']) {
+    const A = B['arm' + S], Fb = B['forearm' + S], Hb = Fb && Fb.children.find(c => c.isBone);
+    if (!A || !Fb || !Hb) continue;
+    const sh = A.getWorldPosition(_tkI1);
+    const len = sh.distanceTo(Fb.getWorldPosition(_tkI2)) + _tkI2.distanceTo(Hb.getWorldPosition(_tkI3));
+    // hands spread 0.18 m apart around the focus, on each shoulder's side
+    let ox = 0, oz = 0;
+    if (chestP) { ox = sh.x - chestP.x; oz = sh.z - chestP.z; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol; }
+    _tkI2.set(focus.x + ox * 0.18 - sh.x, focus.y - sh.y, focus.z + oz * 0.18 - sh.z);
+    const hl = Math.hypot(_tkI2.x, _tkI2.z) || 1e-3;
+    const el = THREE.MathUtils.clamp(Math.atan2(_tkI2.y, hl), -0.17, 0.95);          // never point below −10°
+    _tkI2.set(_tkI2.x / hl * Math.cos(el), Math.sin(el), _tkI2.z / hl * Math.cos(el));
+    const T = TK.ikT[S].copy(sh).addScaledVector(_tkI2, len * TK.reach);
+    const ph = S === 'L' ? 0 : 1.7;
+    T.x += trem * (0.6 * Math.sin(TK.t * 61 + ph) + 0.4 * Math.sin(TK.t * 83 + 2 * ph));
+    T.y += trem * (0.6 * Math.sin(TK.t * 67 + 1 + ph) + 0.4 * Math.sin(TK.t * 89 + ph));
+    T.z += trem * (0.6 * Math.sin(TK.t * 59 + 2 + ph) + 0.4 * Math.sin(TK.t * 79 + ph));
+    tkTwoBoneIK(A, Fb, Hb, T, TK.ikW);
+  }
+}
+// run the IK right after the hero's mixer, whatever order game.js updates in
+function tkHookMotion() {
+  const m = actor && actor.motion;
+  if (!m || m.__tkHooked || typeof m.update !== 'function') return;
+  const orig = m.update;
+  m.update = function (...args) {
+    const r = orig.apply(this, args);
+    try { if (actor && actor.motion === m) tkPostPose(); } catch (e) { console.warn('tkPostPose', e); }
+    return r;
+  };
+  m.__tkHooked = true;
+}
+
+// ---------------------------------------------------------------- TK camera framing
+// Pull back / up / over the right shoulder while holding, keep the point 12 m ahead of the
+// ORIGINAL camera at screen centre (reticle and throw aim unchanged at that range), widen FOV.
+// Applied right before render and undone right after, so the game's own camera code and smoothing
+// never see the offset. Camera shake/roll is preserved (rotation is pre-multiplied, not lookAt).
+const TKCAM = { back: 1.2, up: 0.70, side: 0.55, fov: 6, conv: 12, tauIn: 0.22, tauOut: 0.35, pad: 0.25,
+  torsoR: 0.17, headR: 0.11 };
+const _tc = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 50, saved: false, w: 0, last: 0,
+  f: new THREE.Vector3(), f2: new THREE.Vector3(), r: new THREE.Vector3(), p: new THREE.Vector3(), o: new THREE.Vector3(),
+  d: new THREE.Vector3(), a: new THREE.Vector3(), q: new THREE.Quaternion(),
+  s1: new THREE.Vector3(), s2: new THREE.Vector3(), s3: new THREE.Vector3(), s4: new THREE.Vector3(), s5: new THREE.Vector3() };
+TK.cam = { w: 0, offset: [0, 0, 0], blocked: false, fov: null, heldNdc: null, heldPx: null, heldOccluded: null, handsOccluded: null };
+function tkCamWant() {
+  return !!(actor && story.hero === 'eleven' && !state.void && !cine
+    && (TK.held || TK.obj || (TK.phase === 'thrust' && TK.thrT < TK_END)));
+}
+// closest distance between segments p1q1 and p2q2; returns [dist, s on p1q1]
+function tkSegSeg(p1, q1, p2, q2) {
+  const d1 = _tc.s1.subVectors(q1, p1), d2 = _tc.s2.subVectors(q2, p2), r = _tc.s3.subVectors(p1, p2);
+  const a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r);
+  let s, t;
+  if (a < 1e-9 && e < 1e-9) return [r.length(), 0];
+  if (a < 1e-9) { s = 0; t = THREE.MathUtils.clamp(f / e, 0, 1); }
+  else {
+    const c = d1.dot(r);
+    if (e < 1e-9) { t = 0; s = THREE.MathUtils.clamp(-c / a, 0, 1); }
+    else {
+      const b = d1.dot(d2), den = a * e - b * b;
+      s = den > 1e-9 ? THREE.MathUtils.clamp((b * f - c * e) / den, 0, 1) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = THREE.MathUtils.clamp(-c / a, 0, 1); }
+      else if (t > 1) { t = 1; s = THREE.MathUtils.clamp((b - c) / a, 0, 1); }
+    }
+  }
+  const c1 = _tc.s4.copy(p1).addScaledVector(d1, s), c2 = _tc.s5.copy(p2).addScaledVector(d2, t);
+  return [c1.distanceTo(c2), s];
+}
+// is the target point hidden behind Eleven's torso (hips→neck capsule) or head (sphere)?
+function tkOccludedByEleven(target) {
+  const B = actor && actor.bones;
+  if (!B || !B.hips) return null;
+  const cam = camera.position;
+  const hips = B.hips.getWorldPosition(new THREE.Vector3());
+  const neck = (B.neck || B.chest || B.head).getWorldPosition(new THREE.Vector3());
+  const [dt, st] = tkSegSeg(cam, target, hips, neck);
+  if (dt < TKCAM.torsoR && st < 0.97) return true;
+  if (B.head) {
+    const hp = B.head.getWorldPosition(new THREE.Vector3());
+    const [dh, sh] = tkSegSeg(cam, target, hp, hp);
+    if (dh < TKCAM.headR && sh < 0.97) return true;
+  }
+  return false;
+}
+function tkCamStats() {
+  const st = TK.cam;
+  const n = TK.held, o = TK.obj;
+  st.heldNdc = st.heldPx = st.heldOccluded = null;
+  if (n && n.rag) {
+    const c = n.rag.center(new THREE.Vector3());
+    const top = n.rag.pos('head', new THREE.Vector3()), bot = new THREE.Vector3(c.x, n.rag.lowestY(), c.z);
+    const pc = c.clone().project(camera), pt = top.project(camera), pb = bot.project(camera);
+    st.heldNdc = [+pc.x.toFixed(3), +pc.y.toFixed(3)];
+    st.heldPx = Math.round(Math.abs(pt.y - pb.y) * 0.5 * innerHeight);
+    st.heldOccluded = tkOccludedByEleven(c);
+  } else if (o) {
+    const c = o.pos.clone(), pc = c.clone().project(camera);
+    const pt = c.clone().setY(c.y + o.half.y).project(camera), pb = c.clone().setY(c.y - o.half.y).project(camera);
+    st.heldNdc = [+pc.x.toFixed(3), +pc.y.toFixed(3)];
+    st.heldPx = Math.round(Math.abs(pt.y - pb.y) * 0.5 * innerHeight);
+    st.heldOccluded = tkOccludedByEleven(c);
+  }
+  const B = actor && actor.bones;
+  if (B) {
+    st.handsOccluded = ['L', 'R'].map(S => {
+      const Fb = B['forearm' + S], Hb = Fb && Fb.children.find(c => c.isBone);
+      return Hb ? tkOccludedByEleven(Hb.getWorldPosition(new THREE.Vector3())) : null;
+    });
+  }
+}
+function tkCameraPre() {
+  const now = performance.now();
+  const dt = _tc.last ? Math.min(0.1, (now - _tc.last) / 1000) : 1 / 60;
+  _tc.last = now;
+  const want = tkCamWant() ? 1 : 0;
+  _tc.w += (want - _tc.w) * (1 - Math.exp(-dt / (want ? TKCAM.tauIn : TKCAM.tauOut)));
+  if (!want && _tc.w < 0.002) _tc.w = 0;
+  TK.cam.w = +_tc.w.toFixed(3);
+  if (_tc.w <= 0 || !actor) { TK.cam.offset = [0, 0, 0]; return; }
+  const w = tkSmooth(_tc.w);
+  _tc.pos.copy(camera.position); _tc.quat.copy(camera.quaternion); _tc.fov = camera.fov; _tc.saved = true;
+  const f = camera.getWorldDirection(_tc.f);
+  const r = _tc.r.crossVectors(f, UPV);
+  if (r.lengthSq() < 1e-6) r.set(1, 0, 0);
+  r.normalize();
+  const p = _tc.p.copy(camera.position).addScaledVector(f, -TKCAM.back * w)
+    .addScaledVector(UPV, TKCAM.up * w).addScaledVector(r, TKCAM.side * w);
+  // wall check: ray from Eleven's head to the framed position
+  const o = actor.bones?.head ? actor.bones.head.getWorldPosition(_tc.o) : _tc.o.set(state.pos.x, state.pos.y + 1.4, state.pos.z);
+  const d = _tc.d.subVectors(p, o), L = d.length();
+  TK.cam.blocked = false;
+  if (physReady && L > 1e-3) {
+    d.multiplyScalar(1 / L);
+    const hit = physics.castStatic(o.x, o.y, o.z, d.x, d.y, d.z, L + TKCAM.pad);
+    if (hit) { p.copy(o).addScaledVector(d, Math.max(0, hit.toi - TKCAM.pad)); TK.cam.blocked = true; }
+  }
+  const aim = _tc.a.copy(_tc.pos).addScaledVector(f, TKCAM.conv);
+  const f2 = _tc.f2.subVectors(aim, p).normalize();
+  _tc.q.setFromUnitVectors(f, f2);
+  TK.cam.offset = [+(p.x - _tc.pos.x).toFixed(3), +(p.y - _tc.pos.y).toFixed(3), +(p.z - _tc.pos.z).toFixed(3)];
+  camera.position.copy(p);
+  camera.quaternion.premultiply(_tc.q);
+  camera.fov = _tc.fov + TKCAM.fov * w;
+  TK.cam.fov = +camera.fov.toFixed(2);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+  tkCamStats();
+}
+function tkCameraPost() {
+  if (!_tc.saved) return;
+  _tc.saved = false;
+  camera.position.copy(_tc.pos);
+  camera.quaternion.copy(_tc.quat);
+  camera.fov = _tc.fov;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+}
+// ---------------------------------------------------------------- probe (__game.tkProbe)
+function tkProbe() {
+  const r3 = v => v ? [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)] : null;
+  const liftU = (TK.holdT - TK_RAISE) / TK_LIFT;
+  const out = {
+    phase: TK.phase, holdT: +TK.holdT.toFixed(3), thrT: +TK.thrT.toFixed(3),
+    // v2 "liftT" was seconds SINCE the lift finished (0.42 at holdT 1.8 = 1.8 − 1.38, phase already 'hold').
+    liftProgress: +tkS5(liftU).toFixed(3), liftDoneAt: +(TK_RAISE + TK_LIFT).toFixed(2),
+    timeInHold: +Math.max(0, TK.holdT - TK_RAISE - TK_LIFT).toFixed(3),
+    liftErrMax: TK.liftErrMax != null ? +TK.liftErrMax.toFixed(3) : null,
+    liftErrAtDone: TK.liftErrAtDone != null ? +TK.liftErrAtDone.toFixed(3) : null,
+    strain: +TK.strain.toFixed(3), charge: +(TK.held || TK.obj ? tkChargeNow() : TK.charge).toFixed(3),
+    ikW: +TK.ikW.toFixed(3), reach: +TK.reach.toFixed(3), leanRad: +TK.lean.toFixed(3), mass: +TK.mass.toFixed(1),
+    holdYawErrDeg: +(tkWrap(state.yaw - TK.hy) * 180 / Math.PI).toFixed(1), contactsLastFrame: TK.lastContacts,
+    lastThrow: TK.lastThrow, camera: TK.cam, eleven: null, held: null, obj: null, flights: [],
+  };
+  if (actor && actor.bones) {
+    const B = actor.bones, e = {};
+    const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+    for (const S of ['L', 'R']) {
+      const A = B['arm' + S], Fb = B['forearm' + S], Hb = Fb && Fb.children.find(c => c.isBone);
+      if (!A || !Hb) continue;
+      const sh = A.getWorldPosition(new THREE.Vector3()), hand = Hb.getWorldPosition(new THREE.Vector3());
+      e['shoulder' + S] = r3(sh); e['hand' + S] = r3(hand);
+      e['handAboveShoulder' + S] = +(hand.y - sh.y).toFixed(3);
+      e['handForward' + S] = +((hand.x - sh.x) * fx + (hand.z - sh.z) * fz).toFixed(3);
+      e['ikErr' + S] = TK.ikW > 0.99 ? +hand.distanceTo(TK.ikT[S]).toFixed(4) : null;
+    }
+    out.eleven = e;
+  }
+  const n = TK.held;
+  if (n && n.rag) {
+    const rag = n.rag, c = rag.center(new THREE.Vector3()), v = rag.linvel(new THREE.Vector3());
+    const gy = surfaceY(c.x, c.z);
+    out.held = {
+      mass: +rag.total.toFixed(1), com: r3(c), start: r3(TK.start), comRise: +(c.y - TK.start.y).toFixed(3),
+      target: r3(TK.tgt), holdPoint: r3(TK.hpt), err: +c.distanceTo(TK.tgt).toFixed(3), comVel: r3(v),
+      comAboveEleven: +(c.y - state.pos.y).toFixed(3), comAboveGround: +(c.y - gy).toFixed(3),
+      lowestBodyAboveGround: +(rag.lowestY() - gy).toFixed(3),
+      faceErrDeg: +(tkWrap(TK.spring.faceYaw - rag.heading()) * 180 / Math.PI).toFixed(1),
+      tone: +rag.tone.toFixed(3), struggling: TK.sg.burst > 0, nextBurst: +TK.sg.next.toFixed(2),
+      legDeg: [+rag.limbAngle('thighL', 'shinL').toFixed(1), +rag.limbAngle('thighR', 'shinR').toFixed(1)],
+      armDeg: [+rag.limbAngle('armL', 'foreL').toFixed(1), +rag.limbAngle('armR', 'foreR').toFixed(1)],
+      shinSpeed: [+rag.vel('shinL', new THREE.Vector3()).sub(v).length().toFixed(2), +rag.vel('shinR', new THREE.Vector3()).sub(v).length().toFixed(2)],
+    };
+  }
+  if (TK.obj) out.obj = { name: TK.obj.name, pos: r3(TK.obj.pos), target: r3(TK.tgt), err: +TK.obj.pos.distanceTo(TK.tgt).toFixed(3) };
+  for (const m of npcs) {
+    const f = m.tkFlight;
+    if (!f) continue;
+    out.flights.push({ npc: npcs.indexOf(m), t: +f.t.toFixed(2), chain: f.chain, v0: f.v0, pred: f.pred, landed: f.landed,
+      landErr: f.pred && f.landed ? +Math.hypot(f.pred.x - f.landed.x, f.pred.z - f.landed.z).toFixed(2) : null,
+      maxY: +f.maxY.toFixed(2), fallH: +f.fallH.toFixed(2), peakDv: +f.peakDv.toFixed(2), dmg: f.dmg, hp0: f.hp0, hp: m.hp,
+      otherDmg: f.hp0 != null ? Math.round(f.hp0 - m.hp - f.dmg) : null, impacts: f.impacts,
+      // thrown & first impact resolved at vIn ≥ 8 m/s → its dmg must be in [40, 60] and the flight total ≤ 60
+      dmgInBand: f.thrown && f.impacts.length ? (f.impacts[0].vIn >= TK_THROW_HIT_V
+        ? f.impacts[0].dmg >= TK_THROW_DMG[0] && f.impacts[0].dmg <= TK_THROW_DMG[1] && f.dmg <= TK_DMG_FLIGHT_MAX : null) : null });
+  }
+  // reviewer self-check. handsRaised: phase hold, both hands ≥ 0.05 m above and ≥ 0.20 m in front of the shoulder, not occluded
+  const e = out.eleven || {}, occ = (TK.cam && TK.cam.handsOccluded) || [null, null];
+  const raised = ['L', 'R'].every(S => e['handAboveShoulder' + S] >= 0.05 && e['handForward' + S] >= 0.20);
+  out.selfCheck = {
+    handsRaised: TK.phase === 'hold' ? raised : null,
+    handsVisible: TK.phase === 'hold' ? occ[0] === false && occ[1] === false : null,
+    flightsDmgInBand: out.flights.length ? out.flights.every(fl => fl.dmgInBand !== false) : null,
+    dmgFormula: tkDmgSelfTest().pass,
+    // last NPC throw: COM at first contact within 1.5 m of the predicted COM (open-ground prediction)
+    landErr: TK.landLog && TK.landLog.length ? TK.landLog[TK.landLog.length - 1].landErr : null,
+    landErrOk: TK.landLog && TK.landLog.length ? TK.landLog[TK.landLog.length - 1].landErr <= 1.5 : null,
+  };
+  out.landLog = TK.landLog || [];
+  return out;
+}
+
 
 // 物件飞行中：撞地 / 撞墙 / 撞树的特效；扫到站着的人就把人砸飞
 const looseHooks = {
@@ -2828,60 +4426,21 @@ const looseHooks = {
   },
 };
 
-function throwHeld() {
-  if (TK.obj) { throwObj(); return; }
-  const n = TK.held;
-  if (!n) return;
-  const aim = tkAimVelocity(n.rag.center(new THREE.Vector3()), TK_THROW, 4.2, n);
-  const dir = camera.getWorldDirection(_tk1).clone();
-  const v = aim.v;
-  // 往前翻滚：ω = up × 前进方向
-  const h = Math.hypot(dir.x, dir.z) || 1;
-  const spin = _tk3.set(dir.z / h, (Math.random() - 0.5) * 2.4, -dir.x / h);
-  const sm = 2.5 + Math.random() * 2.5;
-  spin.x *= sm; spin.z *= sm;
-  releaseHeld(v.clone(), spin.clone());
-  if (actor.motion) actor.motion.play('push');
-  shake = Math.max(shake, 0.42);
-  pulseReticle(1.9);
-  tkAfterThrow();
-  const c = n.relPos;
-  sparkPS.emit({ x: c.x, y: c.y, z: c.z, dir, spread: 3, count: 60, color: 0x9dffbf, colorJitter: 0.25,
-    size: 0.07, sizeJitter: 0.8, life: 0.55, lifeJitter: 0.5, drag: 2.2, gravity: -0.6 });
-  // 脚下一圈冲击波扬尘
-  const gy = surfaceY(state.pos.x, state.pos.z);
-  dustPS.emit({ x: state.pos.x + dir.x, y: gy + 0.05, z: state.pos.z + dir.z, spread: 3.2, count: 26, color: 0x8b8270,
-    colorJitter: 0.15, size: 0.18, sizeJitter: 0.6, life: 0.7, lifeJitter: 0.5, drag: 3, gravity: -0.25 });
-  log('念力：抛出！', 'warn');
-}
-
-// 物理步进之前：托举力、肌肉马达
+// 物理步进之前：托举力、肌肉马达；Eleven 的姿态参数；飞行中的人的连环撞倒 / 撞击伤害
 function updateTK(dt) {
   TK.t += dt;
+  TK.frame++;
   if (TK.cool > 0) TK.cool -= dt;
-  if ((TK.held || TK.obj) && (story.busy || cine || !actor || story.hero !== 'eleven')) exitTK();
-  if (TK.obj) {
-    TK.holdT += dt;
-    loose.hold(TK.obj, tkHoldTarget(_tk2), dt);
-    if (Math.random() < 0.6) {
-      const c = TK.obj.pos, r = TK.obj.radius + 0.2;
-      sparkPS.emit({ x: c.x + (Math.random() - 0.5) * r * 2, y: c.y + (Math.random() - 0.5) * r, z: c.z + (Math.random() - 0.5) * r * 2,
-        spread: 0.5, count: 2, color: 0x86ffae, colorJitter: 0.25, size: 0.05, sizeJitter: 0.6,
-        life: 0.6, lifeJitter: 0.4, drag: 1.5, gravity: -0.9 });
-    }
-  }
-  const held = TK.held;
-  if (held && held.rag) {
-    TK.holdT += dt;
-    held.rag.hold(tkHoldTarget(_tk2), UPV, dt, 1);
-    if (!held.dead) held.rag.setTone(0.55, struggleTargets(held.ragT || 0));
-    if (Math.random() < 0.7) {
-      const c = held.rag.center(_tk3);
-      sparkPS.emit({ x: c.x + (Math.random() - 0.5) * 0.7, y: c.y + (Math.random() - 0.5) * 1.1, z: c.z + (Math.random() - 0.5) * 0.7,
-        spread: 0.5, count: 2, color: 0x86ffae, colorJitter: 0.25, size: 0.05, sizeJitter: 0.6,
-        life: 0.6, lifeJitter: 0.4, drag: 1.5, gravity: -0.9 });
-    }
-  }
+  tkHookMotion();
+  if ((TK.held || TK.obj || TK.phase === 'thrust') && (story.busy || cine || !actor || story.hero !== 'eleven')) exitTK();
+  tkTrackEleven(dt);
+  tkContacts();
+  tkFlights(dt);
+  tkOwnDamage();
+  if (TK.held || TK.obj) tkHoldStep(dt);
+  if (TK.phase === 'thrust') tkThrustStep(dt);
+  tkPoseParams(dt);
+  tkLiftStats(dt);
   // 十一空手时：一直标出“左键会举起谁 / 什么”
   const canTK = actor && story.hero === 'eleven' && !TK.held && !TK.obj && !state.void && !story.busy && !cine && !player.down;
   if (canTK) {
@@ -2892,8 +4451,6 @@ function updateTK(dt) {
     else setTkMark(null);
   } else if (!TK.held && !TK.obj) { setTkGlow(null); setTkMark(null); }
   {
-    // 只给“正在被举着”的人一点绿光；候选目标只用屏幕上的四角框标出来
-    // （扫描模型的材质带 emissiveMap，候选时也发光会让路人整个变绿）
     if (TK.cand && !TK.held) paintEmissive(TK.cand, 0, 0, 0);
     const n = TK.held;
     if (n) {
@@ -2903,10 +4460,13 @@ function updateTK(dt) {
   }
 }
 
-// 物理步进之后：刚体 → 骨骼；撞击特效 / 伤害；落定、爬起、死亡淡出
+
 function syncRagdolls(dt) {
-  // 过场 / 自由镜头时玩家不走，物理没推进：有布娃娃或碎块就自己补一步
-  if (!physics.consumeStepped() && physReady && (debrisCount() || player.rag || npcs.some(n => n.rag) || (loose && loose.moving()))) physics.stepWorld(dt);
+  // 过场 / 自由镜头时玩家不走，有活动刚体就补上本帧的物理步进
+  if (!physics.consumeStepped() && physReady && (debrisCount() || player.rag || npcs.some(hasNpcPhysicsBody) || (loose && loose.moving()))) {
+    physics.stepWorld(dt);
+    physics.consumeStepped();
+  }
   updateDebris(scene, dt);
   if (loose) loose.update(dt, looseHooks);
   if (player.rag) {
@@ -2920,12 +4480,19 @@ function syncRagdolls(dt) {
     }
   }
   for (const n of npcs) {
+    const kb = n.combat?.knockback;
+    if (kb) {
+      const p = kb.body.translation(), v = kb.body.linvel();
+      // CombatArena uses the actor's root.position as f.p (feet).
+      n.combat.p.set(p.x, p.y - kb.feetOffset, p.z);
+      if (Math.hypot(v.x, v.y, v.z) < 0.12 || gameTime >= kb.until) meleeArena.clearKnockback(n.combat);
+    }
     if (!n.rag) continue;
     n.ragT = (n.ragT || 0) + dt;
     n.rag.sync();
     const imp = n.rag.impacts();
     const st = n.ragState;
-    if (st !== 'held' && imp && imp.dv > 4.5) ragImpact(n, imp);
+    if (st !== 'held' && imp && imp.dv > 4.5 && !n.tkOwnDmg) ragImpact(n, imp);   // TK-owned bodies: damage from momentum impulses (tkResolveImpact)
     if (st === 'flying') {
       if (imp) n.impactPeak = Math.max(n.impactPeak || 0, imp.dv);
       const v = n.rag.linvel(_tk2);
@@ -3102,6 +4669,7 @@ function toggleGunman() {
   return spawnGunman(16);
 }
 function removeNPC(n) {
+  meleeArena.remove(n.combat);
   if (TK.held === n) TK.held = null;
   if (TK.cand === n) TK.cand = null;
   if (n.rag) { n.rag.destroy(); n.rag = null; }
@@ -3124,6 +4692,7 @@ function spawnGunman(d = 16, side = 0) {
   n.gun = { mesh, hand, cd: 0.9, aimT: 0, ammo: 12, burst: 3, reloading: 0, kick: 0, aiming: false,
     los: true, losT: 0, first: true, shots: 0, hits: 0 };
   npcs.push(n);
+  meleeArena.add(n, { ai: false, faction: 'gunman' });
   log(`测试：枪手出现在前方 ${d} m — 他会朝你开枪（再按 G 移除，H 治疗 / 复活）`, 'warn');
   return n;
 }
@@ -3500,6 +5069,7 @@ function revivePlayer() {
   state.vel.set(0, 0, 0);
   if (physReady) physics.setPlayerPosition(open.x, state.pos.y, open.z);
   if (actor) {
+    meleeArena.remove(actor.combat);
     scene.remove(actor.root);
     actor = null;
   }
@@ -3676,10 +5246,12 @@ function updateFpCam(dt) {
   FP_CLIP.uFpDrop.value = FP_TUNE.clipDrop * s;
 }
 
+const moveWant = new THREE.Vector3();
 function updatePlayer(dt) {
   if (state.freecam) return;
   if (!state.running) return;
-  const down = player.down;
+  const locked = meleeArena.locks(actor?.combat);
+  const down = player.down || locked;
   const fwd = down ? 0 : (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   const str = down ? 0 : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   // 腿中弹会瘸：跑不快
@@ -3687,7 +5259,7 @@ function updatePlayer(dt) {
 
   tmpF.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   tmpR.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
-  const want = new THREE.Vector3().addScaledVector(tmpF, fwd).addScaledVector(tmpR, str);
+  const want = moveWant.copy(tmpF).multiplyScalar(fwd).addScaledVector(tmpR, str);
   if (want.lengthSq() > 0) want.normalize().multiplyScalar(speed);
 
   // ---- 第三人称镜头自动跟随（GTA 式）----
@@ -3828,6 +5400,7 @@ function updatePlayer(dt) {
     const hs = Math.hypot(state.vel.x, state.vel.z);
     actor.speed += (hs - actor.speed) * Math.min(1, 10 * dt);
     actor.root.position.copy(state.pos);
+    if (locked) return;
     // 第一人称：身体始终朝视线方向，低头看到的是自己的正面而不是侧身
     if (state.fp) { actor.root.rotation.y = state.yaw + Math.PI; return; }
     // 念力托举时身体对着目标（视线方向），和 GTA 瞄准时一样
@@ -3850,8 +5423,10 @@ function updatePlayer(dt) {
 
 function updateCombat(dt) {
   if (!actor) return;
-  if (!npcs.length) return;
   const ppos = state.pos;
+  meleeArena.guard(actor.combat, keys.KeyC && !cine && !story.busy);
+  if (!cine && !story.busy) { meleeArena.step(dt); applyMeleeEvents(); }
+  else if (actor.combat) actor.combat.driven = false;
   for (const n of npcs) n.update(dt, ppos);
   separateCharacters(ppos);
   if (player.hurtT > 0) player.hurtT = Math.max(0, player.hurtT - dt * 1.6);
@@ -3873,19 +5448,19 @@ function updateCombat(dt) {
   }
 }
 
-// NPCs have no Rapier body — without this the player walks straight through
+// Animated NPCs have no Rapier body — without this the player walks straight through
 // them, they walk through the player while attacking, and they overlap each
 // other. Circle push-out in 2D; the player is physics-driven so only NPCs
 // move. A push that would put an NPC inside a wall is reverted.
-const SEP_R = 0.8;   // player capsule 0.34 + NPC body ~0.45
+const SEP_R = 0.55;
 function separateCharacters(ppos) {
   for (const n of npcs) {
-    if (n.dead || n.rag || n.rising) continue;
+    if (n.dead || hasNpcPhysicsBody(n) || n.rising || n.combat?.state === 'knockdown') continue;
     const np = n.root.position;
     const ox = np.x, oz = np.z;
     const dx = np.x - ppos.x, dz = np.z - ppos.z;
     const d = Math.hypot(dx, dz);
-    if (d < SEP_R) {
+    if (d < SEP_R && Math.abs(np.y - ppos.y) < 0.72) {
       if (d < 1e-4) np.x += SEP_R;
       else { const push = SEP_R - d; np.x += dx / d * push; np.z += dz / d * push; }
       if (collides(np.x, np.z)) { np.x = ox; np.z = oz; }
@@ -3893,10 +5468,10 @@ function separateCharacters(ppos) {
   }
   for (let i = 0; i < npcs.length; i++) {
     const a = npcs[i];
-    if (a.dead || a.rag || a.rising) continue;
+    if (a.dead || hasNpcPhysicsBody(a) || a.rising || a.combat?.state === 'knockdown') continue;
     for (let j = i + 1; j < npcs.length; j++) {
       const b = npcs[j];
-      if (b.dead || b.rag || b.rising) continue;
+      if (b.dead || hasNpcPhysicsBody(b) || b.rising || b.combat?.state === 'knockdown') continue;
       const ap = a.root.position, bp = b.root.position;
       const aox = ap.x, aoz = ap.z, box = bp.x, boz = bp.z;
       const dx = bp.x - ap.x, dz = bp.z - ap.z;
@@ -3914,7 +5489,7 @@ function separateCharacters(ppos) {
     }
   }
   for (const n of npcs) {
-    if (n.dead || n.rag) continue;
+    if (n.dead || hasNpcPhysicsBody(n)) continue;
     const pos = n.root.position;
     pos.y = Math.max(pos.y, surfaceY(pos.x, pos.z));
   }
@@ -3938,23 +5513,31 @@ function collides(x, z) {
 function applyPalette(p) {
   const day = p === DAY;
   daySky.visible = day;
+  canopyDaylight.value = day ? 1 : 0;
   scene.background.setHex(p.sky);
   scene.fog.color.setHex(p.fog);
+  hemi.color.setHex(day ? DAY.skyLight : 0xb9cbe0);
+  hemi.groundColor.setHex(day ? DAY.bounce : 0x3a3222);
   hemi.intensity = p.amb;
   sun.color.setHex(p.sun);
-  fill.intensity = day ? 0.52 : 0.38;   // 白天：天光从背阴面补一点，树荫里的人不会变成黑影
-  if (day) fill.position.copy(NIGHT_SUN);
+  sun.intensity = day ? DAY.sunIntensity : 3.9;
+  fill.color.setHex(day ? DAY.fill : 0x9dc0dd);
+  fill.intensity = day ? DAY.fillIntensity : 0.38;
+  if (day) fill.position.set(0.68, 0.39, 0.62);
   else fill.position.set(-160, 120, -140);
 
-  const half = day ? 56 : 110;
+  const half = day ? 46 : 110;   // R3: 56 -> 46, ~4.5 cm shadow texels at 2048
   Object.assign(sun.shadow.camera, {
     left: -half, right: half, top: half, bottom: -half,
     near: day ? 1 : 20, far: day ? 170 : 620,
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = day ? -0.00012 : -0.0006;
-  sun.shadow.normalBias = day ? 0.025 : 0.35;
+  sun.shadow.normalBias = day ? (R15U.value ? 0.03 : 0.022) : 0.35;   // R15: low sun, a little more normal bias (acne on lawns)
   lastShadowUpdate = -Infinity;
+  outdoorRT.applyLights(p, day);   // R4: rt bounce / sky-fill on top of the palette (no-op at ?rt=0)
+  if (distantHills) distantHills.visible = day;
+  groundSlope.apply(day);   // R7: user gain (?slope / window.__hkSlope) x day 1 / night 0.35, sun azimuth follows the palette
 }
 
 function toggleUpsideDown() {
@@ -4205,6 +5788,11 @@ function makeListener(x, z, lookX, lookZ, speaker) {
     catch (err) { console.warn('listener motion retarget failed', key, err); }
   }
   root.userData.face = attachFace(bones, { front: 1, seed: Math.random() * 40, root, mesh });
+  // batch1：替身口型（有 jawOpen 才有）；有形态键口型就藏掉程序化口腔
+  root.userData.mouth = null;
+  if (scanned) { try { root.userData.mouth = makeMouth(mesh); } catch (err) { console.warn('listener makeMouth failed', key, err); } }
+  if (root.userData.mouth && root.userData.face && root.userData.face.mouth) root.userData.face.mouth.visible = false;
+  if (root.userData.motion && root.userData.motion.bindFace) root.userData.motion.bindFace(null, root.userData.mouth);
   root.userData.eyes = attachEyes(root);
   root.userData.gesture = voiceOf(speaker);
   root.userData.gestureSeed = Math.random() * 3;
@@ -4289,6 +5877,7 @@ function startPrologue(from = 'intro') {
       if (!res || res.completed !== false) startAct1('m01');
     },
   });
+  bootMark('prologueStart', 'prologueMs');
 }
 
 // =========================================================================
@@ -4299,7 +5888,7 @@ let levelStarting = false;
 async function startAct1(id = 'm01', from) {
   if (pro && pro.active) return;
   if (levelStarting) return;
-  if (!bootReady || !scanReady) { setTimeout(() => startAct1(id, from), 300); return; }
+  if (!bootReady || !scanReady || !scansAllReady) { setTimeout(() => startAct1(id, from), 300); return; }   // 序章先行时其余人物还在后台载
   resetDynRes();
   if (!hasLevel(id)) { log('关卡未实现：' + id, 'warn'); return; }
   levelStarting = true;
@@ -4312,9 +5901,16 @@ async function startAct1(id = 'm01', from) {
   closeActionMenu(); closeHeroMenu(); closeChapters();
   story.busy = true;
   const m = missionById(id); log((m ? m.act + ' · ' + m.title : id));
+  if (id === 'm33a' && !scanCache.has('police')) {
+    try {
+      const officer = await new GLTFLoader().loadAsync(SCAN_FILES.police);
+      makeDoubleSided(officer.scene);
+      scanCache.set('police', officer);
+    } catch { /* The officer model is optional until the bank fight ships. */ }
+  }
   releaseGPU(scene);
   pro = factory({
-    renderer, camera, keys, state, bindScanned, scanCache, createHeroMotion, mission: id, from,
+    renderer, camera, keys, state, bindScanned, scanCache, createHeroMotion, mission: id, from, dev: DEV,
     onMission(mid) { story.done.add(mid); saveStory(); },
     onExit(res) { clearResume();
       pro = null;
@@ -4402,7 +5998,11 @@ async function playChapter(ch) {
 
   // lines
   let aborted = false;
-  cine.skip = () => { aborted = true; };
+  cine.skip = () => { aborted = true; stopVoice(); if (actor && actor.motion && actor.motion.stopTalk) actor.motion.stopTalk(); };
+  // 配音：清单（act1）最多等 ~700 ms，没到就先走（下一句起生效）；主角有配音的台词由 hero-motion 订阅起播通知，手势 / 点头 / 眼神跟着声音走
+  await Promise.race([preloadVoice('act1'), new Promise(r => setTimeout(r, 700))]).catch(() => {});
+  const heroMo = actor && actor.motion;
+  if (heroMo && heroMo.setVoiceIdentity) heroMo.setVoiceIdentity(heroName, out => (cine && cine.standIn ? out.copy(cine.standIn.position).setY(cine.standIn.position.y + 1.5) : null));
   const playerFace = actor && actor.face;
   for (let i = 0; i < ch.scene.length; i++) {
     if (aborted) break;
@@ -4422,9 +6022,24 @@ async function playChapter(ch) {
     const heroSpeaking = s.who === heroName;
     const otherSpeaking = !!s.who && !heroSpeaking;
     cine.talking = { hero: heroSpeaking, other: otherSpeaking };
-    await waitCine(900 + Math.min(3000, s.text.length * 78));
+    // 主角这句台词：眨眼节奏切到说话（更勤、开口时可能眨一下、不连眨）
+    // 配音：有配音按配音时长走字幕；没配音 / 关了配音 playVoice 回 0 → 照旧按字数；旁白不播
+    const vd = s.who ? playVoice(s.who, s.text) : 0;
+    if (!(vd > 0)) stopVoice();   // 上一句被提前按掉时，它的配音别压到这句（旁白 / 没配音的句子）
+    const durMs = vd > 0 ? vd * 1000 : 900 + Math.min(3000, s.text.length * 78);
+    if (heroSpeaking && actor && actor.faceLife) actor.faceLife.talk(durMs / 1000);
+    // batch1：口型跟字幕走：主角的句子主角开口，别人的句子替身开口，旁白都闭嘴（有配音时 talk-gesture 分析完再调 mouth.audio 接管节奏）
+    if (actor && actor.mouth) { if (heroSpeaking) actor.mouth.speak(s.text, durMs / 1000); else actor.mouth.stop(); }
+    const standMouth = cine.standIn && cine.standIn.userData.mouth;
+    if (standMouth) { if (otherSpeaking) standMouth.speak(s.text, durMs / 1000); else standMouth.stop(); }
+    // 主角身体：有配音 → 音频手势（起播通知已启动，这里只压住文字手势）；没配音 → motion-life 文字节奏手势
+    if (heroSpeaking && actor && actor.motion && actor.motion.talk) actor.motion.talk(durMs / 1000, s.text, { audio: vd > 0 });
+    await waitCine(durMs);
   }
+  if (heroMo && heroMo.setVoiceIdentity) heroMo.setVoiceIdentity(null);   // 跳过 / 播完都退订、收手
   cine.talking = null;
+  if (actor && actor.mouth) actor.mouth.stop();
+  if (cine && cine.standIn && cine.standIn.userData.mouth) cine.standIn.userData.mouth.stop();
   if (playerFace) updateFace(playerFace, 1, false);
   subtitleEl.classList.remove('on');
   promptEl.classList.remove('on');
@@ -4463,6 +6078,7 @@ function updateStory(dt) {
     if (speaking) applyGesture(l.userData.bones, lt, true,
                                l.userData.gesture, l.userData.gestureSeed || 0);
     updateFace(l.userData.face, dt, speaking, 1);
+    if (l.userData.mouth) l.userData.mouth.update(dt);
     // A listener looks at whoever is talking to them. Without a target the eyes
     // wander, which is right for a passer-by but wrong across a conversation.
     if (l.userData.eyes) {
@@ -4500,6 +6116,15 @@ function onSeasonEnd() {
 // story hands control to the character the scene is written for, but the player
 // is already standing on the marker and must not be yanked back to a spawn
 // point.
+function teleportHome(key) {
+  const home = HEROES[key].home;
+  const open = findOpenGround(home.x, home.z);
+  if (open.x !== home.x || open.z !== home.z) log(`${HEROES[key].full}的家被建筑压住，已挪到空地 (${open.x.toFixed(1)}, ${open.z.toFixed(1)})`);
+  state.pos.set(open.x, surfaceY(open.x, open.z), open.z);
+  state.vel.set(0, 0, 0);
+  if (physReady) physics.setPlayerPosition(open.x, state.pos.y, open.z);
+}
+
 function switchHero(key, teleport = true) {
   if (story.busy || !HEROES[key]) return false;
   if (state.void) leaveVoid(true);
@@ -4512,17 +6137,14 @@ function switchHero(key, teleport = true) {
   story.hero = key;
   saveStory();
   if (actor) {
+    meleeArena.remove(actor.combat);
     scene.remove(actor.root);
     actor.root.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
     actor = null;
   }
   if (teleport) {
-    const home = HEROES[key].home;
-    const open = findOpenGround(home.x, home.z);
-    if (open.x !== home.x || open.z !== home.z) log(`${HEROES[key].full}的家被建筑压住，已挪到空地 (${open.x.toFixed(1)}, ${open.z.toFixed(1)})`);
-    state.pos.set(open.x, surfaceY(open.x, open.z), open.z);
-    state.vel.set(0, 0, 0);
-    if (physReady) physics.setPlayerPosition(open.x, state.pos.y, open.z);
+    // 霍金斯还在后台建：spawnPlayer 会把位置放回地图起点，建完再挪到家（buildWorld 末尾）
+    if (worldReady) teleportHome(key); else pendingHome = key;
   }
   buildActor(key);
   log(`切换主角：${HEROES[key].full} — ${HEROES[key].blurb}`);
@@ -4787,6 +6409,38 @@ let woodlandMist = 0;
 const lastMistPosition = new THREE.Vector2(Infinity, Infinity);
 const forestSamples = [[0, 0], [-10, 0], [10, 0], [0, -10], [0, 10], [-8, -8], [8, -8], [-8, 8], [8, 8]];
 
+// R9: sliced pre-compile (shader-warm.js): one program variant at a time, each step inside the atmosphere's
+// render target (prepare), the main thread yields after every new program, so eval / input keep running on
+// SwiftShader. Total boot budget WARM_BUDGET_MS (compile + texture upload, ?warm=<ms> overrides); what is left
+// (lowest priority: hidden / far / small) continues in idle slots after boot (tail), one program per 2 frames.
+// Priority: ground > roads / pavement / glass > house walls + roofs > vehicles > rest by view / size / distance.
+const WARM_Q = new URLSearchParams(location.search).get('warm');
+const WARM_BUDGET_MS = Number.isFinite(+WARM_Q) && +WARM_Q > 0 ? +WARM_Q : 150000;
+function warmPriority(o) {
+  if (o.name === 'Hawkins ground') return 900;
+  let s = 0;
+  const M = hk && hk.materials;
+  if (M) for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+    if (m && (m === M.asphalt || m === M.concrete || m === M.walk || m === M.glass)) { s = 500; break; }
+  }
+  for (let p = o.parent, d = 0; p && d < 12; p = p.parent, d++) {
+    if (p === buildingRoot) return s + 400;
+    if (p.name && p.name.startsWith('vehicle:')) return s + 250;
+  }
+  return s;
+}
+// R9b: texture pre-upload tier (shader-warm.js). ?texwarm=0 none (frame 1 uploads what it draws, full res);
+// 1 tiered (default without KHR_parallel_shader_compile): frame-1 textures <= 1024 px at boot, frame-1 bigger ones as a
+// 1024 px copy, the rest in the idle tail or on first draw; 2 everything at boot at full res (R9). Real GPU: auto = 2.
+const TEXWARM_Q = new URLSearchParams(location.search).get('texwarm');
+function warmHawkinsShaders() {
+  return warmShaders(renderer, scene, camera, {
+    label: 'hawkins', timeout: WARM_BUDGET_MS, sliced: true, tail: true, priority: warmPriority,
+    texMode: TEXWARM_Q == null ? 'auto' : TEXWARM_Q,
+    prepare: fn => atmosphere.prepareShaders(daySky.visible, fn),
+  });
+}
+
 function updateMist(dt) {
   const { x, z } = camera.position;
   let forest = 0;
@@ -4798,20 +6452,530 @@ function updateMist(dt) {
   const moved = Math.hypot(x - lastMistPosition.x, z - lastMistPosition.y);
   woodlandMist = moved > 18 ? target : THREE.MathUtils.damp(woodlandMist, target, 3, dt);
   lastMistPosition.set(x, z);
-  scene.fog.density = daySky.visible ? THREE.MathUtils.lerp(0.0022, 0.0072, woodlandMist) : 0.0022;
+  scene.fog.density = daySky.visible
+    ? THREE.MathUtils.lerp(DAY.fogDensity, DAY.forestFogDensity, woodlandMist)
+    : 0.0022;
+  // R13 white band: town = ground haze, woods = R12 fog / mist (forest look unchanged); night palette untouched
+  if (daySky.visible) {
+    scene.fog.color.copy(bandCol.haze).lerp(bandCol.skyHor, woodlandMist);
+    if (atmosphere.farMist) atmosphere.farMist.copy(bandCol.mistFar).lerp(atmosphere.mistColor, woodlandMist);
+  }
+  if (ISO.fog != null) scene.fog.color.setHex(ISO.fog);   // R14 iso red:fog
+  if (ISO.fogOff) scene.fog.density = 0;                 // R14 iso hide:fog
 }
+// R13: live A/B of the horizon fix (capture_r13 band shots): 1 = R13 ground haze, 0 = R12 horizon (fog = sky horizon)
+const bandCol = { on: BAND_R13, haze: new THREE.Color(DAY.fog), skyHor: new THREE.Color(SKY_HOR_R12), mistFar: new THREE.Color(BAND_R13 ? GROUND_HAZE_R13 : 0x7c9cb8) };
+window.hkBand = v => {
+  const on = v == null ? !bandCol.on : !!+v;
+  bandCol.on = on;
+  DAY.fog = on ? GROUND_HAZE_R13 : SKY_HOR_R12;
+  bandCol.haze.setHex(DAY.fog);
+  bandCol.mistFar.setHex(on ? GROUND_HAZE_R13 : 0x7c9cb8);
+  daySky.material.uniforms.horizonHaze.value.setHex(DAY.fog);
+  daySky.material.uniforms.hazeBand.value = on ? 0.035 : 0;
+  if (distantHills && distantHills.userData.paintFoot) distantHills.userData.paintFoot(DAY.fog);
+  return { band: on ? 1 : 0, fog: '#' + bandCol.haze.getHexString(), mistFar: '#' + bandCol.mistFar.getHexString(), hazeBand: daySky.material.uniforms.hazeBand.value };
+};
+// R14: live A/B of the hill palette (1 = R14 col14, 0 = R13 colours)
+window.hkHills14 = v => {
+  if (!distantHills || !distantHills.userData.paint) return 'no hills';
+  const on = v == null ? !distantHills.userData.r14 : !!+v;
+  distantHills.userData.paint(DAY.fog, on);
+  return { hills14: on ? 1 : 0 };
+};
+// R14: live A/B of the crowd exposure shoulder
+window.hkNpc14 = v => { HK_CROWD_CAP.value = v == null ? 1 - HK_CROWD_CAP.value : (+v ? 1 : 0); return { npc14: HK_CROWD_CAP.value }; };
+// R14b: live A/B of the lower knee + white-cloth multiply (1 = R14b, 0 = R14)
+window.hkNpc14b = v => { HK_CROWD_14B.value = v == null ? 1 - HK_CROWD_14B.value : (+v ? 1 : 0); return { npc14b: HK_CROWD_14B.value }; };
+// R14: where every crowd body is on screen (capture_r14 reads the jpg inside these boxes: NPC brightness probe)
+window.hkNpcProbe = () => {
+  camera.updateMatrixWorld();
+  const v = new THREE.Vector3(), out = [], asp = innerWidth / innerHeight;
+  for (let i = 0; i < npcs.length; i++) {
+    const n = npcs[i], p = n.root.position, d = camera.position.distanceTo(p);
+    const ft = v.copy(p).project(camera).clone(), hd = v.set(p.x, p.y + 1.75, p.z).project(camera).clone();
+    const on = ft.z < 1 && hd.z < 1 && Math.abs(ft.x) < 1.05 && hd.y < 1.05 && ft.y > -1.05;
+    const y0 = (1 - hd.y) / 2, y1 = (1 - ft.y) / 2, cx = (ft.x + 1) / 2, hw = (y1 - y0) * 0.22 / asp;
+    let cap = 0, tame = 0, mats = 0;
+    n.root.traverse(o => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) { mats++; if (m.userData.hkCap) cap++; if (m.userData.hkTame) tame++; } });
+    out.push({ i, scan: n.scanKey, dist: +d.toFixed(1), on, dead: !!n.dead, box: [+(cx - hw).toFixed(3), +y0.toFixed(3), +(cx + hw).toFixed(3), +y1.toFixed(3)], mats, cap, tame });
+  }
+  return { npc14: HK_CROWD_CAP.value, npc14b: HK_CROWD_14B.value, npcs: out };
+};
+
+// R14 layer isolation (white band source hunt, brief_r14): window.hkIso(spec)
+//   'id'          every mesh -> flat unlit colour of its layer (ISO_COL), sky uniforms -> sky colour, composite raw
+//                 (no mist / ACES / grading): the capture counts which layer owns the band rows
+//   'red:a,b'     only those layers flat red, the rest of the frame as usual (post on)
+//   'hide:a,b'    those layers invisible (sky = black sky, fog = density 0, post = composite raw)
+//   'off'         restore everything
+// layers: sky hills woods trees ground skirt houses crowd other (+ fog / post for red / hide). Meshes created after the
+// call (late LOD / vehicle swaps) are not covered: call it after hkRT.whenIdle.
+function isoLayerOf(o) {
+  if (o === distantHills) return 'hills';
+  for (let p = o; p; p = p.parent) {
+    const nm = p.name || '';
+    if (nm === 'skirt') return 'skirt';
+    if (nm === 'far woods') return 'woods';
+    if (/^(tripo:|tripo-standin:|glb:|landmark:)/.test(nm)) return 'houses';
+    if (p.userData && p.userData.hkNpc) return 'crowd';
+    if (nm === 'Hawkins ground' || /^hk:/.test(nm) || nm === 'Forest ground cover' || /^lawn tufts/i.test(nm)) return 'ground';
+    if (nm === 'Hawkins woodland' || /tree|canopy|crown|trunk|foliage/i.test(nm)) return 'trees';
+  }
+  return 'other';
+}
+function isoMat(orig, hex) {
+  const k = (orig ? orig.uuid : '-') + hex;
+  let m = ISO.mats.get(k);
+  if (m) return m;
+  const cut = !!(orig && orig.alphaTest > 0 && orig.map);
+  m = new THREE.MeshBasicMaterial({ color: hex, fog: false, toneMapped: false, side: orig ? orig.side : THREE.FrontSide, alphaTest: cut ? orig.alphaTest : 0, map: cut ? orig.map : null });
+  if (cut) m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n  diffuseColor.a *= texture2D( map, vMapUv ).a;\n#endif'); };
+  m.customProgramCacheKey = () => 'hk-iso-r14' + (cut ? '-cut' : '');
+  ISO.mats.set(k, m);
+  return m;
+}
+function isoReset() {
+  for (const [o, mat] of ISO.saved) o.material = mat;
+  ISO.saved.clear();
+  for (const o of ISO.hidden) o.visible = true;
+  ISO.hidden = [];
+  if (ISO.sky) { const U = daySky.material.uniforms; for (const k of Object.keys(ISO.sky)) U[k].value.copy(ISO.sky[k]); ISO.sky = null; }
+  ISO.fog = null; ISO.fogOff = false; ISO.raw = false;
+  if (atmosphere.isoRaw) atmosphere.isoRaw.value = 0;
+  ISO.mode = 'off';
+}
+function isoInfo() {
+  const by = {};
+  for (const o of ISO.saved.keys()) { const L = isoLayerOf(o); by[L] = (by[L] || 0) + 1; }
+  return { mode: ISO.mode, swapped: by, hidden: ISO.hidden.length, raw: ISO.raw, rawUniform: !!atmosphere.isoRaw,
+    woodlandMist: +woodlandMist.toFixed(3), mistAmount: +(0.55 * woodlandMist).toFixed(3),
+    fog: '#' + scene.fog.color.getHexString(), fogDensity: +scene.fog.density.toFixed(5),
+    hills14: distantHills ? (distantHills.userData.r14 ? 1 : 0) : null, npc14: HK_CROWD_CAP.value };
+}
+function isoApply(spec) {
+  isoReset();
+  if (!spec || spec === 'off') return isoInfo();
+  const [mode, list] = String(spec).split(':');
+  if (!['id', 'red', 'hide'].includes(mode)) return { err: 'spec: id | red:<layers> | hide:<layers> | off', layers: [...Object.keys(ISO_COL), 'fog', 'post'] };
+  const layers = mode === 'id' ? Object.keys(ISO_COL) : (list || '').split(',').filter(Boolean);
+  const U = daySky.material.uniforms, SKYU = ['zenith', 'midSky', 'horizon', 'horizonHaze'];
+  if (layers.includes('sky')) {
+    ISO.sky = Object.fromEntries(SKYU.map(k => [k, U[k].value.clone()]));
+    for (const k of SKYU) U[k].value.setHex(mode === 'hide' ? 0x000000 : mode === 'red' ? 0xff0000 : ISO_COL.sky);
+  }
+  if (layers.includes('fog')) { if (mode === 'red') ISO.fog = 0xff0000; if (mode === 'hide') ISO.fogOff = true; }
+  if (mode === 'id' || (mode === 'hide' && layers.includes('post'))) { ISO.raw = true; if (atmosphere.isoRaw) atmosphere.isoRaw.value = 1; }
+  scene.traverse(o => {
+    if (o === daySky || !(o.isMesh || o.isLine || o.isPoints)) return;
+    const L = isoLayerOf(o);
+    if (!layers.includes(L)) return;
+    if (mode === 'hide' || ((o.isLine || o.isPoints) && mode === 'id')) { if (o.visible) { o.visible = false; ISO.hidden.push(o); } return; }
+    if (o.isLine || o.isPoints) return;
+    const orig = o.material;
+    ISO.saved.set(o, orig);
+    const hex = mode === 'red' ? 0xff0000 : ISO_COL[L];
+    o.material = Array.isArray(orig) ? orig.map(mm => isoMat(mm, hex)) : isoMat(orig, hex);
+  });
+  ISO.mode = spec;
+  return isoInfo();
+}
+window.hkIso = spec => isoApply(spec);
+window.hkIso.colors = ISO_COL;
+window.hkIso.info = () => isoInfo();
+
+// R15 live A/B (brief_r15): window.hkR15(0|1|undefined = flip) -> grade + crease AO, low sun, tufts / litter / shrubs,
+// tree crowns, materials, crowd shading, crowd motion layer. window.hkR15.wind(t | null) pins the wind clock (same-frame
+// A/B captures), window.hkR15.ao(k) / .info().
+const R15_WIND = { fixed: null };
+function applyR15(on) {
+  R15U.value = on ? 1 : 0;
+  R16U.value = on && R16_STATE.want ? 1 : 0;   // R16 rides on R15
+  syncR17();   // R17 rides on R15 + R16
+  setR15Light(on);
+  if (daySky.visible) applyPalette(DAY);
+  applyR15TreeEmissive(on);
+  if (lawnTufts && lawnTufts.refresh) lawnTufts.refresh();
+  return window.hkR15.info();
+}
+window.hkR15 = v => applyR15(v == null ? !R15U.value : !!+v);
+window.hkR15.wind = t => { R15_WIND.fixed = t == null ? null : +t; return R15_WIND.fixed; };
+window.hkR15.ao = k => { if (atmosphere.r15 && k != null) atmosphere.r15.hkR15AO.value = +k; return atmosphere.r15 ? atmosphere.r15.hkR15AO.value : null; };
+// capture helper: fixed camera on the k-th nearest live street NPC (face / hands close-up), dist m in front, eye at
+// head height; returns the NPC record. Sim untouched (freeze with state.timeScale = 0 before calling for a still).
+window.hkR15.npcCam = (k = 0, dist = 2.4, side = 0.35) => {
+  const list = npcs.filter(n => !n.dead && !n.rag && n.motion && n.bones && n.bones.head).map(n => ({ n, d: n.root.position.distanceTo(state.pos) })).sort((a, b) => a.d - b.d);
+  const it = list[Math.min(k, list.length - 1)];
+  if (!it) return null;
+  const n = it.n, h = n.bones.head.getWorldPosition(new THREE.Vector3()), yaw = n.root.rotation.y;
+  const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), r = new THREE.Vector3(f.z, 0, -f.x);
+  const pos = h.clone().addScaledVector(f, dist).addScaledVector(r, side); pos.y = h.y - 0.05;
+  const look = h.clone(); look.y -= 0.45;
+  state.fixedCam = { pos: pos.toArray(), look: look.toArray() };
+  return { scan: n.scanKey, i: npcs.indexOf(n), fromPlayer: +it.d.toFixed(1), head: h.toArray().map(v => +v.toFixed(2)), speed: +(n.speed || 0).toFixed(2) };
+};
+window.hkR15.info = () => ({ r15: R15U.value, boot: R15_ON ? 1 : 0, sunElevDeg: +(Math.asin(DAY_SUN.y) * 180 / Math.PI).toFixed(1), sun: '#' + sun.color.getHexString(), sunI: sun.intensity,
+  amb: hemi.intensity, exposure: DAY.exposure, ao: atmosphere.r15 ? atmosphere.r15.hkR15AO.value : null, composite: !!atmosphere.r15, trees: { ...R15_TREE_STATS },
+  tufts: lawnTufts ? { ...lawnTufts.stats } : null, wind: R15_WIND.fixed });
+
+// R16 live A/B (brief_r16): window.hkR16(0|1|undefined = flip) -> R15b look | R16 (tree mip-coverage alpha, far-crown
+// fades, fuller far LODs, bark floor, far-woods erosion handoff, crowd ghost + face fixes, near-field AO, R16 tufts).
+// Needs R15 on (hkR16(1) while hkR15 is 0 only records the wish). hkR16.dbg(k) = crowd lighting ablation (r16-look.js),
+// hkR16.probe() = per-NPC screen box + material census, hkR16.faceBox(i) = projected head box of npcs[i].
+function applyR16(on) {
+  R16_STATE.want = !!on;
+  R16U.value = on && R15U.value > 0.5 ? 1 : 0;
+  syncR17();   // R17 rides on R16
+  if (lawnTufts && lawnTufts.refresh) lawnTufts.refresh();
+  return window.hkR16.info();
+}
+window.hkR16 = v => applyR16(v == null ? !R16_STATE.want : !!+v);
+window.hkR16.dbg = k => { R16_DBG.value = +k || 0; return R16_DBG.value; };
+window.hkR16.info = () => ({ r16: R16U.value, want: R16_STATE.want ? 1 : 0, boot: R16_ON ? 1 : 0, r15: R15U.value, dbg: R16_DBG.value,
+  ao: atmosphere.r15 ? atmosphere.r15.hkR15AO.value : null, tufts: lawnTufts ? { r16: lawnTufts.stats.r16, instances: lawnTufts.stats.instances, tris: lawnTufts.stats.tris } : null });
+window.hkR16.probe = () => {
+  const P = window.hkNpcProbe(), lin = c => +(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b).toFixed(3);
+  for (const rec of P.npcs) {
+    const n = npcs[rec.i]; rec.mats16 = [];
+    if (!rec.on || !n) continue;
+    n.root.traverse(o => { if (o.isMesh && o.material) for (const m of [].concat(o.material)) rec.mats16.push({ name: m.name, col: m.color ? lin(m.color) : null, map: !!m.map,
+      env: m.envMapIntensity != null ? +m.envMapIntensity.toFixed(2) : null, rough: m.roughness != null ? +m.roughness.toFixed(2) : null, metal: m.metalness != null ? +m.metalness.toFixed(2) : null,
+      transp: !!m.transparent, op: m.opacity, tame: m.userData.hkTame || null, cap: m.userData.hkCap || null, r15: m.userData.r15Crowd ? 1 : 0, vis: o.visible }); });
+  }
+  return { r16: R16U.value, dbg: R16_DBG.value, npcs: P.npcs };
+};
+window.hkR16.faceBox = i => {
+  const n = npcs[i]; if (!n || !n.bones || !n.bones.head) return null;
+  camera.updateMatrixWorld();
+  const h = n.bones.head.getWorldPosition(new THREE.Vector3()), up = h.clone(); up.y += 0.13;
+  const dn = h.clone(); dn.y -= 0.10;
+  const a = up.project(camera), b = dn.project(camera), c = h.clone().project(camera);
+  const y0 = (1 - a.y) / 2, y1 = (1 - b.y) / 2, cx = (c.x + 1) / 2, hw = (y1 - y0) * 0.42 * innerHeight / innerWidth;
+  return [+(cx - hw).toFixed(3), +y0.toFixed(3), +(cx + hw).toFixed(3), +y1.toFixed(3)];
+};
+
+// R17 live A/B (brief_r17): window.hkR17(0|1|undefined = flip) -> R16 look | R17 (far crowd sky-fill cut, per-scan face
+// fill, dense clump tufts + mid-lawn mottle, November twigs / residual leaf clumps, bark layering, smaller far leaf cards).
+// Needs R15 + R16 on (hkR17(1) otherwise only records the wish). hkR17.face(scan, fill, spec) = per-scan face table,
+// hkR17.mask(w, h, mode) = id-mask render of the current camera ('crowd': npc index + 1, 'face': same without hair / eyes /
+// teeth, 'trunk': woodland bark = 1; depth from the full scene, cut-out cards draw solid = conservative mask),
+// hkR17.faceCam(i, dist, side) = face close-up of npcs[i], hkR17.faceScans() = nearest live NPC of every scan / rig look.
+function syncR17() {
+  R17U.value = R17_STATE.want && R15U.value > 0.5 && R16U.value > 0.5 ? 1 : 0;
+  if (lawnTufts && lawnTufts.refresh) lawnTufts.refresh();
+  if (r17Canopy) r17Canopy.refresh();
+  syncR18();   // R18 rides on R17
+}
+function applyR17(on) { R17_STATE.want = !!on; syncR17(); return window.hkR17.info(); }
+window.hkR17 = v => applyR17(v == null ? !R17_STATE.want : !!+v);
+window.hkR17.info = () => ({ r17: R17U.value, want: R17_STATE.want ? 1 : 0, boot: R17_ON ? 1 : 0, r16: R16U.value, r15: R15U.value, faces: r17FaceTable(),
+  tufts: lawnTufts ? { ...lawnTufts.stats } : null, canopy: r17Canopy ? { ...r17Canopy.stats } : null });
+window.hkR17.face = (scan, fill, spec) => setR17Face(scan, fill, spec);
+// R18 live A/B (brief_r18): window.hkR18(0|1|undefined = flip) -> R17 look | R18 (grime on asphalt / walks / walls / roofs /
+// glass / cars / ground, greener crowns, debris instances). Needs R15 + R16 + R17 on (otherwise only records the wish).
+// hkR18.info() = gate + hook counts + debris stats (instances / tris / calls).
+function syncR18() {
+  R18U.value = R18_STATE.want && R17U.value > 0.5 ? 1 : 0;
+  if (r18) r18.refresh();
+}
+function applyR18(on) { R18_STATE.want = !!on; syncR18(); return window.hkR18.info(); }
+window.hkR18 = v => applyR18(v == null ? !R18_STATE.want : !!+v);
+window.hkR18.info = () => ({ r18: R18U.value, want: R18_STATE.want ? 1 : 0, boot: R18_ON ? 1 : 0, r17: R17U.value, r16: R16U.value, r15: R15U.value,
+  ...(r18 ? r18.info() : { installed: 0 }) });
+// R20 live A/B (brief_r20): window.hkR20(0|1|undefined = flip) -> R19 look | R20 UE approx (Lumen bounce/reflection,
+// Substrate dust/wet/wear, leaf/skin SSS, contact discs, MegaLights pool, PCG scatter). hkR20.info() = hook/scatter counts.
+window.hkR20 = v => { R20U.value = (v == null ? R20U.value < 0.5 : !!+v) ? 1 : 0; if (r20) r20.refresh(); return window.hkR20.info(); };
+window.hkR20.info = () => ({ r20: R20U.value, boot: R20_ON ? 1 : 0, ...(r20 ? r20.info() : { installed: 0 }) });
+// R21 live A/B (brief_r21): window.hkR21(0|1|undefined = flip) -> R20 look | R21 reference approach
+// (light lift, dense green crowns + canopy cards, dappled shade, dry ground, shrubs/chairs/bikes).
+window.hkR21 = v => { R21U.value = (v == null ? R21U.value < 0.5 : !!+v) ? 1 : 0; if (r21) r21.refresh(); return window.hkR21.info(); };
+window.hkR21.info = () => ({ r21: R21U.value, boot: R21_ON ? 1 : 0, ...(r21 ? r21.info() : { installed: 0 }) });
+// R22 live A/B (brief_r22): window.hkR22(0|1|undefined = flip) -> R21 look (GLB crowns + R21 disc cards + R17 twigs)
+// | R22 procedural trees. Boot ?r22=0 = not installed at all.
+window.hkR22 = v => { R22U.value = (v == null ? R22U.value < 0.5 : !!+v) ? 1 : 0; if (r22) r22.refresh(); return window.hkR22.info(); };
+window.hkR22.info = () => ({ r22: R22U.value, boot: R22_ON ? 1 : 0, ...(r22 ? r22.info() : { installed: 0 }) });
+// R23 live A/B (brief_r23): window.hkR23(0|1|undefined = flip) -> R22 look | R23 (leaves23 + deep-green leaf tint, stronger
+// wall grime, leafy shrubs, blunt / coloured scatter, ambient floor). Boot ?r23=0 = nothing installed or injected.
+window.hkR23 = v => {
+  if (!R23_ON) return { r23: 0, boot: 0, note: '?r23=0 at boot: R23 not installed' };
+  R23U.value = (v == null ? R23U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r23) r23.refresh(); if (r22) r22.refresh(); if (r21) r21.refresh();
+  return window.hkR23.info();
+};
+// R24 live A/B (brief_r24): window.hkR24(0|1|undefined = flip) -> R23 look | R24. Boot ?r24=0 (or ?r23=0) = not installed.
+// hkR24.mask(1|0): landmark facade pixels render magenta, landmark glass cyan (capture wall / glass masks), any hkR24 state.
+window.hkR24 = v => {
+  if (!R24_ON) return { r24: 0, boot: 0, note: '?r24=0 (or ?r23=0) at boot: R24 not installed' };
+  R24U.value = (v == null ? R24U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r24) r24.refresh();
+  return window.hkR24.info();
+};
+window.hkR24.info = () => ({ r24: R24U.value, boot: R24_ON ? 1 : 0, ...(r24 ? r24.info() : { installed: 0 }) });
+window.hkR24.mask = v => { R24_MASK.value = +v ? 1 : 0; return { mask: R24_MASK.value }; };
+// R25 live A/B (brief_r25): window.hkR25(0|1|undefined = flip) -> R24 look | R25 (same frame, uniform + geometry picks, no recompile).
+// Boot ?r25=0 (or ?r24=0 / ?r23=0) = not installed. R25 is effective only while hkR24 and hkR23 are on (R25K = product).
+window.hkR25 = v => {
+  if (!R25_ON) return { r25: 0, boot: 0, note: '?r25=0 (or ?r24=0 / ?r23=0) at boot: R25 not installed' };
+  R25U.value = (v == null ? R25U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r25) r25.refresh();
+  return window.hkR25.info();
+};
+window.hkR25.info = () => ({ r25: R25U.value, eff: R25K.value, boot: R25_ON ? 1 : 0, ...(r25 ? r25.info() : { installed: 0 }) });
+// R26 live A/B (brief_r26): window.hkR26(0|1|undefined = flip) -> R25 look | R26 (same frame: uniform only, no recompile).
+// Boot ?r26=0 (or ?r25=0 / ?r24=0 / ?r23=0) = not installed. Effective only while hkR25 / hkR24 / hkR23 are on (R26K = product).
+// hkR26.leafMask(1|0): r22 leaves pure yellow, r22 bark pure green (after the R26 cull) = real foliage mask for the capture.
+window.hkR26 = v => {
+  if (!R26_ON) return { r26: 0, boot: 0, note: '?r26=0 (or ?r25=0 / ?r24=0 / ?r23=0) at boot: R26 not installed' };
+  R26U.value = (v == null ? R26U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r26) r26.refresh();
+  return window.hkR26.info();
+};
+window.hkR26.info = () => ({ r26: R26U.value, eff: R26K.value, boot: R26_ON ? 1 : 0, ...(r26 ? r26.info() : { installed: 0 }) });
+window.hkR26.leafMask = v => { R26_LEAFMASK.value = +v ? 1 : 0; return { leafMask: R26_LEAFMASK.value }; };
+// R27 live A/B (brief_r27): window.hkR27(0|1|undefined = flip) -> R26 look | R27 (same frame: uniforms + receiveShadow, no recompile).
+// Boot ?r27=0 (or ?r26=0 / ?r25=0 / ?r24=0 / ?r23=0) = not installed. Effective only while hkR26 ... hkR23 are on (R27K = product).
+// hkR27.ablate(layer, 1|0): street white-spot ablation (r18 | r20 | r21 | lawn | scatter | roadAlb | roadRough | roadSpec | post | 'none').
+window.hkR27 = v => {
+  if (!R27_ON) return { r27: 0, boot: 0, note: '?r27=0 (or ?r26=0 / ?r25=0 / ?r24=0 / ?r23=0) at boot: R27 not installed' };
+  R27U.value = (v == null ? R27U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r27) r27.refresh();
+  return window.hkR27.info();
+};
+window.hkR27.info = () => ({ r27: R27U.value, eff: R27K.value, boot: R27_ON ? 1 : 0, ...(r27 ? r27.info() : { installed: 0 }) });
+window.hkR27.ablate = (layer, on = 1) => (r27 ? r27.ablate(layer, on) : { installed: 0 });
+// R28 live A/B (brief_r28): window.hkR28(0|1|undefined = flip) -> R27 look | R28 (same frame: uniforms only, no recompile).
+// Boot ?r28=0 (or ?r27=0 / ... / ?r23=0) = not installed, composite compiled without R28_POST. Effective only while hkR27 ... hkR23 are on.
+// hkR28.part(post|road|grass|stone|pale, 1|0) = per-part attribution (capture post ablation); hkR28.surfMask(1|0) = hard-surface MASK
+// frame (asphalt red, concrete / walk / gravel / dirt / line / shoulder / trail blue, composite bypassed for flat colours).
+window.hkR28 = v => {
+  if (!R28_ON) return { r28: 0, boot: 0, note: '?r28=0 (or ?r27=0 / ?r26=0 / ?r25=0 / ?r24=0 / ?r23=0) at boot: R28 not installed' };
+  R28U.value = (v == null ? R28U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r28) r28.refresh();
+  return window.hkR28.info();
+};
+window.hkR28.info = () => ({ r28: R28U.value, eff: R28K.value, boot: R28_ON ? 1 : 0, ...(r28 ? r28.info() : { installed: 0 }) });
+window.hkR28.part = (name, on = 1) => (r28 ? r28.part(name, on) : { installed: 0 });
+let r28IsoPrev = null;
+window.hkR28.surfMask = v => {
+  if (!r28) return { installed: 0 };
+  const on = +v ? 1 : 0;
+  if (atmosphere.isoRaw) {
+    if (on && r28IsoPrev == null) { r28IsoPrev = atmosphere.isoRaw.value; atmosphere.isoRaw.value = 1; }
+    else if (!on && r28IsoPrev != null) { atmosphere.isoRaw.value = r28IsoPrev; r28IsoPrev = null; }
+  }
+  return r28.surfMask(on);
+};
+window.r28 = { info: () => window.hkR28.info(), part: window.hkR28.part, surfMask: window.hkR28.surfMask };
+// R29 live A/B (brief_r29): window.hkR29(0|1|undefined = flip) -> R28 look | R29 (same frame: uniforms + grass geometry swap, no recompile).
+// Boot ?r29=0 (or ?r28=0 / ... / ?r23=0) = not installed, composite compiled without R29_POST. Effective only while hkR28 ... hkR23 are on.
+// hkR29.part(grade|road|grass|pale|ground|wall, 1|0) = per-part attribution; hkR29.ablate(gLeaf|gDry|gNormal|gStroke|litter15|shrubs15|none, 1|0)
+// = pale layer ablation (independent of hkR29); hkR29.wallMask(1|0) = siding magenta / other hooked facade cyan (raw, no grade).
+window.hkR29 = v => {
+  if (!R29_ON) return { r29: 0, boot: 0, note: '?r29=0 (or ?r28=0 / ?r27=0 / ... / ?r23=0) at boot: R29 not installed' };
+  R29U.value = (v == null ? R29U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r29) r29.refresh();
+  return window.hkR29.info();
+};
+window.hkR29.info = () => ({ r29: R29U.value, eff: R29K.value, boot: R29_ON ? 1 : 0, ...(r29 ? r29.info() : { installed: 0 }) });
+window.hkR29.part = (name, on = 1) => (r29 ? r29.part(name, on) : { installed: 0 });
+window.hkR29.ablate = (layer, on = 1) => (r29 ? r29.ablate(layer, on) : { installed: 0 });
+window.hkR29.wallMask = v => (r29 ? r29.wallMask(v) : { installed: 0 });
+window.r29 = { info: () => window.hkR29.info(), part: window.hkR29.part, ablate: window.hkR29.ablate, wallMask: window.hkR29.wallMask };
+// R30 live A/B (brief_r30): window.hkR30(0|1|undefined = flip) -> R29 look | R30 (same frame: uniforms + in-place tuft attribute switch, no recompile).
+// Boot ?r30=0 (or ?r29=0 / ... / ?r23=0) = not installed, composite compiled without R30_POST. Effective only while hkR29 ... hkR23 are on.
+// hkR30.part(road|deblue|lawn|pale|ground|grass, 1|0) = per-part attribution.
+window.hkR30 = v => {
+  if (!R30_ON) return { r30: 0, boot: 0, note: '?r30=0 (or ?r29=0 / ?r28=0 / ... / ?r23=0) at boot: R30 not installed' };
+  R30U.value = (v == null ? R30U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r30) r30.refresh();
+  return window.hkR30.info();
+};
+window.hkR30.info = () => ({ r30: R30U.value, eff: R30K.value, boot: R30_ON ? 1 : 0, ...(r30 ? r30.info() : { installed: 0 }) });
+window.hkR30.part = (name, on = 1) => (r30 ? r30.part(name, on) : { installed: 0 });
+window.r30 = { info: () => window.hkR30.info(), part: window.hkR30.part };
+// R31 live A/B (brief_r31): window.hkR31(0|1|undefined = flip) -> R30 look | R31 (same frame: uniforms only, no recompile).
+// Boot ?r31=0 (or ?r30=0 / ... / ?r23=0) = not installed, composite compiled without R31_POST. Effective only while hkR30 ... hkR23 are on.
+// hkR31.part(road|speck|pale, 1|0) = per-part attribution; hkR31.dbg(0|1|2|3) = composite weight view (1 R31 pale, 2 R30 r30G, 3 R31 speck).
+window.hkR31 = v => {
+  if (!R31_ON) return { r31: 0, boot: 0, note: '?r31=0 (or ?r30=0 / ?r29=0 / ... / ?r23=0) at boot: R31 not installed' };
+  R31U.value = (v == null ? R31U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r31) r31.refresh();
+  return window.hkR31.info();
+};
+window.hkR31.info = () => ({ r31: R31U.value, eff: R31K.value, boot: R31_ON ? 1 : 0, ...(r31 ? r31.info() : { installed: 0 }) });
+window.hkR31.part = (name, on = 1) => (r31 ? r31.part(name, on) : { installed: 0 });
+window.hkR31.dbg = (m = 0) => (r31 ? r31.dbg(m) : { installed: 0 });
+window.r31 = { info: () => window.hkR31.info(), part: window.hkR31.part, dbg: window.hkR31.dbg };
+window.hkR33 = v => {
+  if (!R33_ON) return { r33: 0, boot: 0, note: 'R33 disabled at boot' };
+  R33U.value = (v == null ? R33U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r33) r33.refresh();
+  return window.hkR33.info();
+};
+window.hkR33.info = () => ({ r33: R33U.value, eff: R33K.value, boot: R33_ON ? 1 : 0, ...(r33 ? r33.info() : { installed: 0 }) });
+window.hkR33.part = (name, on = 1) => (r33 ? r33.part(name, on) : { installed: 0 });
+window.hkR33.dbg = (m = 0) => (r33 ? r33.dbg(m) : { installed: 0 });
+window.r33 = { info: window.hkR33.info, part: window.hkR33.part, dbg: window.hkR33.dbg };
+window.hkR34 = v => { if (!R34_ON) return { r34: 0, boot: 0 }; R34U.value = (v == null ? R34U.value < 0.5 : !!+v) ? 1 : 0; if (r34) r34.refresh(); return window.hkR34.info(); };
+window.hkR34.info = () => ({ r34: R34U.value, eff: R34K.value, boot: R34_ON ? 1 : 0, ...(r34 ? r34.info() : { installed: 0 }) });
+window.hkR34.part = (name, on = 1) => (r34 ? r34.part(name, on) : { installed: 0 });
+window.r34 = { info: window.hkR34.info, part: window.hkR34.part };
+window.hkR35 = v => {
+  if (!R35_ON) return { r35: 0, boot: 0 };
+  R35U.value = (v == null ? R35U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r35) r35.refresh();
+  return window.hkR35.info();
+};
+window.hkR35.info = () => ({ r35: R35U.value, eff: R35K.value, boot: R35_ON ? 1 : 0, ...(r35 ? r35.info() : { installed: 0 }) });
+window.hkR35.part = (name, on = 1) => (r35 ? r35.part(name, on) : { installed: 0 });
+window.r35 = { info: window.hkR35.info, part: window.hkR35.part };
+window.hkR36 = v => {
+  if (!R36_ON) return { r36: 0, boot: 0 };
+  R36U.value = (v == null ? R36U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r36) r36.refresh();
+  return window.hkR36.info();
+};
+window.hkR36.info = () => ({ r36: R36U.value, eff: R36K.value, boot: R36_ON ? 1 : 0, ...(r36 ? r36.info() : { installed: 0 }) });
+window.hkR36.part = (name, on = 1) => (r36 ? r36.part(name, on) : { installed: 0 });
+window.r36 = { info: window.hkR36.info, part: window.hkR36.part };
+window.hkR37 = v => {
+  if (!R37_ON) return { r37: 0, boot: 0 };
+  R37U.value = (v == null ? R37U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r37) r37.refresh();
+  return window.hkR37.info();
+};
+window.hkR37.info = () => ({ r37: R37U.value, eff: R37K.value, boot: R37_ON ? 1 : 0, ...(r37 ? r37.info() : { installed: 0 }) });
+window.hkR37.part = (name, on = 1) => (r37 ? r37.part(name, on) : { installed: 0 });
+window.r37 = { info: window.hkR37.info, part: window.hkR37.part };
+window.hkR38 = v => {
+  if (!R38_ON) return { r38: 0, boot: 0 };
+  R38U.value = (v == null ? R38U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r38) r38.refresh();
+  return window.hkR38.info();
+};
+window.hkR38.info = () => ({ r38: R38U.value, eff: R38K.value, boot: R38_ON ? 1 : 0, ...(r38 ? r38.info() : { installed: 0 }) });
+window.hkR38.part = (name, on = 1) => (r38 ? r38.part(name, on) : { installed: 0 });
+window.r38 = { info: window.hkR38.info, part: window.hkR38.part };
+window.hkR39 = v => {
+  if (!R39_ON) return { r39: 0, boot: 0 };
+  R39U.value = (v == null ? R39U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r39) r39.refresh();
+  return window.hkR39.info();
+};
+window.hkR39.info = () => ({ r39: R39U.value, eff: R39K.value, boot: R39_ON ? 1 : 0, ...(r39 ? r39.info() : { installed: 0 }) });
+window.hkR39.part = (name, on = 1) => (r39 ? r39.part(name, on) : { installed: 0 });
+window.r39 = { info: window.hkR39.info, part: window.hkR39.part };
+window.hkR40 = v => {
+  if (!R40_ON) return { r40: 0, boot: 0 };
+  R40U.value = (v == null ? R40U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r40) r40.refresh();
+  return window.hkR40.info();
+};
+window.hkR40.info = () => ({ r40: R40U.value, eff: R40K.value, boot: R40_ON ? 1 : 0, ...(r40 ? r40.info() : { installed: 0 }) });
+window.hkR40.part = (name, on = 1) => (r40 ? r40.part(name, on) : { installed: 0 });
+window.r40 = { info: window.hkR40.info, part: window.hkR40.part };
+window.hkR41 = v => {
+  if (!R41_ON) return { r41: 0, boot: 0 };
+  R41U.value = (v == null ? R41U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r41) r41.refresh();
+  return window.hkR41.info();
+};
+window.hkR41.info = () => ({ r41: R41U.value, eff: R41K.value, boot: R41_ON ? 1 : 0, ...(r41 ? r41.info() : { installed: 0 }) });
+window.hkR41.part = (name, on = 1) => (r41 ? r41.part(name, on) : { installed: 0 });
+window.r41 = { info: window.hkR41.info, part: window.hkR41.part };
+window.hkR42 = v => {
+  if (!R42_ON) return { r42: 0, boot: 0 };
+  R42U.value = (v == null ? R42U.value < 0.5 : !!+v) ? 1 : 0;
+  if (r42) r42.refresh();
+  return window.hkR42.info();
+};
+window.hkR42.info = () => ({ r42: R42U.value, eff: R42K.value, boot: R42_ON ? 1 : 0, ...(r42 ? r42.info() : { installed: 0 }) });
+window.hkR42.part = (name, on = 1) => (r42 ? r42.part(name, on) : { installed: 0 });
+window.r42 = { info: window.hkR42.info, part: window.hkR42.part };
+window.hkR23.info = () => ({ r23: R23U.value, boot: R23_ON ? 1 : 0, ...(r23 ? r23.info() : { installed: 0 }), trees: r22 ? r22.info().r23 : null });
+window.hkR17.faceScans = () => {
+  const seen = new Map();
+  npcs.forEach((n, i) => {
+    if (!n || n.dead || n.rag || !n.bones || !n.bones.head || !n.scanKey) return;
+    const d = n.root.position.distanceTo(state.pos), cur = seen.get(n.scanKey);
+    if (!cur || d < cur.d) seen.set(n.scanKey, { i, scan: n.scanKey, d: +d.toFixed(1) });
+  });
+  return [...seen.values()];
+};
+window.hkR17.faceCam = (i, dist = 0.95, side = 0.12) => {
+  const n = npcs[i]; if (!n || !n.bones || !n.bones.head) return null;
+  const h = n.bones.head.getWorldPosition(new THREE.Vector3()), yaw = n.root.rotation.y;
+  const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), r = new THREE.Vector3(f.z, 0, -f.x);
+  h.y += 0.02;
+  const pos = h.clone().addScaledVector(f, dist).addScaledVector(r, side);
+  state.fixedCam = { pos: pos.toArray(), look: h.toArray() };
+  return { i, scan: n.scanKey, head: h.toArray().map(v => +v.toFixed(2)), pos: pos.toArray().map(v => +v.toFixed(2)) };
+};
+window.hkR17.mask = (W = 640, H = 360, mode = 'crowd') => {
+  const r = renderer, sz = r.getDrawingBufferSize(new THREE.Vector2()), bw = sz.x | 0, bh = sz.y | 0;
+  const rt = new THREE.WebGLRenderTarget(bw, bh);
+  const black = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, toneMapped: false });
+  const SKIP = /hair|brow|lash|beard|scalp|eye|cornea|teeth|tongue|mouth|moisture|tear/i;
+  const ids = new Map();
+  if (mode === 'trunk') {
+    const wl = scene.getObjectByName('Hawkins woodland');
+    if (wl) wl.traverse(o => { if (o.isMesh && o.visible && o.material && !(o.material.alphaTest > 0)) ids.set(o, 1); });
+  } else npcs.forEach((n, i) => {
+    if (!n || !n.root || n.dead) return;
+    n.root.traverse(o => {
+      if (!o.isMesh || !o.visible) return;
+      if (mode === 'face' && SKIP.test(([].concat(o.material)[0] || {}).name || '')) return;
+      ids.set(o, Math.min(255, i + 1));
+    });
+  });
+  const keep = { auto: r.autoClear, shadow: r.shadowMap.autoUpdate, bg: scene.background, fog: scene.fog, target: r.getRenderTarget(), tm: r.toneMapping,
+    cc: r.getClearColor(new THREE.Color()), ca: r.getClearAlpha(), ovr: scene.overrideMaterial };
+  const hidden = [], swapped = [], mats = new Map();
+  try {
+    r.shadowMap.autoUpdate = false; scene.background = null; scene.fog = null; r.toneMapping = THREE.NoToneMapping;
+    r.setRenderTarget(rt); r.setClearColor(0x000000, 1); r.autoClear = true;
+    scene.overrideMaterial = black; r.render(scene, camera);
+    scene.overrideMaterial = null;
+    scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.visible && !ids.has(o)) { hidden.push(o); o.visible = false; } });
+    for (const [o, id] of ids) {
+      let m = mats.get(id);
+      if (!m) mats.set(id, m = new THREE.MeshBasicMaterial({ color: new THREE.Color(id / 255, 0, 0), fog: false, toneMapped: false, side: THREE.DoubleSide }));
+      swapped.push([o, o.material]); o.material = m;
+    }
+    r.autoClear = false; r.render(scene, camera);
+    const buf = new Uint8Array(bw * bh * 4); r.readRenderTargetPixels(rt, 0, 0, bw, bh, buf);
+    const out = new Uint8Array(W * H), counts = {};
+    for (let y = 0; y < H; y++) {
+      const sy = bh - 1 - Math.min(bh - 1, Math.floor((y + 0.5) * bh / H));
+      for (let x = 0; x < W; x++) { const v = buf[(sy * bw + Math.min(bw - 1, Math.floor((x + 0.5) * bw / W))) * 4]; out[y * W + x] = v; if (v) counts[v] = (counts[v] || 0) + 1; }
+    }
+    let s = ''; for (let k = 0; k < out.length; k += 8192) s += String.fromCharCode.apply(null, out.subarray(k, k + 8192));
+    return { w: W, h: H, bw, bh, mode, ids: ids.size, counts, b64: btoa(s) };
+  } finally {
+    for (const o of hidden) o.visible = true;
+    for (const [o, m] of swapped) o.material = m;
+    scene.overrideMaterial = keep.ovr; scene.background = keep.bg; scene.fog = keep.fog;
+    r.toneMapping = keep.tm; r.shadowMap.autoUpdate = keep.shadow; r.autoClear = keep.auto;
+    r.setRenderTarget(keep.target); r.setClearColor(keep.cc, keep.ca);
+    rt.dispose(); black.dispose(); mats.forEach(m => m.dispose());
+  }
+};
 
 function frame() {
   requestAnimationFrame(frame);
+  R15T.value = R15_WIND.fixed != null ? R15_WIND.fixed : performance.now() / 1000;   // R15 wind clock (wall time)
   let dt = Math.min(clock.getDelta(), 0.05);
   // hit-stop: freeze the simulation for a couple of frames on a solid connect,
   // which is what makes an impact feel heavy rather than soft
   if (hitStop > 0) { hitStop = Math.max(0, hitStop - dt); dt *= 0.22; }
   if (state.timeScale != null) dt *= state.timeScale;    // 测试用慢动作
   // 序章：自己的场景、灯光、后期，外面的霍金斯整个停住
-  if (pro && pro.active) { pro.frame(dt); return; }
+  // 录制修复：序章 / 关卡里不该被 #worldWait 盖住（直达 ?act1=m03 时世界还在后台建，遮罩原来只在 onWorldReady 撤）；showWorldWait 只在 display 变化时写 style，每帧成本可忽略
+  if (pro && pro.active) { showWorldWait(false); pro.frame(dt); return; }
   // 新游戏还停在开始画面：霍金斯不画（马上要进序章，没必要现在编它的着色器）
   if (!started && willSkipWorld) return;
+  // 序章先行：霍金斯还在后台建，没建完不画空世界（黑场 + 载入提示，建完自动接上）
+  if (!worldReady) { if (started) showWorldWait(true); return; }
   gameTime += dt;
   updateNancyWind();
   updateTK(dt);                     // 念力托举的力 / 肌肉马达，要在物理步进之前施加
@@ -4819,7 +6983,6 @@ function frame() {
   syncRagdolls(dt);                 // 物理步进之后：刚体姿态 → 骨骼，落地伤害 / 特效
   // 在虚空里时外面的世界暂停：不触发任务点，路人 / 枪手也不动
   if (!state.void) { updateStory(dt); updateCombat(dt); }
-  trackSun();
   animateActor(dt);
   if (!cine && state.fp && !state.freecam && state.running) updateFpCam(dt);
   if (bloodPS) { bloodPS.update(dt); sparkPS.update(dt); dustPS.update(dt); }
@@ -4827,15 +6990,59 @@ function frame() {
   updateGunFx(dt);
   updateGunfight(dt);
   if (!state.void) drawMinimap();
-  woodland.update(camera, daySky.visible);
-  groundCover.update(camera.position.x, camera.position.z);
-  updateMist(dt);
-  updateHUD(dt);
-  daySky.position.copy(camera.position);
   // 调试 / 截图：固定机位（state.fixedCam = { pos, look }）
   if (state.fixedCam) { camera.position.set(...state.fixedCam.pos); camera.lookAt(...state.fixedCam.look); camera.updateMatrixWorld(); }
+  trackSun();
+  woodland.update(camera, daySky.visible);
+  groundCover.update(camera.position.x, camera.position.z);
+  if (lawnTufts) lawnTufts.update(camera.position.x, camera.position.z);
+  if (r17Canopy) r17Canopy.update(camera);   // R17
+  if (r18) r18.update(camera);   // R18
+  if (r20) r20.update(camera);   // R20
+  if (r21) r21.update(camera);   // R21
+  if (r22) r22.update(camera, daySky.visible);   // R22 (after R17 / R21: hides their crown layers while on)
+  if (r23) r23.update(camera);   // R23 (after R21 / R22: shrub + scatter geometry swaps)
+  if (r24) r24.update();   // R24 (after R23: re-asserts its geometry swaps, rescans landmark GLBs; picks s.b25 while R25K is on)
+  if (r25) r25.update();
+  if (r26) r26.update();   // R26 (late R18 debris / hk:asphalt lookup, first minute)   // R25 (late R18 debris lookup only)
+  if (r27) r27.update(camera);   // R27 (carriageway mask follows the camera, receiveShadow per R27K, late R18 / hk:asphalt / r22 mask scan, ablation re-assert)
+  if (r28) r28.update();   // R28 (late material pull from R27's registry / hard-surface scan, live grass heights)
+  if (r29) r29.update();   // R29 (after R24 / R28: grass geometry swaps re-asserted, R28 ramp height = shown geometry, late material / siding scan)
+  if (r30) r30.update();   // R30 (after R29: in-place tuft attribute set per R30KP.grass, late material pull from R29-chained registry)
+  if (r31) r31.update();   // R31 (after R30: late pull of R30-chained hk:asphalt materials)
+  if (r33) r33.update();
+  if (r34) r34.update();
+  if (r35) r35.update();
+  if (r36) r36.update();
+  if (r37) r37.update();
+  if (r38) r38.update();
+  if (r39) r39.update();
+  if (r40) r40.update();
+  if (r41) r41.update();
+  if (r42) r42.update();
+  updateMist(dt);
+  if (ISO_Q && !ISO.urlDone && bootReady && scanReady && actor) { ISO.urlDone = true; console.log('[iso] ' + JSON.stringify(isoApply(ISO_Q))); }   // R14 ?iso=
+  if (!rtArmed && bootReady && scanReady && actor) {
+    // R8b: car / glass / shade programs compile off-screen one variant at a time from here (compileAsync),
+    // into the same render target the atmosphere pass draws the scene into
+    rtArmed = true;
+    outdoorRT.activate({ camera, prepare: fn => atmosphere.prepareShaders(daySky.visible, fn) });
+  }
+  outdoorRT.update(dt);
+  updateHUD(dt);
   if (state.void && voidFx) { updateVoid(dt); voidFx.render(camera); }
-  else atmosphere.render(scene, camera, sun, daySky.visible ? 0.70 * woodlandMist : 0);
+  else {
+    tkCameraPre();
+    daySky.position.copy(camera.position);
+    const exposure = renderer.toneMappingExposure;
+    if (daySky.visible) renderer.toneMappingExposure = DAY.exposure;
+    try {
+      atmosphere.render(scene, camera, sun, daySky.visible, 0.55 * woodlandMist);
+    } finally {
+      renderer.toneMappingExposure = exposure;
+      tkCameraPost();
+    }
+  }
   updateDynRes(dt);
 }
 
@@ -5009,7 +7216,7 @@ function setDev(on) {
   if (!DEV) { log('开发者模式已关闭 — 回到剧情'); const nc = nextMission(story.done); story.marker = nc ? { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id } : null; refreshObjective(); return; }
   if (!started) {                             // 开始界面：点「点击开始」时直接进沙盒
     // 新游戏本来不画霍金斯（要进序章）：现在要进沙盒了，趁还在开始界面把霍金斯的着色器编好
-    if (willSkipWorld && bootReady) { willSkipWorld = false; warmShaders(renderer, scene, camera, { label: 'hawkins', timeout: 40000 }); }
+    if (willSkipWorld && bootReady) { willSkipWorld = false; whenWorld(() => warmHawkinsShaders()); }
     return;
   }
   if (pro && pro.active) { pro.dispose(); return; }   // 序章 / 关卡里：退出到霍金斯（onExit 里不再接下一关）
@@ -5027,10 +7234,17 @@ function enterSandbox() {
 // verification screenshots without touching the game loop.
 window.__game = {
   state, camera, scene, renderer,
+  // 外部截图脚本要等这个：window.__game 在模块加载时就有了，比真人模型载完早得多
+  get ready() { return bootReady && scanReady && !!actor; },
+  get actorScanned() { return !!actor && !actor.mesh?.userData?.baseColors; },
   // 霍金斯布局（hawkins-map.js）测试钩子：布局统计、地图/世界对齐校验、地点坐标
   hawkinsMap: {
     info: () => ({ ...HMAP.info(), world: hk ? hk.stats() : null }),
     alignCheck: () => (hk ? hawkinsAlignCheck(hk, [buildingRoot]) : null),
+    rt: () => outdoorRT.info(),              // R4 fake-RT tier / cost
+    warm: () => globalThis.__warm || null,   // R9 boot pre-compile records (live: __warm.live)
+    terrain: () => (terrain ? terrain.relief : null),
+    slopeLimit: () => (terrain ? terrain.slopeLimit : null),   // R12 boot slope cap record (forest-terrain.js limitSlope)
     places: HMAP.PLACES, map: HMAP,
     get hk() { return hk; },
   },
@@ -5107,6 +7321,9 @@ window.__game = {
       last: n.lastThrow || null, c: n.rag ? n.rag.center().toArray().map(v => +v.toFixed(2)) : null,
       root: n.root.position.toArray().map(v => +v.toFixed(2)) }));
   },
+  tkProbe, tkDmgSelfTest, tkPredict, physProbe: physics.probe, physTrace: physics.trace, physTraceDump: physics.traceDump,
+  setPhysicsRate: physics.setPhysicsRate, meleeProbe: o => meleeArena.probe(o), meleeLog,
+  physDrainGroups: physics.drainGroups, meleeResetStats: () => meleeArena.resetStats(),
   // 把第 i 个路人摆到南希正前方 d 米处（满血、站立）
   placeNPC(i, d = 5, side = 0) {
     const n = npcs[i];
@@ -5118,11 +7335,15 @@ window.__game = {
     n.root.position.set(x, surfaceY(x, z), z);
     n.root.rotation.set(0, Math.atan2(-fx, -fz), 0);
     n.root.visible = true; n.gone = false; n.dead = false; n.hp = n.maxHp; n.ragState = null; n.rising = null;
+    meleeArena.reset(n.combat);
     n.hostile = false; n.vel.set(0, 0, 0); n.deadT = 0; n.home.set(x, 0, z); n.wander.set(x, 0, z); n.wanderT = n.t + 99;
     n.mesh.traverse?.(o => { if (o.material) o.material.opacity = 1; });
     return true;
   },
   get npcs() { return npcs; },
+  spawnCombatDuel, clearCombatDuel,
+  get combatDuel() { return worldDuel; },
+  observeCombat(fn) { if (DEV) combatObserver = typeof fn === 'function' ? fn : null; },
   get buildings() { return buildings; },
   get treeSpots() { return treeSpots; },
   get physReady() { return physReady; },
@@ -5173,6 +7394,9 @@ window.__game = {
   get hero() { return story.hero; },
   get cineStandIn() { return cine ? cine.standIn : null; },
   get cineTalking() { return cine ? cine.talking : null; },
+  // 眨眼自检（face-life 的 debug：stats.perMin / minGap / maxGap / dblBusy …）；heroFaceReset() 清零后再量
+  get heroFace() { return actor && actor.faceLife ? actor.faceLife.debug : null; },
+  heroFaceReset() { if (actor && actor.faceLife) actor.faceLife.resetStats(); },
   get THREE() { return THREE; },
   face: { attachFace, updateFace, applyGesture, setBoneDelta, addBoneDelta, computePoseAxes },
   missions: MISSIONS, acts: ACTS,
@@ -5427,32 +7651,29 @@ boot().then(async () => {
   refreshObjective();
   // default waypoint: the next unfinished chapter, so a fresh player has a
   // direction without opening the map first
-  const nc = nextMission(story.done);
-  if (nc && !story.marker) {
-    story.marker = { x: nc.marker.x, z: nc.marker.z, label: nc.marker.label, missionId: nc.id };
-    refreshObjective();
-  }
+  setDefaultMarker();
   const qs = new URLSearchParams(location.search);
-  // 新游戏 / 直接进序章、第一幕：霍金斯一帧都不画（不然第一帧会同步编译几百个着色器，卡死十几秒）
-  const direct = qs.get('act1') || qs.get('prologue') === '1';
-  willSkipWorld = !!direct || (!DEV && !story.done.has('m00') && story.done.size === 0 && qs.get('autostart') !== '1');
+  // willSkipWorld 在 boot() 开头就判定了（新游戏 / 直接进序章、第一幕）：那条路上霍金斯在后台建，建完之前一帧都不画
   if (!willSkipWorld) {
     statusEl.textContent = '编译着色器…';
-    await warmShaders(renderer, scene, camera, { label: 'hawkins', timeout: 40000 });
+    await warmHawkinsShaders();
     statusEl.textContent = '就绪 — 点击开始';
   }
   bootReady = true;
+  bootMark('coreReady', 'coreMs');
   // ?prologue=1 直接进序章（&from=trial / corridor / outside / slope 从检查点开始）
   if (qs.get('act1')) { started = true; startEl.classList.add('hidden'); state.running = true; startAct1(qs.get('act1'), qs.get('from') || undefined); }
   else if (qs.get('prologue') === '1') { started = true; startEl.classList.add('hidden'); state.running = true; startPrologue(qs.get('from') || 'intro'); }
   else if (pendingPrologue) startPrologue(pendingPrologue);
   frame();
+  if (willSkipWorld) buildWorldInBackground();
   if (new URLSearchParams(location.search).get('autostart') === '1') {
     started = true;
     startEl.classList.add('hidden');
     state.running = true;
     log('引擎启动 — WebGL2 ' + (renderer.capabilities.isWebGL2 ? '已启用' : '未启用'));
     refreshObjective();
+    if (DEV && qs.get('duel') === '1') spawnCombatDuel();
   }
 }).catch(err => {
   console.error(err);
@@ -5460,5 +7681,3 @@ boot().then(async () => {
   log(String(err.stack || '').split('\n').slice(0, 3).join(' ⟵ '), 'err');
   statusEl.textContent = '载入失败: ' + err.message;
 });
-
-// deploy marker: prologue voice build c8674af

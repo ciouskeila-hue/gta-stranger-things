@@ -10,6 +10,7 @@
 // 全部程序生成：木墙板、长毛地毯、碎花墙纸、护墙板外墙、沥青 / 碎石路 / 落叶地面的贴图都在 canvas 上画。
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { addSway, swayTick } from './env-sway.js';   // batch2：林子风摆
 import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from './vendor/addons/utils/BufferGeometryUtils.js';
 import { Stage, roundedBox, canvas, tex, normalFrom, speckle, grime, signTexture, asphaltTexture, groundTexture, concreteTextures, clockTexture } from './prologue-set.js';
@@ -311,7 +312,49 @@ function makeK5(variant) {
     seatL: V3(sl[0], sl[1], sl[2]), front: ex.front ? V3(...ex.front) : V3(0, 0.9, 2.45) };
   return g;
 }
-export function makePoliceCar(opts = {}) { return makeK5(opts.variant || 'hawkins') || makePoliceCarProc(); }
+// ---------------------------------------------------------------- bugfix1：霍金斯警车换真模型（Tripo 1983 police-1983_30k，hawkins-world 同款 len 5.2 frontX）
+//   GLB 实测：单网格单材质，长 0.981 沿 X，车头 +X（前段低、引擎盖长、车顶灯条在 x -0.06..0），底 y≈-0.001，x/z 居中
+//   → 缩放 5.2/0.98 = 5.306（长 5.2 m、车身宽约 2.0 m、高 1.82 m），rotation.y = -π/2 让车头朝 +Z（与 K5 一致），抬 0.006 落地 y=0
+//   真模型没有车门 / 雨刮 / 车窗节点：door、wipers 是空 Group 占位（关卡脚本照转不报错），winL = []、没有 0x0a0e10 车窗（hollowCar / setGlass 找到 0 块）
+//   车灯 / 顶灯：贴在模型表面的叠加混合发光片（灭时全透明），headM/tailM/redM/bluM 接口不变；glb: true 让 hollowCar 走「已是完整车身」分支
+//   州警（variant 'state'）仍用 k5_state：真模型只有霍金斯涂装，整张贴图换色会把白顶 / 字样一起染蓝
+const POL83 = {};
+await new GLTFLoader().loadAsync('./assets/models/vehicles/police-1983_30k.glb').then(g => { POL83.scene = g.scene; }).catch(e => console.warn('police-1983 load failed', e));
+function makePolice83() {
+  if (!POL83.scene) return null;
+  const S = 5.2 / 0.98, g = new THREE.Group();
+  const car = POL83.scene.clone(true); car.scale.setScalar(S); car.rotation.y = -Math.PI / 2; car.position.y = 0.0011 * S;
+  car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.add(car);
+  const glow = (hex, I) => new THREE.MeshStandardMaterial({ color: 0, emissive: hex, emissiveIntensity: I, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const headM = glow(0xfff1d6, 0), tailM = glow(0xff1a0a, 0), redM = glow(0xff1010, 0.15), bluM = glow(0x1030ff, 0.15);
+  const add = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; o.renderOrder = 3; g.add(o); return o; };
+  const ZF = 0.4913 * S + 0.01, ZR = -0.4899 * S - 0.01;   // 车头 / 车尾表面 z ≈ 2.62 / -2.61
+  const heads = [-0.72, 0.72].map(x => add(new THREE.CircleGeometry(0.11, 16), headM, x, 0.74, ZF));
+  for (const x of [-0.78, 0.78]) add(new THREE.PlaneGeometry(0.2, 0.14), tailM, x, 0.86, ZR, Math.PI);
+  add(roundedBox(0.5, 0.13, 0.36, 0.03), redM, -0.34, 1.76, -0.17); add(roundedBox(0.5, 0.13, 0.36, 0.03), bluM, 0.34, 1.76, -0.17);   // 罩在模型自带的顶灯条上
+  const door = new THREE.Group(); door.name = 'door'; door.position.set(1.0, 0, 0.7); g.add(door);   // 占位：驾驶侧 +x，铰链在前
+  const wipers = [-0.4, 0.4].map(x => { const w = new THREE.Group(); w.position.set(x, 1.2, 0.75); w.rotation.z = -0.2; g.add(w); return w; });   // 占位
+  g.userData = { glb: true, tripo: true, variant: 'hawkins', headM, tailM, heads, redM, bluM, door, wipers, winL: [], driverSide: 1, doorSign: -1,
+    seatL: V3(0.42, 0.62, -0.05), front: V3(0, 0.9, ZF + 0.08) };
+  return g;
+}
+export function makePoliceCar(opts = {}) { const v = opts.variant || 'hawkins'; return (v === 'hawkins' && makePolice83()) || makeK5(v) || makePoliceCarProc(); }
+
+// ---------------------------------------------------------------- 救护车（Tripo 1983，ambulance-1983_30k）
+const AMB = {};
+await new GLTFLoader().loadAsync('./assets/models/vehicles/ambulance-1983_30k.glb').then(g => { AMB.scene = g.scene; }).catch(e => console.warn('ambulance load failed', e));
+export function makeAmbulance() {
+  if (!AMB.scene) return null;
+  const g = new THREE.Group();
+  const obj = AMB.scene.clone(true);
+  obj.scale.setScalar(5.6 / 0.98);
+  obj.rotation.y = -Math.PI / 2;   // nose +X -> +Z
+  obj.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  g.add(obj);
+  g.userData = { dyn: true };
+  return g;
+}
 
 // 五十年代起的郊区独栋：护墙板外墙、人字屋顶、白窗框、前门廊灯
 function makeHouse(S, M, o) {
@@ -389,6 +432,7 @@ function plantTrees(S, spots, done) {
         // 树叶：Lambert（便宜一半）、不接收阴影（双面 alpha 卡片层层叠叠，PCF 采样最费）；树干照旧
         const mat = mat0.alphaTest > 0 ? new THREE.MeshLambertMaterial({ map: mat0.map, color: mat0.color.clone().multiplyScalar(0.5), alphaTest: 0.5, side: THREE.DoubleSide }) : mat0.clone();
         if (mat0.alphaTest <= 0) mat.color.multiplyScalar(0.55);
+        addSway(mat, { flutter: mat0.alphaTest > 0 ? 0.0015 : 0 });   // batch2：树干 + 树叶同一套主摆，叶片再细抖
         const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); geo.translate(0, -bb.min.y, 0); geo.scale(1 / mh, 1 / mh, 1 / mh);
         for (const [key, list2] of cells) {
           const im = new THREE.InstancedMesh(geo, mat, list2.length);
@@ -654,13 +698,17 @@ export function buildTown(renderer, opt = {}) {
   for (let i = 0; i < 1300; i++) {
     const x = 55 + rnd() * 170, z = -44 - rnd() * 200;
     if (roadClear(x, z)) continue;
-    const k = rnd(); const f = k < 0.36 ? 'fir_medium' : k < 0.58 ? 'pine_tall' : k < 0.74 ? 'oak_medium' : k < 0.84 ? 'elm_medium' : k < 0.93 ? 'shrub_bush' : 'fir_sapling';
-    const h = f === 'shrub_bush' ? 0.8 + rnd() : f === 'fir_sapling' ? 1 + rnd() * 1.5 : f.startsWith('oak') || f === 'elm_medium' ? 8 + rnd() * 6 : 10 + rnd() * 10;
+    const k = rnd();
+    const f = k < 0.36 ? 'elm_medium' : k < 0.74 ? 'oak_medium' : k < 0.84 ? 'elm_medium' : 'shrub_bush';
+    const size = rnd();
+    const h = f === 'shrub_bush'
+      ? (k < 0.93 ? 0.8 + size : 1 + size * 1.5)
+      : (k < 0.58 ? 10 + size * 10 : 8 + size * 6);
     spots.push({ f, x, z, r: rnd() * TAU, h });
   }
   // 镇区：院子里的橡树、白桦
   for (let i = 0; i < 26; i++) { const x = -10 + rnd() * 120, z = rnd() < 0.5 ? 8 + rnd() * 4 : 27 + rnd() * 3; if (Math.abs(x - 7.6) < 3 && z < 17) continue; spots.push({ f: rnd() < 0.5 ? 'oak_medium' : 'elm_medium', x, z, r: rnd() * TAU, h: 9 + rnd() * 5 }); }
-  for (const s of spots) if (s.f !== 'shrub_bush' && s.f !== 'fir_sapling') S.solids.push([s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32]);
+  for (const s of spots) if (s.f !== 'shrub_bush') S.solids.push([s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32]);
   // 刮痕树（m05）：粗橡树干，四道平行的新刮痕，最高快两米
   {
     const tx = T.treeAt.x, tz = T.treeAt.z, ty = terrainY(tx, tz);
@@ -750,10 +798,10 @@ export function buildTown(renderer, opt = {}) {
       mk(rules, s + 1, 0.0034, 0);        // 里面：城主看，左边那折（x −）是第一张表
     }
   }
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.09, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7, side: THREE.DoubleSide })); cup.position.set(0.24, 0.86, 0.02); table.add(cup);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.03, 0.09, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7, side: THREE.DoubleSide })); cup.position.set(0.24, 0.7845, 0.02); table.add(cup);   // 录制修复：杯高 0.09，原 y 0.86 底面 0.815 悬空 7.7 cm；底面 = 桌面 0.7375 + 0.002
   // 红骰（d20，磕掉半角）、白骰（d6）、棋子、纸门
-  const d20 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014, 0), new THREE.MeshStandardMaterial({ color: 0xb01818, roughness: 0.25, metalness: 0.05, flatShading: true })); d20.position.set(0.38, 0.757, 0.3); table.add(d20);
-  const d6 = new THREE.Mesh(roundedBox(0.016, 0.016, 0.016, 0.003), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.3 })); d6.position.set(0.44, 0.75, 0.26); table.add(d6);
+  const d20 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.014, 0), new THREE.MeshStandardMaterial({ color: 0xb01818, roughness: 0.25, metalness: 0.05, flatShading: true })); d20.position.set(0.38, 0.7515, 0.3); table.add(d20);
+  const d6 = new THREE.Mesh(roundedBox(0.016, 0.016, 0.016, 0.003), new THREE.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.3 })); d6.position.set(0.44, 0.7475, 0.26); table.add(d6);
   // 三个玩家的手涂小人（威尔 = 法师蓝袍、卢卡斯 = 骑士灰甲、达斯汀 = 矮人棕衣）：黑底座 + 上色的身子 + 肉色的头
   //   原来是三根一样的灰色圆柱，拍出来像跳棋棋子，看不出是 D&D 的人物模型。城主没有小人。mikeFig 留着当卢卡斯的（旧代码引用这个名字）
   const miniBase = new THREE.MeshStandardMaterial({ color: 0x15130f, roughness: 0.6 }), miniSkin = new THREE.MeshStandardMaterial({ color: 0xd8a882, roughness: 0.6 });
@@ -765,16 +813,16 @@ export function buildTown(renderer, opt = {}) {
     if (trim) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.04, 5), new THREE.MeshStandardMaterial({ color: trim, roughness: 0.4, metalness: 0.5 })); t.position.set(0.008, 0.022, 0); g.add(t); }
     return g;
   };
-  const willFig = mini(0x2a3c8a, 0x8a6a3a); willFig.position.set(0.06, 0.758, 0.04); table.add(willFig);   // 法杖
-  const mikeFig = mini(0x7c8288, 0xc8ccd0); mikeFig.position.set(-0.02, 0.758, 0.09); table.add(mikeFig);   // 剑
-  const dustinFig = mini(0x6a4422, 0x9a9a9a); dustinFig.position.set(0.12, 0.758, 0.1); table.add(dustinFig);   // 斧柄
+  const willFig = mini(0x2a3c8a, 0x8a6a3a); willFig.position.set(0.06, 0.7405, 0.04); table.add(willFig);   // 法杖
+  const mikeFig = mini(0x7c8288, 0xc8ccd0); mikeFig.position.set(-0.02, 0.7405, 0.09); table.add(mikeFig);   // 剑
+  const dustinFig = mini(0x6a4422, 0x9a9a9a); dustinFig.position.set(0.12, 0.7405, 0.1); table.add(dustinFig);   // 斧柄
   // 怪物棋子：比玩家棋子高一倍、黑红色、两条细长胳膊；开场藏在屏风后面，城主“啪”地拍到地图上
   const monsterFig = new THREE.Group();
   { const mm = new THREE.MeshStandardMaterial({ color: 0x2a1010, roughness: 0.45, metalness: 0.2 });
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.016, 0.06, 8), mm); body.position.y = 0.03; monsterFig.add(body);
     const hd = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8), new THREE.MeshStandardMaterial({ color: 0x7a1a14, roughness: 0.35 })); hd.position.y = 0.066; hd.scale.set(1, 1.25, 1); monsterFig.add(hd);
     for (const s of [-1, 1]) { const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.002, 0.045, 5), mm); arm.position.set(s * 0.013, 0.04, 0.004); arm.rotation.z = s * 0.5; monsterFig.add(arm); } }
-  monsterFig.position.set(0.0, 0.758, 0.47); monsterFig.visible = false; table.add(monsterFig);
+  monsterFig.position.set(0.0, 0.7405, 0.47); monsterFig.visible = false; table.add(monsterFig);
   // 角色卡（每个玩家面前一张）+ 城主笔记（屏风后面，可以翻开）
   const sheetT = signTexture([{ text: 'CHARACTER', font: 'bold 22px serif' }, { text: '— — — —', font: '18px serif' }, { text: 'HP  STR  DEX', font: '16px serif' }], { w: 128, h: 170, bg: '#efe6cf', fg: '#3a2a1a', border: '#8a7a5a' });
   const sheets = [];
@@ -784,12 +832,14 @@ export function buildTown(renderer, opt = {}) {
   }
   // 1983 年的 D&D（Basic / Expert）护甲等级是越小越难打（AC 2），没有 AC 15 这种写法；HD = 生命骰
   const notesT = signTexture([{ text: 'MONSTER', font: 'bold 24px serif' }, { text: 'weak: FIRE', font: 'italic 18px serif' }, { text: 'AC 2   HD 9*', font: '16px serif' }], { w: 160, h: 200, bg: '#e8dcc0', fg: '#4a1a10', border: '#6a4a2a' });
-  const dmNotes = new THREE.Group(); dmNotes.position.set(0.0, 0.7395, 0.6); table.add(dmNotes);
+  // 录制修复：笔记 0.17 × 0.22，原来在 z 0.6，桌沿 z 0.525，伸出桌面 0.19 m 悬空穿插（m01 f45）。屏风中板 z 0.36 到桌沿只剩 0.16 m 放不下，
+  //   挪到城主右手边、屏风外折外侧：x 0.385–0.555、z 0.285–0.505（屏风外折端点 x 0.367 / z 0.465，d6 在 z 0.268）；翻开改成平移 0.17 / 转 0.18（act1.js），翻开后也不出桌沿。dyn，不进烘焙
+  const dmNotes = new THREE.Group(); dmNotes.position.set(0.47, 0.7395, 0.395); table.add(dmNotes);
   const notesCover = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.22), new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.8, side: THREE.DoubleSide })); notesCover.rotation.x = -Math.PI / 2; notesCover.position.y = 0.006; dmNotes.add(notesCover);
   const notesPage = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.21), new THREE.MeshStandardMaterial({ map: notesT, roughness: 0.9 })); notesPage.rotation.x = -Math.PI / 2; dmNotes.add(notesPage);
   // 每人一颗骰子（威尔的红 d20 已经有了）：卢卡斯绿、达斯汀蓝
-  const dLucas = new THREE.Mesh(new THREE.IcosahedronGeometry(0.013, 0), new THREE.MeshStandardMaterial({ color: 0x1e6a2a, roughness: 0.3, flatShading: true })); dLucas.position.set(-0.5, 0.753, 0.2); table.add(dLucas);
-  const dDustin = new THREE.Mesh(new THREE.IcosahedronGeometry(0.013, 0), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.3, flatShading: true })); dDustin.position.set(0.48, 0.753, -0.12); table.add(dDustin);
+  const dLucas = new THREE.Mesh(new THREE.IcosahedronGeometry(0.013, 0), new THREE.MeshStandardMaterial({ color: 0x1e6a2a, roughness: 0.3, flatShading: true })); dLucas.position.set(-0.5, 0.7505, 0.2); table.add(dLucas);
+  const dDustin = new THREE.Mesh(new THREE.IcosahedronGeometry(0.013, 0), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.3, flatShading: true })); dDustin.position.set(0.48, 0.7505, -0.12); table.add(dDustin);
   const paperDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.035), new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 0.9, side: THREE.DoubleSide })); paperDoor.position.set(0.1, 0.76, 0.02); paperDoor.rotation.y = 0.3; table.add(paperDoor);
   for (let i = 0; i < 4; i++) { const bk = new THREE.Mesh(roundedBox(0.22, 0.03, 0.29, 0.004), new THREE.MeshStandardMaterial({ color: [0x2a3a5a, 0x6a1e1e, 0x2a4a2a, 0x5a4a2a][i], roughness: 0.7 })); bk.position.set(0.55, 0.755 + i * 0.031, -0.3); bk.rotation.y = (rnd() - 0.5) * 0.3; table.add(bk); }
   table.updateMatrixWorld(true);
@@ -886,6 +936,7 @@ export function buildTown(renderer, opt = {}) {
   S.cullD = rainy ? 44 : 70; S.treeShadowD = 14; S.foliageShadowD = 0;   // 树叶的阴影（alpha 测试、双面）最贵，手电下主要看树干的影子
   S.update = (dt, cam) => {
     _cp.set(cam.x, 0, cam.z);
+    if (S.treeChunks) swayTick();   // batch2
     const cd = S.cullD * S.cullD, sd = S.treeShadowD * S.treeShadowD, fd = S.foliageShadowD * S.foliageShadowD;
     if (S.treeChunks) for (const c of S.treeChunks) { const d2 = c.userData.cell.distanceToSquared(_cp); c.visible = d2 < cd; c.castShadow = d2 < (c.material.alphaTest > 0 ? fd : sd); }
     if (S.scatterMeshes) for (const c of S.scatterMeshes) { const d2 = c.userData.cell.distanceToSquared(_cp); c.visible = d2 < 40 * 40; c.castShadow = c.userData.shadowOk && d2 < 16 * 16; }
@@ -1087,7 +1138,7 @@ export function buildByers(renderer) {
   const mikeBike = makeBike(0x1d3f7a); mikeBike.position.set(2.3, 0.02, 9.2); mikeBike.rotation.set(0, 1.2, Math.PI / 2 - 0.12); scene.add(mikeBike); S.mikeBike = mikeBike;
   mikeBike.userData.lens.material.emissiveIntensity = 2.5;
   S.outdoorFix.push({ pos: V3(2.5, 0.25, 9.6), color: 0xfff1d0, I: 0.8, dir: V3(0.9, -0.1, 0.3), angle: 0.5, penumbra: 0.6 });
-  const spots = []; for (let i = 0; i < 40; i++) { const x = -20 + rnd() * 50, z = 12 + rnd() * 30; if (Math.abs(x - 4.5) < 5 && z < 20) continue; spots.push({ f: rnd() < 0.6 ? 'fir_medium' : 'oak_medium', x, z, r: rnd() * TAU, h: 9 + rnd() * 6 }); }
+  const spots = []; for (let i = 0; i < 40; i++) { const x = -20 + rnd() * 50, z = 12 + rnd() * 30; if (Math.abs(x - 4.5) < 5 && z < 20) continue; spots.push({ f: rnd() < 0.6 ? 'elm_medium' : 'oak_medium', x, z, r: rnd() * TAU, h: 9 + rnd() * 6 }); }
   S.terrainY = () => 0;
   S.ready = plantTrees(S, spots);
   S.propsReady = Promise.all([resolveProps(S), shellReady]).then(r => r[0]);

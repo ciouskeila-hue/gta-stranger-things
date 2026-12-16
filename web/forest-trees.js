@@ -6,16 +6,14 @@ const TREES = [
   { file: 'oak_large', min: 15, max: 22, width: 0.55 },
   { file: 'elm_medium', min: 13, max: 19, width: 0.64 },
   { file: 'oak_young', min: 9, max: 15, width: 0.59 },
-  { file: 'fir_medium', min: 10, max: 16, width: 0.64 },
-  { file: 'pine_tall', min: 15, max: 22, width: 0.69 },
 ];
 const SAPLINGS = [
-  { file: 'fir_sapling', min: 2, max: 4, width: 0.88 },
+  { file: 'oak_young', min: 2, max: 4, width: 0.60 },
   { file: 'oak_young', min: 3, max: 6, width: 0.60 },
 ];
 const DEADWOOD = { file: 'dead_log' };
 const SHRUB = { file: 'shrub_bush' };
-const CROWN_LIFT = { oak_large: 0.31, elm_medium: 0.14, oak_young: 0.25, fir_medium: 0.14, pine_tall: 0.12 };
+const CROWN_LIFT = { oak_large: 0.31, elm_medium: 0.14, oak_young: 0.25 };
 
 function random(x, z, salt) {
   let bits = Math.imul(x, 0x19ba5ae5) ^ Math.imul(z, 0x97c39e0b) ^ Math.imul(salt, 0xa65102ad);
@@ -27,6 +25,7 @@ function plantTrees(data, sampleCover, surfaceY, blocked, nearBuilding) {
   const chunks = new Map();
   const trunks = [];
   const add = (model, tree) => {
+    tree.file = model.file;   // R17: twig layer picks the mature broadleaf trees
     const key = `${Math.floor(tree.x / CHUNK)},${Math.floor(tree.z / CHUNK)},${model.file}`;
     if (!chunks.has(key)) chunks.set(key, { model, trees: [] });
     chunks.get(key).trees.push(tree);
@@ -43,10 +42,9 @@ function plantTrees(data, sampleCover, surfaceY, blocked, nearBuilding) {
     const mature = sample(3) < (0.35 + 0.15 * grove) * (data.treeDensity || 1) && !nearBuilding(x, z, 8.5);
     const young = !mature && sample(4) < 0.16;
     if (!mature && !young && sample(5) > 0.025) continue;
-    const conifer = sample(6) < 0.25 + grove * 0.19;
     const type = mature
-      ? TREES[conifer ? (sample(7) < 0.52 ? 3 : 4) : Math.floor(sample(7) * 3)]
-      : SAPLINGS[conifer ? 0 : 1];
+      ? TREES[Math.floor(sample(7) * TREES.length)]
+      : SAPLINGS[sample(6) < 0.25 + grove * 0.19 ? 0 : 1];
     const y = surfaceY(x, z);
     const yaw = sample(8) * Math.PI * 2;
     const hue = sample(9);
@@ -63,7 +61,7 @@ function plantTrees(data, sampleCover, surfaceY, blocked, nearBuilding) {
     const width = height * type.width * (0.83 + sample(11) * 0.29);
     add(type, {
       x, y: y - 0.045, z, yaw, hue, width, height,
-      lean: (sample(12) - 0.5) * (conifer ? 0.07 : 0.17),
+      lean: (sample(12) - 0.5) * 0.17,
     });
     if (mature) trunks.push({ x, y, z, radius: THREE.MathUtils.clamp(width * 0.046, 0.24, 0.5) });
   }
@@ -75,7 +73,7 @@ function plantTrees(data, sampleCover, surfaceY, blocked, nearBuilding) {
     const sample = salt => random(sx, sz, salt + 40);
     const { x, z } = t;
     if (blocked(x, z, 1.0)) continue;
-    const type = t.pine ? TREES[sample(7) < 0.5 ? 3 : 4] : TREES[Math.floor(sample(7) * 3)];
+    const type = TREES[Math.floor(sample(7) * TREES.length)];
     const y = surfaceY(x, z);
     const height = type.min + sample(10) * (type.max - type.min);
     const width = height * type.width * (0.92 + sample(11) * 0.3);
@@ -170,23 +168,33 @@ async function loadTree(loader, file, coarse) {
       material.emissive.setHex(0x405a2a);
       material.emissiveIntensity = 0.17;
     }
-    let levels = [geometry, geometry, geometry];
+    let levels = [geometry, geometry, geometry], levels16 = null, levels17 = null;
     if (leaves) {
       levels = [
         leafCards(geometry, coarse ? 660 : 1050, 1.28),
         leafCards(geometry, coarse ? 260 : 395, 1.82),
         leafCards(geometry, coarse ? 100 : 155, 2.42),
       ];
+      // R16 (sieve crowns past LOD1): ~1.35x the cards, a little bigger, so the far crown is a closed mass (with the
+      // r15-look mip-coverage alpha). Same near level. Picked in update() while opts.r16() is true.
+      levels16 = [
+        levels[0],
+        leafCards(geometry, coarse ? 340 : 530, 1.95),
+        leafCards(geometry, coarse ? 140 : 215, 2.70),
+      ];
+      // R17 (hanging-curtain crowns, horizon / street): R16 stretched every far card 1.95x / 2.7x, so the leaf strips
+      // hung down like a weeping-willow curtain; R17 keeps the cards near source size (1.45x / 1.9x) and uses more of them.
+      levels17 = [levels[0], leafCards(geometry, coarse ? 400 : 700, 1.45), leafCards(geometry, coarse ? 180 : 300, 1.90)];
     } else if (file !== DEADWOOD.file) {
       const stem = new THREE.CylinderGeometry(0.016, 0.043, 0.84, 7, 1).translate(0, 0.42, 0);
       levels = [geometry, stem, stem];
     }
-    parts.push({ levels, material, leaves });
+    parts.push({ levels, levels16, levels17, material, leaves });
   });
   return parts;
 }
 
-export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blocked, nearBuilding }) {
+export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blocked, nearBuilding, r16 = null, r17 = null, r22 = null, r22Files = null }) {
   const { chunks, trunks } = plantTrees(data, sampleCover, surfaceY, blocked, nearBuilding);
   const group = new THREE.Group();
   group.name = 'Hawkins woodland';
@@ -199,6 +207,7 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
   const instancesOf = new Map();
   const allTrees = [];
   const shakes = [];
+  const matrixHooks = [];   // R22: the procedural trees follow the per-tree shake matrix
   const files = new Set(Array.from(chunks.values(), chunk => chunk.model.file));
   const ready = Promise.all(Array.from(files, async file => {
     try {
@@ -225,7 +234,7 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
           const shade = 0.77 + tree.hue * 0.28;
           tint.setRGB(shade * (0.86 + tree.hue * 0.16), shade, shade * (0.81 + (1 - tree.hue) * 0.20));
           // November in Indiana: about half the broadleaf crowns have turned
-          if (part.leaves && !/fir|pine|sapling/.test(model.file) && tree.hue > 0.42) {
+          if (part.leaves && tree.hue > 0.42) {
             const k = (tree.hue - 0.42) / 0.58;
             tint.setRGB(shade * (1.08 + k * 0.12), shade * (0.80 - k * 0.12), shade * (0.46 - k * 0.1));
           }
@@ -235,7 +244,7 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
         mesh.boundingSphere.radius += 2;
         mesh.receiveShadow = true;
         group.add(mesh);
-        batches.push({ mesh, ...part });
+        batches.push({ mesh, ...part, file: model.file });
       }
     }
   });
@@ -243,6 +252,8 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
   return {
     ready,
     trunks,
+    get trees() { return allTrees; },   // R17
+    onTreeMatrix(cb) { matrixHooks.push(cb); },   // R22
     get shaking() { return shakes.map(s => ({ x: +s.tree.x.toFixed(2), z: +s.tree.z.toFixed(2), amp: +(s.amp * Math.exp(-s.t * 2.1)).toFixed(3) })); },
     // 一棵树被打 / 被撞：绕树根往受力方向弯，然后阻尼回摆。strength ≈ 弧度
     shake(x, z, dx, dz, strength = 0.05) {
@@ -282,12 +293,16 @@ export function createWoodland(scene, data, { coarse, sampleCover, surfaceY, blo
           matrix.matrix.premultiply(Ti).premultiply(bend).premultiply(T);
         }
         for (const { mesh, i } of instancesOf.get(tr) || []) { mesh.setMatrixAt(i, matrix.matrix); mesh.instanceMatrix.needsUpdate = true; }
+        for (const cb of matrixHooks) cb(tr, matrix.matrix);
         if (done) shakes.splice(s, 1);
       }
       // data.treeFar: the Hawkins layout hands the far woods to crossed-card
       // impostors (hawkins-world.js), so the instanced trees can stop sooner
       const far = data.treeFar ? (coarse ? data.treeFar * 0.8 : data.treeFar) : (coarse ? 112 : 152);
-      for (const { mesh, levels, leaves } of batches) {
+      const on16 = !!(r16 && r16()), on17 = !!(r17 && r17()), on22 = !!(r22Files && r22 && r22());
+      for (const { mesh, levels: lv0, levels16, levels17, leaves, file } of batches) {
+        if (on22 && r22Files.has(file)) { mesh.visible = false; continue; }   // R22: GLB oak/elm crown replaced by r22-trees.js
+        const levels = on17 && levels17 ? levels17 : on16 && levels16 ? levels16 : lv0;
         const sphere = mesh.boundingSphere;
         const edge = Math.hypot(camera.position.x - sphere.center.x, camera.position.z - sphere.center.z) - sphere.radius;
         mesh.visible = edge < far;

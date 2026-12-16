@@ -473,7 +473,7 @@ export function buildM09(renderer) {
   for (let i = 0; i < 520; i++) {
     const x = (rnd() - 0.5) * 150, z = (rnd() - 0.5) * 190;
     if (Math.abs(x) < 13) continue; if (x > 0 && x < 30 && Math.abs(z) < 8) continue; if (x < -4 && x > -20 && Math.abs(z - 2) < 9) continue; if (x > 3 && x < 18 && z > -16 && z < 2) continue;
-    const k = rnd(), f = k < 0.4 ? 'fir_medium' : k < 0.62 ? 'pine_tall' : k < 0.8 ? 'oak_medium' : k < 0.9 ? 'elm_medium' : 'shrub_bush';
+    const k = rnd(), f = k < 0.4 ? 'elm_medium' : k < 0.8 ? 'oak_medium' : k < 0.9 ? 'elm_medium' : 'shrub_bush';
     spots.push({ f, x, z, r: rnd() * TAU, h: f === 'shrub_bush' ? 0.8 + rnd() : f.startsWith('oak') || f === 'elm_medium' ? 8 + rnd() * 6 : 10 + rnd() * 9 });
   }
   for (const s of spots) if (s.f !== 'shrub_bush') S.solids.push([s.x - 0.32, s.z - 0.32, s.x + 0.32, s.z + 0.32]);

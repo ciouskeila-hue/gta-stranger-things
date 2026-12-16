@@ -6,7 +6,7 @@
 //       速度由 PD 拉向托举点；抛出后真实飞行、翻滚、弹跳。
 // 落定：静止 1.2 秒后切回 fixed + 默认碰撞组，停在新的位置继续挡路。
 import * as THREE from './vendor/three.module.min.js';
-import { RAPIER, worldRef, GROUP_DEBRIS } from './physics.js';
+import { RAPIER, worldRef, GROUP_DEBRIS, applyBodyDefaults, tagCollider, BODY_DEFAULTS } from './physics.js';
 
 const GROUP_DEFAULT = 0xffffffff;
 const C = c => new THREE.Color(c);
@@ -136,11 +136,14 @@ export function createLooseObjects(scene, { surfaceY }) {
     if (!world || objs.length === 0 || objs[objs.length - 1].body) return !!world;
     for (const o of objs) {
       if (o.body) continue;
-      o.body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(o.pos.x, o.pos.y, o.pos.z)
-        .setRotation({ x: o.quat.x, y: o.quat.y, z: o.quat.z, w: o.quat.w }).setLinearDamping(0.08).setAngularDamping(0.35).setCcdEnabled(true));
+      o.body = world.createRigidBody(applyBodyDefaults(RAPIER.RigidBodyDesc.fixed().setTranslation(o.pos.x, o.pos.y, o.pos.z)
+        .setRotation({ x: o.quat.x, y: o.quat.y, z: o.quat.z, w: o.quat.w }), 'prop'));
       const h = o.half;
       o.col = world.createCollider(RAPIER.ColliderDesc.cuboid(h.x, h.y, h.z).setDensity(o.K.density)
         .setFriction(0.65).setRestitution(o.K.mat === 'metal' ? 0.28 : 0.18), o.body);
+      let m = 50;
+      try { m = o.col.mass(); } catch (e) {}
+      tagCollider(o.col, { kind: 'prop', obj: o, ownerName: o.name }, BODY_DEFAULTS.prop.thresholdPerKg * m);
     }
     return true;
   }

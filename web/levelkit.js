@@ -12,6 +12,120 @@ import { prepareBake } from './prologue-bake.js';
 import { warmShaders } from './shader-warm.js';
 import { makeMouth } from './lipsync.js';
 import { makeFace } from './face-life.js';
+import { makeTalkGesture, analyseUrl } from './talk-gesture.js';
+import { lastVoice, primeVoice, voiceStatus } from './voice-over.js';
+
+// [guide-pure-start] 引导层纯函数（不碰 THREE / document / window，可以单独抠出来离线测）
+//   touchText(text, isTouch)：键鼠话术 → 触屏话术。触屏关卡里能看见的只有：左摇杆（推满 = 跑）、「跳」= Space、「攻击」= KeyE、「跳过」= Backspace、右侧滑动转视角
+//     先按 <...> 标签切开，只换文字节点；只换下面列出的片语，不做“单个大写字母”通配（字母谜题「R–Z」「B 层」要原样留着）
+//     不用后行断言 (?<!)：老 iOS Safari 解析不了，整个模块会挂；键名前的边界用 (^|[^A-Za-z0-9]) 捕获再放回去
+//   guideCalc(px, pz, yaw, tx, tz)：{ dist, relDeg }；relDeg 0 = 镜头正前、+90 = 右手、-90 = 左手、±180 = 身后（可直接给 CSS rotate）
+//   stuckStage(elapsed, thresholds)：已跨过的门槛数
+const ATK = '「攻击」按钮';
+const TOUCH_RULES = [
+  // 移动（长片语先）
+  [/(^|[^A-Za-z0-9])W *[/] *A *[/] *S *[/] *D(?![A-Za-z0-9])/g, '$1左摇杆'],
+  [/(^|[^A-Za-z0-9])W +A +S +D(?![A-Za-z0-9])/g, '$1左摇杆'],
+  [/(^|[^A-Za-z0-9])WASD(?![A-Za-z0-9])/g, '$1左摇杆'],
+  [/(^|[^A-Za-z0-9])W *[/] *S *油门 *[·・/] *刹车 *[/] *倒车/g, '$1摇杆前推油门 · 后拉刹车 / 倒车'],
+  [/(^|[^A-Za-z0-9])W *[/] *S *油门 *[·・/]? *刹车/g, '$1摇杆前推油门 · 后拉刹车'],
+  [/(^|[^A-Za-z0-9])W *[/] *S(?![A-Za-z0-9])/g, '$1摇杆前推 / 后拉'],
+  [/(^|[^A-Za-z0-9])A *[/] *D *(转向|拐|拧旋钮)/g, '$1左右推摇杆$2'],
+  [/(^|[^A-Za-z0-9])A *[/] *D(?![A-Za-z0-9])/g, '$1左右推摇杆'],
+  [/按住 *W *推/g, '摇杆前推'],
+  [/按住 *W(?![A-Za-z0-9])/g, '摇杆前推'],
+  [/按 *(?=[WS] *(?:油门|骑|蹬车|刹|倒车))/g, ''],
+  [/(^|[^A-Za-z0-9])W *(油门|骑|蹬车)/g, '$1摇杆前推$2'],
+  [/往后退 *[（(] *S *[)）]/g, '摇杆后拉后退'],
+  [/(^|[^A-Za-z0-9])S *(刹车|倒车|刹)/g, '$1摇杆后拉$2'],
+  // 奔跑
+  [/按住? *(?=Shift(?![A-Za-z]))/g, ''],
+  [/(^|[^A-Za-z0-9])Shift *(跑|加速)/g, '$1摇杆推满$2'],
+  [/(^|[^A-Za-z0-9])Shift(?![A-Za-z0-9])/g, '$1摇杆推满'],
+  // 鼠标键（触屏没有右键：举相机 / 瞄准只留动作；左键 = 「攻击」按钮）
+  [/鼠标(?=[左右]键)/g, ''],
+  [/右键 *(?:[/]|或) *C *举相机/g, '举相机'],
+  [/右键 *(?:[/]|或) *C(?![A-Za-z0-9])/g, '举相机'],
+  [/右键 *瞄准/g, '滑动瞄准'],
+  [/按住 *左键|左键 *[（(] *按住 *[)）]|左键 *按住/g, '按住' + ATK],
+  [/左键 *(?:[/]|或) *E(?![A-Za-z0-9])/g, ATK],
+  [/左键/g, ATK],
+  // 视角
+  [/用鼠标把镜头/g, '用右侧滑动把镜头'],
+  [/鼠标看/g, '右侧滑动转视角'],
+  [/鼠标微调/g, '滑动微调'],
+  [/鼠标往下/g, '右侧往下滑'],
+  [/鼠标照/g, '右侧滑动照'],
+  [/(?:移动|拖动|晃)?鼠标/g, '右侧滑动'],
+  // 跳 / 跳过
+  [/退格(?:键)?/g, '「跳过」按钮'],
+  [/空格(?:键)?/g, '「跳」按钮'],
+  // E（= 「攻击」按钮）
+  [/(^|[^A-Za-z0-9])[EJ] *[/] *[EJ](?![A-Za-z0-9])/g, '$1' + ATK],
+  [/按住 *E(?![A-Za-z0-9])/g, '按住' + ATK],
+  [/(^|[^A-Za-z0-9])E *键/g, '$1' + ATK],
+  [/(^|[^A-Za-z0-9])E *(按住|互动|短按|起身|让|敲)/g, '$1' + ATK + '$2'],
+  [/按 *E(?![A-Za-z0-9])/g, '按' + ATK],
+  [/[（(] *E *[)）]/g, '（' + ATK + '）'],
+  // 手电 / 上下车 / 换弹等没有触屏钮的键：去掉键名，只留动作词
+  [/(^|[^A-Za-z0-9])F *开关手电/g, '$1开关手电'],
+  [/按 *F *开手电/g, '开手电'],
+  [/先按 *F(?![A-Za-z0-9])/g, '先开手电'],
+  [/(手电关着|先把手电打开) *[（(] *F *[)）]/g, '$1'],
+  [/按 *F *(?=上车|下车|骑)/g, ''],
+  [/(^|[^A-Za-z0-9])F *(手电|下车|上车)/g, '$1$2'],
+  [/ *[（(] *F *[)）]/g, ''],
+  [/按 *(?=[RQCX] *(?:换弹|装填|换灭火器|格挡|闪躲))/g, ''],
+  [/(^|[^A-Za-z0-9])R *(换弹|装填)/g, '$1$2'],
+  [/(^|[^A-Za-z0-9])Q *换灭火器/g, '$1换灭火器'],
+  [/(^|[^A-Za-z0-9])J *出拳/g, '$1' + ATK + '出拳'],
+  [/(^|[^A-Za-z0-9])C *格挡/g, '$1格挡'],
+  [/(^|[^A-Za-z0-9])X *闪躲/g, '$1闪躲'],
+  // 收尾：去重复词、空括号、多余空格
+  [/摇杆前推推/g, '摇杆前推'],
+  [/摇杆推满 *[/] *摇杆推满/g, '摇杆推满'],
+  [/(「攻击」按钮)(?: *(?:[/]|或) *「攻击」按钮)+/g, '$1'],
+  [/左摇杆(?: *(?:[/]|或|·) *左摇杆)+/g, '左摇杆'],
+  [/按 +「/g, '按「'],
+  [/按按/g, '按'],
+  [/(「攻击」按钮) +(?=[\u3400-\u9fff])/g, '$1'],   // 「按 E 打倒」→「按「攻击」按钮打倒」，不留空格
+  [/[（(] *[)）]/g, ''],
+  [/  +/g, ' '],
+];
+export function touchText(text, isTouch) {
+  if (!isTouch || typeof text !== 'string' || !text) return text;
+  const parts = text.split(/(<[^>]*>)/);   // 偶数位是文字，奇数位是标签（标签不动）
+  for (let i = 0; i < parts.length; i += 2) {
+    let t = parts[i]; if (!t) continue;
+    for (const [re, rep] of TOUCH_RULES) t = t.replace(re, rep);
+    parts[i] = t;
+  }
+  return parts.join('');
+}
+export function guideCalc(px, pz, yaw, tx, tz) {
+  if (![px, pz, yaw, tx, tz].every(v => typeof v === 'number' && Number.isFinite(v))) return null;
+  const dx = tx - px, dz = tz - pz, dist = Math.hypot(dx, dz);
+  const sn = Math.sin(yaw), cs = Math.cos(yaw);
+  const f = -dx * sn - dz * cs, r = dx * cs - dz * sn;   // 前 = (-sin, -cos)，右 = (cos, -sin)，同 updateWalk
+  const relDeg = dist > 1e-9 ? Math.atan2(r, f) * 180 / Math.PI : 0;
+  return { dist, relDeg };
+}
+export function stuckStage(elapsed, thresholds) {
+  if (!Array.isArray(thresholds) || !thresholds.length || typeof elapsed !== 'number' || !Number.isFinite(elapsed)) return 0;
+  let n = 0;
+  for (const t of thresholds) if (typeof t === 'number' && Number.isFinite(t) && elapsed >= t) n++;
+  return n;
+}
+const NL = String.fromCharCode(10);
+function objPlain(html) {   // 目标的纯文字：去掉 <small> 里的内容和所有标签，取第一行（卡关提示第一段用）
+  if (html == null) return '';
+  const s = String(html).replace(/<small[^>]*>[^]*?<[/]small>/gi, '')
+    .replace(/<br *[/]?>|<[/](?:div|p|li|h[1-6])>/gi, NL).replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  for (const line of s.split(NL)) { const t = line.trim(); if (t) return t; }
+  return '';
+}
+// [guide-pure-end]
 
 const DEG = Math.PI / 180;
 export const fovOf = mm => 2 * Math.atan(12 / mm) / DEG;
@@ -26,11 +140,20 @@ body.level #hud,body.level #minimap,body.level #log,body.level #quest,body.level
 #lvl{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:#e9ecef}
 #lvl .lb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s ease}#lvl .lb.t{top:0}#lvl .lb.b{bottom:0}#lvl.cine .lb{height:10.5vh}
 #lvl .cap{position:absolute;left:4vw;top:13vh;font:500 15px/1.6 "Courier New",monospace;letter-spacing:2px;color:#d7dccf;text-shadow:0 0 8px rgba(0,0,0,.9);opacity:0;transition:opacity .8s}
-#lvl .sub{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);max-width:70vw;text-align:center;font-size:20px;line-height:1.55;text-shadow:0 2px 6px #000,0 0 2px #000;opacity:0;transition:opacity .25s}
-#lvl .sub b{font-weight:600;margin-right:.6em}
-#lvl .obj{position:absolute;right:3.5vw;top:4vh;max-width:30vw;text-align:right;font-size:14px;line-height:1.6;color:#cfd6d0;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .5s}
-#lvl .obj i{display:block;font-style:normal;font-size:11px;letter-spacing:3px;color:#8fa2a0}
-#lvl .hint{position:absolute;left:50%;bottom:22vh;transform:translateX(-50%);font-size:13px;letter-spacing:1px;color:#e8efe9;background:rgba(0,0,0,.45);padding:6px 14px;border-radius:4px;opacity:0;transition:opacity .3s;white-space:nowrap}
+#lvl .sub{position:absolute;left:50%;bottom:13vh;transform:translate(-50%,6px);max-width:min(64vw,920px);padding:.3em 1.4em .38em;text-align:center;font-size:clamp(18px,calc(1.1vw + 7px),26px);line-height:1.6;letter-spacing:.02em;color:#f1f2ee;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.4) 14%,rgba(0,0,0,.4) 86%,rgba(0,0,0,0));text-shadow:0 1px 3px #000,0 0 2px #000;opacity:0;transition:opacity .28s ease-out,transform .28s ease-out}
+#lvl .sub.on{transform:translate(-50%,0)}
+#lvl .sub b{display:block;font-size:.6em;font-weight:600;letter-spacing:.2em;line-height:1.5;margin-bottom:.05em;opacity:.95}
+#lvl .sub .nar{color:#cfd4cc;font-style:italic;letter-spacing:.08em}
+#lvl .obj{position:absolute;right:3.5vw;top:4vh;max-width:min(30vw,420px);text-align:right;font-size:15px;line-height:1.6;color:#dfe5df;text-shadow:0 1px 4px #000,0 0 2px #000;opacity:0;transition:opacity .5s}
+#lvl .obj i{display:block;font-style:normal;font-size:11px;letter-spacing:3px;color:#8fa2a0;padding-bottom:3px;margin-bottom:4px;border-bottom:1px solid rgba(143,162,160,.35)}
+#lvl .obj.new{animation:lvlObjIn 1.6s ease-out}
+#lvl .obj.new i{animation:lvlObjTag 1.6s ease-out}
+#lvl .guide{position:absolute;right:3.5vw;top:calc(4vh + 56px);text-align:right;font-size:12px;line-height:1.5;letter-spacing:1px;color:#c9d3cd;text-shadow:0 1px 4px #000,0 0 2px #000;opacity:0;transition:opacity .4s;white-space:nowrap}
+#lvl .guide b{display:inline-block;min-width:1em;margin-right:6px;text-align:center;font-weight:700;color:#e9ecef}#lvl.cine .guide{opacity:0!important}
+@keyframes lvlObjIn{0%{opacity:0;transform:translateX(12px)}22%{opacity:1;transform:none}100%{opacity:1}}
+@keyframes lvlObjTag{0%,40%{color:#e8c77a}100%{color:#8fa2a0}}
+#lvl .hint{position:absolute;left:50%;bottom:22vh;transform:translate(-50%,4px);max-width:80vw;font-size:14px;letter-spacing:1px;color:#eef3ef;background:rgba(6,8,8,.58);border:1px solid rgba(255,255,255,.14);padding:6px 16px;border-radius:4px;opacity:0;transition:opacity .3s ease-out,transform .3s ease-out;white-space:nowrap}
+#lvl .hint.on{transform:translate(-50%,0)}
 #lvl .act{position:absolute;left:50%;top:58%;transform:translate(-50%,0);font-size:14px;color:#f1f3ee;background:rgba(10,12,12,.55);border:1px solid rgba(255,255,255,.18);padding:5px 12px 5px 6px;border-radius:4px;opacity:0;transition:opacity .15s;white-space:nowrap}
 #lvl .act kbd{display:inline-block;min-width:18px;text-align:center;font:600 12px/18px system-ui;background:#e9ecef;color:#111;border-radius:3px;margin-right:8px;padding:0 4px}
 #lvl .toast{position:absolute;left:4vw;bottom:7vh;font-size:12px;letter-spacing:3px;color:#b9c6be;opacity:0;transition:opacity .6s}
@@ -43,6 +166,8 @@ body.level #hud,body.level #minimap,body.level #log,body.level #quest,body.level
 #lvl .vf::before,#lvl .vf::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:1px solid rgba(255,255,255,.55);border-radius:50%}
 #lvl .vf span{position:absolute;right:10px;bottom:8px;font:12px "Courier New",monospace;color:#fff;letter-spacing:2px}
 #lvl .flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .25s}
+#lvl .ld{position:absolute;left:50%;bottom:12vh;transform:translateX(-50%);width:min(360px,60vw);opacity:0;transition:opacity .5s;text-align:center;font:12px/1.6 "Courier New",monospace;letter-spacing:2px;color:#c9cfc8;pointer-events:none}
+#lvl .ld.on{opacity:1}#lvl .ld small{display:block;color:#7d847e;letter-spacing:1px;min-height:1.6em}#lvl .ld b{display:block;height:2px;margin-top:6px;background:rgba(255,255,255,.12)}#lvl .ld b i{display:block;height:100%;width:0;background:#e8291c;transition:width .4s}
 #lvl .photos{position:absolute;left:3vw;top:20vh;display:flex;flex-direction:column;gap:8px;transition:opacity .5s}#lvl.cine .photos{opacity:0}
 #lvl .photos div{width:118px;background:#f2efe6;padding:5px 5px 18px;box-shadow:0 3px 10px rgba(0,0,0,.6);transform:rotate(-2deg);font:11px "Courier New",monospace;color:#333;text-align:center}
 #lvl .photos img{width:108px;height:72px;object-fit:cover;display:block;margin-bottom:3px;filter:sepia(.25) contrast(1.05)}
@@ -64,8 +189,9 @@ export function createLevel(api, cfg) {
   const post = createPost(renderer);
   L.S = S; L.scene = scene; L.post = post;
   let audio = null;
-  const NOAUD = { ev: new Proxy({}, { get: () => () => {} }), fade() {}, update() {}, stopAll() {} };
-  const au = () => (audio || (audio = createPrologueAudio()) || NOAUD);
+  const NOAUD = { ev: new Proxy({}, { get: () => () => {} }), fade() {}, update() {}, stopAll() {}, configure() { return {}; }, duck() {}, ambience() {}, ambLevel() {}, phoneLine() {}, dispose() {} };
+  // R2：声音分层开关（默认全开）：cfg.audio = { ambience, ducking, duckLevel, materials, events }，调试时可用 window.__audioOpts 覆盖
+  const au = () => { if (!audio) { audio = createPrologueAudio(); if (audio && audio.configure) audio.configure({ ...(cfg.audio || {}), ...(window.__audioOpts || {}) }); } return audio || NOAUD; };
   L.au = au;
   const prevFar = camera.far, prevNear = camera.near, prevFov = camera.fov;
   camera.near = cfg.near || 0.04; camera.far = cfg.far || 260; camera.updateProjectionMatrix();
@@ -74,62 +200,117 @@ export function createLevel(api, cfg) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const ui = document.createElement('div'); ui.id = 'lvl';
   ui.innerHTML = '<div class="lb t"></div><div class="lb b"></div><div class="cap"></div><div class="sub"></div>'
-    + '<div class="obj"></div><div class="hint"></div><div class="act"></div><div class="toast"></div>'
+    + '<div class="obj"></div><div class="guide"><b>↑</b><span></span></div><div class="hint"></div><div class="act"></div><div class="toast"></div>'
     + '<div class="vf"><span></span></div><div class="photos"></div><div class="flash"></div>'
-    + '<div class="card"><div class="c1"></div><div class="c2"></div><div class="c3"></div></div><div class="ovl"></div><div class="fade"></div>';
+    + '<div class="card"><div class="c1"></div><div class="c2"></div><div class="c3"></div></div><div class="ovl"></div><div class="fade"></div><div class="ld"><span></span><small></small><b><i></i></b></div>';
   document.body.appendChild(ui);
   document.body.classList.add('level');
   const $ = s => ui.querySelector(s);
-  const el = { cap: $('.cap'), sub: $('.sub'), obj: $('.obj'), hint: $('.hint'), act: $('.act'), toast: $('.toast'), fade: $('.fade'), card: $('.card'), vf: $('.vf'), photos: $('.photos'), flash: $('.flash'), ovl: $('.ovl') };
+  const el = { cap: $('.cap'), sub: $('.sub'), obj: $('.obj'), guide: $('.guide'), hint: $('.hint'), act: $('.act'), toast: $('.toast'), fade: $('.fade'), card: $('.card'), vf: $('.vf'), photos: $('.photos'), flash: $('.flash'), ovl: $('.ovl') };
   L.el = el; L.ui = ui;
   const COLORS = cfg.colors || {};
   let subAdvance = null;
+  let subToken = 0;   // R5 防重疊：每句字幕一個 token，舊句的定時隱藏不得關掉新句
+  L.fgSay = 0; L.bgUntil = 0;   // 前景 say 進行數 / 背景句佔用截止時刻（performance.now）
+  L.subBusy = () => L.fgSay > 0 || performance.now() < L.bgUntil;
   function showSub(who, text) {
-    el.sub.innerHTML = who ? `<b style="color:${COLORS[who.replace(/（.*）/, '')] || '#fff'}">${who}</b>${text}` : `<span style="color:#cfd4cc;font-style:italic">${text}</span>`;
-    el.sub.style.opacity = '1';
+    el.sub.innerHTML = who ? `<b style="color:${COLORS[who.replace(/（.*）/, '')] || '#fff'}">${who}</b>${text}` : `<span class="nar">${text}</span>`;
+    el.sub.style.opacity = '1'; el.sub.classList.add('on');   // 呈现：说话人单独一行（小字），正文下方上浮淡入
+    return ++subToken;
   }
-  function hideSub() { el.sub.style.opacity = '0'; }
-  const objective = (t, tag = '目标') => { el.obj.innerHTML = t ? `<i>${tag}</i>${t}` : ''; el.obj.style.opacity = t ? '1' : '0'; };
-  const hint = t => { el.hint.textContent = t || ''; el.hint.style.opacity = t ? '1' : '0'; };
-  let hintT = 0;
-  const hintFlash = (t, s = 2.6) => { hint(t); hintT = s; };
-  const toast = t => { el.toast.textContent = t; el.toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { el.toast.style.opacity = '0'; }, 2600); };
+  function hideSub(token) { if (token != null && token !== subToken) return; el.sub.style.opacity = '0'; el.sub.classList.remove('on'); }
+  let objLast = '';
+  // 目标换了新内容才闪一下（objSteps 勾选时同一目标反复重绘，不闪）
+  // 引导层（report_c §4）：objective(t, tagOrOpts) —— 第二个参数是字符串时同以前（tag）；是对象时 { tag, target, stuck, stuckAfter, stuckHints }，都可选
+  //   target：{x,z} / [x,z] / 返回它们的函数 / null（清除）→ 目标下面显示方向箭头 + 距离；换了新目标（head 变了）没带 target 就清掉旧的
+  //   触屏（body.touch）时目标 / 提示 / toast / 互动提示 / 上下车提示换成触屏话术；字幕、caption、标题卡不动
+  const isTouch = () => document.body.classList.contains('touch');
+  const GUIDE = { target: null, stuck: null, after: null, hints: null, st: 0, fired: 0, dist: null, rel: null, on: false, txt: '', deg: NaN, near: null, top: null, topT: 0, touch: null, objHtml: null, hintCur: '', hintHtml: null };
+  let objRaw = '', objTag = '目标';
+  const objRender = () => { const tc = isTouch(); el.obj.innerHTML = objRaw ? `<i>${touchText(objTag, tc)}</i>${touchText(objRaw, tc)}` : ''; GUIDE.objHtml = el.obj.innerHTML; GUIDE.topT = 0; };
+  const objective = (t, tagOrOpts) => {
+    const o = tagOrOpts && typeof tagOrOpts === 'object' ? tagOrOpts : null;
+    const tag = o ? (o.tag != null ? o.tag : '目标') : (tagOrOpts === undefined ? '目标' : tagOrOpts);
+    const head = t ? tag + String(t).split('<')[0] : '';
+    if (t && head !== objLast) { el.obj.classList.remove('new'); void el.obj.offsetWidth; el.obj.classList.add('new'); }
+    if (!t || head !== objLast) { GUIDE.st = 0; GUIDE.fired = 0; GUIDE.stuck = GUIDE.after = GUIDE.hints = null; if (!t || !o || !('target' in o)) GUIDE.target = null; }   // 新目标 / 清空：卡关计时归零；同一目标重绘（objSteps 勾选）不重置
+    if (o && t) { if ('target' in o) GUIDE.target = o.target == null ? null : o.target; if ('stuck' in o) GUIDE.stuck = o.stuck; if (Array.isArray(o.stuckAfter)) GUIDE.after = o.stuckAfter; if (Array.isArray(o.stuckHints)) GUIDE.hints = o.stuckHints; }
+    objLast = head; objRaw = t; objTag = tag; objRender(); el.obj.style.opacity = t ? '1' : '0';
+  };
+  L.objectiveTarget = tg => { GUIDE.target = tg == null ? null : tg; };   // 只设 / 清目标点，不改文字
+  // R3：hintFlash 到时后恢复关卡常驻的那句 hint（原来一律清空，取景时的“右键 / C 举相机”被一句临时提示顶掉后就没了）
+  const hintShow = t => { GUIDE.hintCur = t || ''; el.hint.textContent = touchText(t || '', isTouch()); GUIDE.hintHtml = el.hint.textContent; el.hint.style.opacity = t ? '1' : '0'; el.hint.classList.toggle('on', !!t); };   // 触屏换话术；hintBase 存原文，切换触屏后下次显示自动对
+  let hintT = 0, hintBase = '';
+  const hint = t => { hintBase = t || ''; hintT = 0; hintShow(t); };
+  const hintFlash = (t, s = 2.6) => { hintShow(t); hintT = s; };
+  const toast = t => { el.toast.textContent = touchText(t, isTouch()); el.toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { el.toast.style.opacity = '0'; }, 2600); };
   function caption(t) {
     el.cap.textContent = ''; el.cap.style.opacity = '1';
     let i = 0; clearInterval(caption._t);
     caption._t = setInterval(() => { el.cap.textContent = t.slice(0, ++i) + (i < t.length ? '▌' : ''); if (i >= t.length) clearInterval(caption._t); }, 55);
   }
-  const captionOff = () => { el.cap.style.opacity = '0'; };
+  const captionOff = () => { clearInterval(caption._t); el.cap.style.opacity = '0'; };
   const letterbox = on => ui.classList.toggle('cine', on);
   const fade = (on, ms = 600) => { el.fade.style.transition = `opacity ${ms}ms`; el.fade.style.opacity = on ? '1' : '0'; };
-  function card(c1, c2, c3) { $('.c1').textContent = c1 || ''; $('.c2').textContent = c2 || ''; $('.c3').textContent = c3 || ''; el.card.style.opacity = '1'; }
-  const cardOff = () => { el.card.style.opacity = '0'; };
+  function card(c1, c2, c3) { $('.c1').textContent = c1 || ''; $('.c2').textContent = c2 || ''; $('.c3').textContent = c3 || ''; el.card.style.opacity = '1';
+    // 录制修复：标题卡按墙钟自动收起。game.js 的 dt 上限 0.05，低帧时游戏时间比墙钟慢最多 20 倍，m01 / m03 / m04 靠第一个 shot 结束再 cardOff 会残留几十秒；
+    //   4.4 s 比最长的开场 shot（m04 4.2 s）长，正常帧率下仍由原来的 cardOff / setTimeout 先收；token：旧定时器不会关掉后来的新卡
+    const tk = card._k = (card._k || 0) + 1; clearTimeout(card._t); card._t = setTimeout(() => { if (card._k === tk) el.card.style.opacity = '0'; }, 4400);
+  }
+  const cardOff = () => { clearTimeout(card._t); card._k = (card._k || 0) + 1; el.card.style.opacity = '0'; };
   Object.assign(L, { showSub, hideSub, objective, hint, hintFlash, toast, caption, captionOff, letterbox, fade, card, cardOff });
+  // R2：载入呈现——黑场等 lmReady 时显示阶段文案 + 进度条（只是呈现：不等它、不拦流程；lmReady 完成或 45 s 兜底时收起）
+  const ld = { el: $('.ld'), k: 0 };
+  ld.el.style.zIndex = '6';   // 录制修复：载入提示显式压在黑场 .fade 之上（DOM 顺序本来就在 .fade 后面，这里兜底，防以后给 .fade 加 z-index）
+  function ldStage(text, k) {
+    if (L.warmed) return;
+    ld.k = Math.max(ld.k, k);
+    ld.el.querySelector('span').textContent = text;
+    ld.el.querySelector('i').style.width = Math.round(ld.k * 100) + '%';
+    const vs = voiceStatus(); ld.el.querySelector('small').textContent = vs.requested ? `配音清单 ${vs.loaded}/${vs.requested}` : '';
+  }
+  const ldOff = () => ld.el.classList.remove('on');
+  ldStage('布置场景 · 道具与人物', 0.1);
+  { // 录制修复：黑场里的载入提示不能是冻住的一行字——每秒刷新已等待秒数（配音清单进度照旧），到 lmReady 完成为止
+    const t0 = performance.now(), tick = setInterval(() => { if (L.warmed || !L.active) { clearInterval(tick); return; } const vs = voiceStatus(); ld.el.querySelector('small').textContent = (vs.requested ? `配音清单 ${vs.loaded}/${vs.requested} · ` : '') + '已等待 ' + Math.round((performance.now() - t0) / 1000) + ' s'; }, 1000);
+  }
+  setTimeout(() => { if (!L.warmed && L.active) ld.el.classList.add('on'); }, 350);   // 缓存命中、很快就绪的关卡不闪这一下
+  if (cfg.voicePrime) primeVoice(cfg.voicePrime);   // R2：开场那一两句的配音先缓冲
 
   // ---------------------------------------------------------------- 导演（重来时整批作废）
   function wait(sec) { if (L.skipping) return Promise.resolve(); return new Promise((res, rej) => L.timers.push({ t: sec, res, rej, ep: L.epoch })); }
+  // 录制修复：黑场之后的短停顿按「游戏时间或墙钟，谁先到算谁」：正常帧率下等同 wait(sec)；低帧时 0.3 s 不会被拉成 6 s 黑场。
+  //   重来 / 跳检查点时 wait 被 flushAll 拒掉，race 跟着拒，旧流程照样中止
+  function waitCap(sec) { if (L.skipping) return Promise.resolve(); let h; return Promise.race([wait(sec), new Promise(r => { h = setTimeout(r, sec * 1000 + 120); })]).finally(() => clearTimeout(h)); }
+  L.waitCap = waitCap;
   function until(fn) { if (fn()) return Promise.resolve(); return new Promise((res, rej) => L.conds.push({ fn, res, rej, ep: L.epoch })); }
   function tween(dur, fn, e = ease) {
     if (L.skipping || dur <= 0) { fn(1); return Promise.resolve(); }
     return new Promise((res, rej) => L.tweens.push({ t: 0, dur, fn, e, res, rej, ep: L.epoch }));
   }
   const lineDur = (text, extra = 0) => Math.max(1.4, [...text].length * 0.16) + 0.4 + extra;
+  const isRadio = who => /无线电/.test(who || '');   // R2：说话人标着“（无线电）”的句子前后加按键 squelch
   async function say(who, text, extra = 0) {
-    showSub(who, text);
+    const tok = showSub(who, text); L.fgSay++;
     const a = who && L.speakers && L.speakers[who.replace(/（.*）/, '')];
     // 配音：拿到音频时长后就以它为准（字幕 / 口型 / 手势一起拉长），没配音时按字数兜底
     const voiceDur = (cfg.voice && !L.skipping) ? (cfg.voice(who, text) || 0) : 0;
     const dur = Math.max(lineDur(text, extra), voiceDur);
+    const radio = isRadio(who) && !L.skipping;
+    if (!L.skipping) au().duck(dur);   // R2：对白期间环境层压低
+    if (radio) au().ev.squelch(true);
     // 有配音时，嘴 / 表情 / 说话动作只跟配音时长走（字幕和流程仍按 dur），音频说完人物就闭嘴
     const talkDur = voiceDur > 0 ? voiceDur : dur;
     // 口型：上一句没说完就被按掉的人先闭嘴，再让这一句的人开口（lipsync.js）
     for (const c of L.cast) if (c.mouth && c !== a) c.mouth.stop();
     if (a && a.mouth && !L.skipping) a.mouth.speak(text, talkDur);
     if (a && a.faceLife) a.faceLife.talk(talkDur);
-    if (a && a.talk) a.talk(talkDur, text);
+    if (a && a.talk) a.talk(talkDur, text, voiceDur > 0 ? lastVoice(text) : null);
     if (a) converse(a, dur);
-    if (!L.skipping) await new Promise((res, rej) => { subAdvance = res; L.timers.push({ t: dur, res, rej, ep: L.epoch }); });
-    subAdvance = null; hideSub(); if (a && a.mouth) a.mouth.stop();
+    try { if (!L.skipping) await new Promise((res, rej) => { subAdvance = res; L.timers.push({ t: dur, res, rej, ep: L.epoch }); }); }
+    finally { L.fgSay = Math.max(0, L.fgSay - 1); }
+    subAdvance = null; hideSub(tok); if (a && a.mouth) a.mouth.stop();
+    if (radio) au().ev.squelch(false);
   }
   // 对话的身体语言：说话的人看着对方（上一个说话的人优先，否则最近的人），
   // 旁边的人看向说话的人、偶尔点头、换重心（hero-motion / motion-life 里实现）
@@ -152,13 +333,16 @@ export function createLevel(api, cfg) {
   }
   L.converse = converse;
   function sayBg(who, text) {
-    showSub(who, text); const ep = L.epoch;
+    const tok = showSub(who, text); const ep = L.epoch;
     const a = who && L.speakers && L.speakers[who.replace(/（.*）/, '')];
     // 背景台词也播配音：口型跟配音走，字幕停留取配音和字数估算里较长的
     const voiceDur = (cfg.voice && !L.skipping) ? (cfg.voice(who, text) || 0) : 0;
     const dur = Math.max(lineDur(text, 0.2), voiceDur);
     if (a && a.mouth) a.mouth.speak(text, voiceDur > 0 ? voiceDur : dur);
-    setTimeout(() => { if (L.epoch === ep) hideSub(); }, dur * 1000);
+    if (!L.skipping) { au().duck(dur); if (isRadio(who)) { au().ev.squelch(true); setTimeout(() => { if (L.epoch === ep) au().ev.squelch(false); }, dur * 1000); } }
+    L.bgUntil = performance.now() + dur * 1000;
+    setTimeout(() => { if (L.epoch === ep) hideSub(tok); }, dur * 1000);
+    return dur;   // R5：回傳實際佔用秒數（配音時長為準），bgChat 隊列據此串行
   }
   function flushAll(reason) { for (const list of [L.timers, L.conds, L.tweens]) { for (const x of list) x.rej(reason); list.length = 0; } }
   function flushResolve() {
@@ -211,7 +395,8 @@ export function createLevel(api, cfg) {
       if (!s) return;
       this.model = s.model; this.bones = s.bones; this.root.add(s.model);
       this.mouth = makeMouth(s.model);   // 有 jawOpen 形态键的模型才有（rpm_mouth.py 加的）
-      this.faceLife = makeFace(s.model, this);   // 眨眼、眼睛看向（face-life.js；有 blinkL / blinkR 形态键或眼骨的模型才有）
+      this.faceLife = makeFace(s.model, this);
+      this.talkGesture = makeTalkGesture(s.model, this, { rest: 'anim' });   // 有配音时手势 / 点头 / 眼神 / 下巴跟着声音走（talk-gesture.js；mixamo 骨架才有）   // 眨眼、眼睛看向（face-life.js；有 blinkL / blinkR 形态键或眼骨的模型才有）
       s.model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       const src = api.scanCache.get(key);
       this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, armDamp: opts.armDamp, groundY: S.groundY ? groundY : null }) : null;
@@ -220,7 +405,7 @@ export function createLevel(api, cfg) {
       this.findBone = n => { let b = null; this.model.traverse(o => { if (!b && o.isBone && (o.name === n || o.name.replace(/^mixamorig:?/, '') === n)) b = o; }); return b; };
     }
     get pos() { return this.root.position; }
-    place(x, z, yaw) { this.root.position.set(x, groundY(x, z) + (this.yOff || 0), z); if (yaw != null) { this.root.rotation.y = yaw; this.yawT = null; } this.want = null; this.speed = 0; this.placed = true; return this; }
+    place(x, z, yaw) { this.root.position.set(x, groundY(x, z) + (this.yOff || 0), z); if (yaw != null) { this.root.rotation.y = yaw; this.yawT = null; } this.want = null; this.speed = 0; this.npcV = 0; this.placed = true; return this; }
     show(v) { this.root.visible = v; this.vis = v; return this; }
     face(x, z) { this.yawT = Math.atan2(x - this.pos.x, z - this.pos.z); return this; }
     faceYaw(y) { this.yawT = y; return this; }
@@ -237,7 +422,22 @@ export function createLevel(api, cfg) {
     reach(side, target, o) { return this.motion && this.motion.reach ? this.motion.reach(side, target, o) : false; }
     // 坐姿抬高（椅子比坐的素材高）：胯抬 h 米、脚钉在地上；只在 sit 时生效
     seatLift(h) { if (this.motion && this.motion.seatLift) this.motion.seatLift(h); return this; }
-    talk(sec, text = '') { this.talkT = sec; if (this.motion && this.motion.life) { this.lifeTalk = true; this.motion.talk(sec, text, { busy: this.handBusy() }); } }
+    talk(sec, text = '', vo = null) {
+      this.talkT = sec;
+      // 有配音、手里没拿东西：手势 / 点头 / 眼神交给 talk-gesture（分析好音频后从当前播放位置接上）；motion-life 的片段手势这句关掉，免得两层打架
+      const tg = vo && vo.el && this.talkGesture && !this.handBusy() ? this.talkGesture : null;
+      const L = this.motion && this.motion.life;
+      if (L) { this.lifeTalk = true; L.audioGest = !!tg; this.motion.talk(sec, text, { busy: this.handBusy() }); }
+      if (!tg) { if (this.talkGesture && this.talkGesture.active) this.talkGesture.stop(); return; }
+      const my = this._vt = {};
+      analyseUrl(vo.url).then(an => {
+        if (this._vt !== my) return;
+        const el = vo.el;
+        if (el.paused && !el.ended) { if (L) L.audioGest = false; return; }   // 已经被按掉了
+        // 时钟：播放中跟音频走；自然播完继续按帧走（收手）；中途被停 → NaN → 收手
+        tg.start(an, text, { t: el.currentTime || 0, clock: () => (el.ended ? null : el.paused ? NaN : el.currentTime) });
+      }).catch(() => { if (this._vt === my && L) L.audioGest = false; });
+    }
     // 手里拿着道具的那只手（说话时不让它比划）：'l' | 'r' | 'b' | ''
     handBusy() {
       let l = false, r = false;
@@ -262,21 +462,31 @@ export function createLevel(api, cfg) {
     }
     update(dt) {
       if (!this.ok) return;
+      const combat = this.combat;
+      if (combat && (combat.driven || combat.ai && !combat.cease || combat.arena.locks(combat))) return;
       const w = this.want; let target = 0;
+      let mv = -1;   // batch2：walkTo 这一帧实际走的速度（-1 = 不是 walkTo 在推，比如玩家 / 骑车）
       if (w) {
         const dx = w.x - this.pos.x, dz = w.z - this.pos.z, d = Math.hypot(dx, dz);
         if (d < 0.06) { this.want = null; w.res(); }
         else {
           target = Math.min(w.speed, d * 2.2 + 0.25);
           this.yawT = Math.atan2(dx, dz);
-          const step = Math.min(d, this.speed * dt);
+          // batch2：急转弯时先转身再走 —— 朝向和行进方向差太多（> 约 70°）就原地转（交给 hero-motion 的低速转身踏步），
+          // 不然身子朝着旧方向、人却往侧面 / 后面平移（螃蟹步滑行）
+          const al = Math.max(0, Math.min(1, (Math.cos(angWrap(this.yawT - this.root.rotation.y)) - 0.35) / 0.6));
+          const step = Math.min(d, this.speed * dt * al);
           this.pos.x += dx / d * step; this.pos.z += dz / d * step;
+          mv = dt > 1e-4 ? step / dt : 0;
         }
       }
       this.speed += (target - this.speed) * Math.min(1, dt * 6);
       if (this.yawT != null) this.root.rotation.y += angWrap(this.yawT - this.root.rotation.y) * Math.min(1, dt * 6);
       if (!this.mounted) this.pos.y += (groundY(this.pos.x, this.pos.z) + (this.yOff || 0) - this.pos.y) * Math.min(1, dt * 12);
-      if (this.motion && this.vis) this.motion.update(dt, this.mounted ? 0 : this.speed);
+      // batch2：步态速度跟实际位移走（转身时不在原地空走、到点后不多迈 0.3 s 的「跑步机」步子）；不是 walkTo 推的就照旧用 this.speed
+      if (mv >= 0 || this.npcV) { this.npcV = (this.npcV || 0) + (Math.max(mv, 0) - (this.npcV || 0)) * Math.min(1, dt * 10); if (mv < 0 && this.npcV < 0.02) this.npcV = 0; }
+      const locoS = mv >= 0 || this.npcV ? this.npcV : this.speed;
+      if (this.motion && this.vis) this.motion.update(dt, this.mounted ? 0 : locoS);
       // 说话：下巴 / 头的小幅点动（没有口型骨时）
       // 说话：有程序化层时手势 / 点头由 motion-life 按台词节奏做；没有时退回下巴 / 头的小幅点动
       if (this.talkT > 0) { this.talkT -= dt; if (!this.lifeTalk && this.bones && this.bones.head) { const k = Math.sin(L.t * 9.5) * 0.03 + Math.sin(L.t * 4.1) * 0.02; this.bones.head.rotateX(k); } }
@@ -293,20 +503,25 @@ export function createLevel(api, cfg) {
     const base = cfg.bakeUrl || `./assets/act1/${cfg.id}`;
     // 真实道具（GLB）要先摆好，再合批 / 展第二套 UV（它们在 Blender 里当遮挡物）
     L.lmReady = L.propsReady.then(() => new Promise(done => {
+      ldStage('烘焙光照 · 合批与第二套 UV', 0.35);
       BK = prepareBake(scene, S.bakeRegion);
       L.bake = BK;
       L.bakeExport = () => BK.exportForBlender(bakeLights(), S.fixtures.filter(f => f.lens).map(f => f.lens.material));
       setTimeout(done, 40000);
-      const warmDone = () => warmShaders(renderer, scene, camera, { label: cfg.id }).then(() => done());
+      const warmDone = () => { ldStage('预热着色器', 0.8); return warmShaders(renderer, scene, camera, { label: cfg.id }).then(() => done()); };
       fetch(base + '/lightmap.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(meta => {
         if (!meta || meta.hash !== BK.hash) { if (meta) console.warn('lightmap stale', cfg.id, meta.hash, BK.hash); warmDone(); return; }
+        ldStage('载入光照贴图', 0.55);
         new THREE.TextureLoader().load(base + '/lightmap_0.png?v=' + meta.stamp, tex => { L.baked = BK.applyLightmap(tex, meta); warmDone(); }, undefined, () => warmDone());
       }).catch(() => warmDone());
     }));
-  } else L.lmReady = L.propsReady.then(() => warmShaders(renderer, scene, camera, { label: cfg.id }));
+  } else L.lmReady = L.propsReady.then(() => { ldStage('预热着色器', 0.7); return warmShaders(renderer, scene, camera, { label: cfg.id }); });
+  // 录制修复：propsReady 没有超时，烘焙 40 s / 预热 30 s 兜底各管一段，叠加低帧能黑很久。整条 lmReady 加墙钟上限 25 s：
+  //   到点先亮场景（L.warmed = true 后开始画），着色器在后台继续编——宁可边玩边编，也不要长时间纯黑
+  L.lmReady = Promise.race([L.lmReady, new Promise(r => setTimeout(() => { if (!L.warmed) { console.warn('lmReady wall-clock cap', cfg.id); ldStage('仍在准备 · 先进入场景', 0.95); } r(); }, 25000))]);
   L.warmed = false;
-  L.lmReady = L.lmReady.then(v => { L.warmed = true; return v; }, e => { L.warmed = true; });
-  setTimeout(() => { L.warmed = true; }, 45000);
+  L.lmReady = L.lmReady.then(v => { L.warmed = true; ldOff(); return v; }, e => { L.warmed = true; ldOff(); });
+  setTimeout(() => { L.warmed = true; ldOff(); }, 45000);
   function bakeLights() {
     const out = [];
     for (const f of S.fixtures) {
@@ -396,6 +611,7 @@ export function createLevel(api, cfg) {
   L.setPlayer = a => { L.player = a; };
   function updateWalk(dt) {
     const P = L.player; if (!P || !P.ok) return;
+    if (P.combat && P.combat.arena.locks(P.combat)) return;
     if (!L.canMove || L.mode !== 'walk') { P.update(dt); return; }
     const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const run = (keys.ShiftLeft || keys.ShiftRight) && !L.noRun;
@@ -415,7 +631,7 @@ export function createLevel(api, cfg) {
     if (ty != null) P.root.rotation.y += angWrap(ty - P.root.rotation.y) * Math.min(1, dt * 9);
     if (P.motion) P.motion.update(dt, P.speed);
     ply.stepAcc += moved;
-    if (ply.stepAcc > (run ? 1.05 : 0.6)) { ply.stepAcc = 0; const o = !S.indoor(p.x, p.z, p.y); au().ev.step(o, run ? 1.2 : 0.7); if (cfg.onStep) cfg.onStep(p, run); }
+    if (ply.stepAcc > (run ? 1.05 : 0.6)) { ply.stepAcc = 0; const o = !S.indoor(p.x, p.z, p.y); au().ev.step(o, run ? 1.2 : 0.7, cfg.stepMat ? cfg.stepMat(p, o) : undefined); if (cfg.onStep) cfg.onStep(p, run); }
   }
 
   // ---------------------------------------------------------------- 骑车
@@ -729,7 +945,8 @@ export function createLevel(api, cfg) {
       else if (L.mode === 'bike' && L.myBike && !L.myBike.noDismount) txt = '下车';
       else if (L.mode === 'walk') { const t = nearestVehicle(P); if (t) { VEH.target = t; txt = t.isCar ? '上车' : '骑单车'; } }
     }
-    if (txt !== VEH.txt) { VEH.txt = txt; if (txt) vehEl.innerHTML = '<kbd>F</kbd> ' + txt; vehEl.style.opacity = txt ? '1' : '0'; }
+    const vtc = isTouch();   // 触屏没有 F 钮：只显示动作词（经 touchText），不画键帽；切换触屏也要重画
+    if (txt !== VEH.txt || vtc !== VEH.txtTouch) { VEH.txt = txt; VEH.txtTouch = vtc; if (txt) vehEl.innerHTML = vtc ? touchText(txt, true) : '<kbd>F</kbd> ' + txt; vehEl.style.opacity = txt ? '1' : '0'; }
   }
   L.vehKey = vehKey;
   L.vehDebug = () => ({ mode: L.mode, busy: VEH.busy, target: VEH.target ? (VEH.target.isCar ? 'car' : 'bike') : null, cars: VEH.cars.size, bare: VEH.bare.length, bikes: L.bikes.length,
@@ -760,10 +977,36 @@ export function createLevel(api, cfg) {
       if (sc < bs) { bs = sc; best = it; }
     }
     actCur = best;
-    if (best) { el.act.innerHTML = `<kbd>E</kbd>${typeof best.label === 'function' ? best.label() : best.label}`; el.act.style.opacity = '1'; }
+    if (best) { const tc = isTouch(), lb = typeof best.label === 'function' ? best.label() : best.label; el.act.innerHTML = `<kbd>${tc ? '攻击' : 'E'}</kbd>${touchText(lb, tc)}`; el.act.style.opacity = '1'; }   // 触屏：键帽写「攻击」（触屏互动就是攻击钮 = KeyE）
     else el.act.style.opacity = '0';
   }
-  L.use = () => { if (actCur) { const it = actCur; actCur = null; el.act.style.opacity = '0'; it.use(it); return true; } return false; };
+  L.use = () => { if (actCur) { const it = actCur; actCur = null; el.act.style.opacity = '0'; it.use(it); return true; } useMiss(); return false; };
+  // R3：按 E 没东西可用时说原因（原来没任何反应）：附近有能用的东西，但还不够近 / 没对着它。cfg.useMiss === false 关掉
+  let useMissT = 0;
+  function useMiss() {
+    if (cfg.useMiss === false || !L.canMove || L.inCine || L.mode === 'vf' || !L.player) return;
+    const tn = performance.now(); if (tn - useMissT < 1500) return;
+    const fwd = camera.getWorldDirection(_a); fwd.y = 0; fwd.normalize();
+    const src = L.mode === 'bike' && L.myBike ? _c.set(L.myBike.x, 0, L.myBike.z) : _c.copy(L.player.pos);
+    // A线：原缺陷 —— 只按绝对距离挑最近，密集处背后的近物抢走提示；范围 2.5r+1 过大。
+    //   现在：候选 d < min(2.5r+1, r+2)；按 cosA（同 updateInteract）分层 —— 对着但还远 = 0、够近但没对着 = 1、其余 = 2；层内 score = d/r − cosA·0.3 取最小
+    let best = null, bt = 9, bs = 1e9, bd = 0, bIn = true;
+    for (const it of L.interact) {
+      if (!it.on()) continue;
+      const p = typeof it.pos === 'function' ? it.pos(_b) : _b.copy(it.pos);
+      const dx = p.x - src.x, dz = p.z - src.z, d = Math.hypot(dx, dz);
+      if (d >= Math.min(it.r * 2.5 + 1, it.r + 2)) continue;
+      const cosA = d > 0.25 ? (dx * fwd.x + dz * fwd.z) / d : 1, inCone = cosA >= Math.cos(it.cone);
+      const tier = inCone && d > it.r ? 0 : d <= it.r && !inCone ? 1 : 2, sc = d / it.r - cosA * 0.3;
+      if (tier < bt || (tier === bt && sc < bs)) { bt = tier; bs = sc; bd = d; bIn = inCone; best = it; }
+    }
+    if (!best) return;
+    useMissT = tn;
+    const lb = String(typeof best.label === 'function' ? best.label() : best.label).replace(/（.*）/, '').replace(/[“”]/g, '');
+    // A线：原来只分“远 / 没对着”两种；现在按实际失败原因 —— 只远 / 只没对着 / 两者都
+    const far = bd > best.r;
+    hintFlash(far && !bIn ? `离「${lb}」还远 — 走近一点、转过来对着它再按 E` : far ? `离「${lb}」还远 — 再走近一点按 E` : `转过来对着「${lb}」再按 E`, 2.2);
+  }
 
   // ---------------------------------------------------------------- 相机取景（拍照）
   L.photoTargets = [];
@@ -806,7 +1049,34 @@ export function createLevel(api, cfg) {
       const d = document.createElement('div'); d.innerHTML = `<img src="${url}">${hit.label}`; el.photos.appendChild(d);
       if (hit.onShot) hit.onShot();
       toast('▸ 入册：' + hit.label);
-    } else hintFlash(cfg.photoMiss || '这张没拍到要的东西 — 靠近一点，把它放在取景框中间', 2.2);
+    } else hintFlash(photoWhy() || cfg.photoMiss || '这张没拍到要的东西 — 靠近一点，把它放在取景框中间', 2.2);
+  }
+  // R3：没拍到时说具体原因（原来一律“没拍到”）：挑离画面中心最近的未拍目标，按 不在画面 / 太远 / 太近 / 偏框边 / need 不满足 判
+  function photoWhy() {
+    // A线：原缺陷 —— 只按离画面中心的距离挑，太远的居中目标抢走“只差开手电”的目标。
+    //   现在每个目标先判 viewOk / distOk / frameOk / needOk 分层：只差 need = 0、只偏框 = 1、只距离不对 = 2、不在画面 = 3、多项不对 = 4；
+    //   score = tier·10 + 中心距 + (在身后 ? 10 : 0) + d·0.02 取最小。下面文案顺序不变，tier 0 自然落到 needMsg
+    let best = null, bs = 1e9;
+    for (const t of L.photoTargets) {
+      if (t.done || (t.on && !t.on())) continue;
+      const p = typeof t.pos === 'function' ? t.pos(V()) : t.pos.clone();
+      const q = p.clone().project(camera), d = p.distanceTo(camera.position), f = t.frame || 0.45, behind = q.z > 1;
+      const viewOk = q.z <= 1 && Math.abs(q.x) <= 1.2 && Math.abs(q.y) <= 1.2;
+      const distOk = d >= (t.minD || 0.3) && d <= (t.maxD || 4);
+      const frameOk = Math.abs(q.x) <= f && Math.abs(q.y) <= f;
+      const needOk = !t.need || t.need();
+      const tier = !viewOk ? 3 : distOk && frameOk ? 0 : distOk && needOk ? 1 : frameOk && needOk ? 2 : 4;
+      const s = tier * 10 + Math.hypot(q.x, q.y) + (behind ? 10 : 0) + d * 0.02;
+      if (s < bs) { bs = s; best = { t, d, q }; }
+    }
+    if (!best) return '';
+    const { t, d, q } = best, f = t.frame || 0.45, mx = t.maxD || 4;
+    if (q.z > 1 || Math.abs(q.x) > 1.2 || Math.abs(q.y) > 1.2) return `取景框里没有要拍的东西 — 转过去找「${t.label}」`;
+    if (d > mx) return `太远了（${d.toFixed(1)} m）— 走近到 ${mx.toFixed(1)} m 以内再拍「${t.label}」`;
+    if (d < (t.minD || 0.3)) return `贴得太近 — 退后一步再拍「${t.label}」`;
+    if (Math.abs(q.x) > f || Math.abs(q.y) > f) return `「${t.label}」偏到框边了 — 往${Math.abs(q.x) > Math.abs(q.y) ? (q.x > 0 ? '右' : '左') : (q.y > 0 ? '上' : '下')}转一点，放在框中间`;
+    if (t.need && !t.need()) return t.needMsg || `这样拍不清「${t.label}」— 换个角度再拍`;
+    return '';
   }
   L.snap = snap;
 
@@ -909,6 +1179,7 @@ export function createLevel(api, cfg) {
   L.restartFrom = (cp) => {
     L.epoch++; flushAll(ABORT);
     L.skipping = false; L.inCine = false; subAdvance = null; hideSub(); hint(''); L.clearInteract();
+    cardOff(); captionOff();   // 录制修复：被打断的标题卡 / caption 不带进新检查点（下一行 fade 本来就先黑后亮）
     fade(true, 0); setTimeout(() => fade(false, 700), 60);
     if (cfg.setup) cfg.setup(cp);
     if (cp && cp !== cfg.firstCp) toast('▸ 检查点');
@@ -924,7 +1195,7 @@ export function createLevel(api, cfg) {
   L.finish = (res = {}) => {
     if (finished) return; finished = true;
     L.active = false;
-    au().stopAll();
+    au().stopAll(); au().dispose();
     flushAll(ABORT);
     for (const c of L.cast) if (c.motion) c.motion.mixer.stopAllAction();
     ui.remove(); st.remove(); document.body.classList.remove('level');
@@ -959,7 +1230,7 @@ export function createLevel(api, cfg) {
     if (e.code === 'Space' || isEnter) { if (subAdvance) { e.preventDefault(); const r = subAdvance; subAdvance = null; r(); } return true; }
     if ((e.code === 'KeyE' || e.code === 'KeyJ') && !e.repeat) { if (L.mode === 'vf') { setVF(false); return true; } L.use(); return true; }
     if (e.code === 'KeyF' && !e.repeat && L.vehKey()) return true;   // 载具优先：车 / 单车旁边按 F 上下车，其他地方 F 照旧开关手电
-    if (e.code === 'KeyF' && !e.repeat && L.torchAllowed) { L.torchOn = !L.torchOn; au().ev.lockClick(); if (L.player && L.player.motion && L.mode !== 'vf') L.player.motion.setOverlay(L.torchOn ? 'flashlight' : null); return true; }
+    if (e.code === 'KeyF' && !e.repeat && L.torchAllowed) { L.torchOn = !L.torchOn; au().ev.torch(L.torchOn); if (L.player && L.player.motion && L.mode !== 'vf') L.player.motion.setOverlay(L.torchOn ? 'flashlight' : null); return true; }
     if (e.code === 'KeyC' && !e.repeat && L.vfAllowed && L.canMove) { setVF(L.mode !== 'vf'); return true; }
     if (e.code === 'Escape' && L.mode === 'vf') { setVF(false); return true; }
     return true;
@@ -972,6 +1243,68 @@ export function createLevel(api, cfg) {
   };
   L.onMouseUp = e => { if (cfg.onMouseUp) cfg.onMouseUp(e); };
 
+  // ---------------------------------------------------------------- 引导：目标箭头 + 距离、卡关渐进提示（L.frame 里每帧调，dt 累计，不用定时器）
+  const STUCK_AT = [45, 90, 150];
+  const _gd = new THREE.Vector3();
+  const gB = el.guide.querySelector('b'), gS = el.guide.querySelector('span');
+  const guideThr = () => GUIDE.after || (cfg.guide && Array.isArray(cfg.guide.stuckAfter) ? cfg.guide.stuckAfter : STUCK_AT);
+  const guideStuckOn = () => GUIDE.stuck !== false && !(cfg.guide && cfg.guide.stuck === false);
+  function guidePos() {   // 玩家位置：骑车 / 开车用车的位置，否则走路的人；拿不到就 null（不显示）
+    if (L.mode === 'bike' && L.myBike) return [L.myBike.x, L.myBike.z];
+    if (L.mode === 'car' && L.myCar) return [L.myCar.x, L.myCar.z];
+    const p = L.player && L.player.pos; return p ? [p.x, p.z] : null;
+  }
+  function guideTarget() {   // target 是函数就每帧调；抛错 / 返回无效值 = 不显示
+    const tg = GUIDE.target; if (tg == null) return null;
+    let v; try { v = typeof tg === 'function' ? tg() : tg; } catch (e) { return null; }
+    if (Array.isArray(v)) return [v[0], v[1]];
+    return v && typeof v === 'object' ? [v.x, v.z] : null;
+  }
+  function guideYaw() {   // 按镜头实际朝向算（开车 / 骑车时镜头不一定跟 state.yaw）；镜头竖直时退回 state.yaw
+    camera.getWorldDirection(_gd);
+    return Math.hypot(_gd.x, _gd.z) > 1e-4 ? Math.atan2(-_gd.x, -_gd.z) : state.yaw;
+  }
+  function guideStuckText(i) {
+    const cust = GUIDE.hints || (cfg.guide && Array.isArray(cfg.guide.stuckHints) ? cfg.guide.stuckHints : null);
+    if (cust && cust[i] != null) { try { const c = cust[i]; return typeof c === 'function' ? c({ dist: GUIDE.dist, objective: objPlain(objRaw) }) : String(c); } catch (e) { return ''; } }
+    if (i === 0) { const t = objPlain(objRaw); return t ? '目标：' + t : ''; }
+    if (i === 1) return GUIDE.dist != null ? `跟着箭头走 — 还剩约 ${Math.round(GUIDE.dist)} m` : '卡住了？靠近能互动的东西，屏幕中间会出现提示';
+    if (i === 2) return '操作：W/A/S/D 走 · Shift 跑 · 鼠标看 · 对着东西按 E';
+    return '';
+  }
+  function updateGuide(dt) {
+    const tc = isTouch();
+    if (tc !== GUIDE.touch) {   // 触屏开关切换：当前目标 / 常驻提示按新模式重画（关卡自己直接改过 DOM 的不碰）
+      if (GUIDE.touch !== null) {
+        if (objRaw && el.obj.innerHTML === GUIDE.objHtml) objRender();
+        if (GUIDE.hintCur && el.hint.textContent === GUIDE.hintHtml) hintShow(GUIDE.hintCur);
+      }
+      GUIDE.touch = tc;
+    }
+    // 方向箭头 + 距离
+    let g = null;
+    if (objRaw && GUIDE.target != null) { const p = guidePos(), t = guideTarget(); if (p && t) g = guideCalc(p[0], p[1], guideYaw(), t[0], t[1]); }
+    GUIDE.dist = g ? g.dist : null; GUIDE.rel = g ? g.relDeg : null;
+    if (g && L.canMove && !L.inCine) {
+      const near = g.dist < 2, m = Math.round(g.dist), txt = near ? `已到附近 · ${m} m` : `${m} m`;
+      if (near !== GUIDE.near) { GUIDE.near = near; gB.textContent = near ? '●' : '↑'; gB.style.transform = ''; GUIDE.deg = NaN; }
+      if (!near && !(Math.abs(g.relDeg - GUIDE.deg) < 0.5)) { GUIDE.deg = g.relDeg; gB.style.transform = `rotate(${g.relDeg.toFixed(1)}deg)`; }
+      if (txt !== GUIDE.txt) { GUIDE.txt = txt; gS.textContent = txt; }   // 文字只在整数米变了才写
+      GUIDE.topT -= dt;
+      if (GUIDE.topT <= 0) { GUIDE.topT = 1; const top = el.obj.offsetTop + el.obj.offsetHeight + 4; if (top !== GUIDE.top) { GUIDE.top = top; el.guide.style.top = top + 'px'; } }   // 贴在目标框下面（目标重绘后 / 每秒量一次）
+      if (!GUIDE.on) { GUIDE.on = true; el.guide.style.opacity = '1'; }
+    } else if (GUIDE.on) { GUIDE.on = false; el.guide.style.opacity = '0'; }
+    // 卡关渐进提示：同一目标持续期间计时，过场 / 不能动时暂停；每级只出一次
+    if (!objRaw || !guideStuckOn() || !L.canMove || L.inCine) return;
+    GUIDE.st += dt;
+    if (stuckStage(GUIDE.st, guideThr()) > GUIDE.fired && hintT <= 0) {   // 关卡自己的 hintFlash 还在显示就等它结束，不盖掉；不改 hintBase
+      const msg = guideStuckText(GUIDE.fired++);
+      if (msg) hintFlash(msg, 4);
+    }
+  }
+  L.guideDebug = () => ({ target: GUIDE.target != null, dist: GUIDE.dist == null ? null : +GUIDE.dist.toFixed(2), relDeg: GUIDE.rel == null ? null : +GUIDE.rel.toFixed(1),
+    stuckElapsed: +GUIDE.st.toFixed(2), stuckStage: stuckStage(GUIDE.st, guideThr()), fired: GUIDE.fired, shown: GUIDE.on, stuckOn: guideStuckOn() });
+
   // ---------------------------------------------------------------- 每帧
   L.frame = dt => {
     if (!L.active) return;
@@ -979,18 +1312,22 @@ export function createLevel(api, cfg) {
     for (let i = L.timers.length - 1; i >= 0; i--) { const x = L.timers[i]; x.t -= dt; if (x.t <= 0) { L.timers.splice(i, 1); x.res(); } }
     for (let i = L.tweens.length - 1; i >= 0; i--) { const x = L.tweens[i]; x.t += dt; const k = Math.min(1, x.t / x.dur); x.fn(x.e(k)); if (k >= 1) { L.tweens.splice(i, 1); x.res(); } }
     for (let i = L.conds.length - 1; i >= 0; i--) { const x = L.conds[i]; if (x.fn()) { L.conds.splice(i, 1); x.res(); } }
-    if (hintT > 0) { hintT -= dt; if (hintT <= 0) hint(''); }
+    if (hintT > 0) { hintT -= dt; if (hintT <= 0) hintShow(hintBase); }
     for (const a of L.cast) if (a !== L.player && !a.mounted) a.update(dt);
-    for (const a of L.cast) { if (a.mouth) a.mouth.update(dt); if (a.faceLife && a.vis) a.faceLife.update(dt); }   // 主角、骑车的人也要动嘴、眨眼
     for (const a of L.cast) if (a !== L.player && a.mounted && a.motion && a.vis) a.motion.update(dt, 0);
     for (const b of L.bikes) if (b !== L.myBike) { b.dt = dt; if (b.ai) b.ai(dt, b); bikePose(b); }
     if (L.mode === 'bike') updateBikePlayer(dt); else { if (L.myCar) updateCarPlayer(dt); if (L.mode !== 'car') updateWalk(dt); }
     if (cfg.update) cfg.update(dt);
+    // 口型 / 眨眼 / 眼骨必须在所有动画之后（主角的 motion.update 在 updateWalk 里、骑车的人在上面那行、关卡自己的 cfg.update 也会动骨头）：
+    //   以前在 updateWalk 之前做，主角的眼睛按上一帧的头算，动作里头转得快时眼球落后一帧、抖
+    for (const a of L.cast) { if (a.talkGesture && a.vis) a.talkGesture.update(dt); if (a.mouth) a.mouth.update(dt); if (a.faceLife && a.vis) a.faceLife.update(dt); }   // talk-gesture 在眼睛之前（眼睛按它转过的头算）   // 主角、骑车的人也要动嘴、眨眼
     updateCamera(dt);
     updateLights(dt);
     updateInteract();
     updateVehPrompt(dt);
-    au().update(dt, { charge: 0, strain: 0, tk: false, outdoor: !S.indoor(camera.position.x, camera.position.z, camera.position.y), vanSpeed: L.engineSpeed || 0, vanGain: L.engineGain || 0, heart: L.heart || 0 });
+    updateGuide(dt);
+    { const outd = !S.indoor(camera.position.x, camera.position.z, camera.position.y);
+      au().update(dt, { charge: 0, strain: 0, tk: false, outdoor: outd, vanSpeed: L.engineSpeed || 0, vanGain: L.engineGain || 0, heart: L.heart || 0, amb: cfg.amb ? (outd ? cfg.amb.out : cfg.amb.in) : undefined }); }   // R2：amb = 环境底噪档位
     scene.updateMatrixWorld();
     // 动态分辨率：弱显卡（MX250 / 核显）在林子里掉帧时降低渲染分辨率，回到室内再升回去
     dyn.t += dt; dyn.n++;

@@ -13,7 +13,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrap = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
-const EYE_RE = /(LeftEye|RightEye)$|^eye_[lr]$/i;
+// batch1：CC_Base_L_Eye_046 / CC_Base_R_Eye_045 —— Character Creator 导出的下载路人（npc_alina / npc_woman / npc_husband），只有眼骨、没有眨眼形态键
+const CC_EYE_RE = /^CC_Base_([LR])_Eye(_[0-9]+)?$/i;
+const EYE_RE = /(LeftEye|RightEye)$|^eye_[lr]$|^CC_Base_[LR]_Eye(_[0-9]+)?$/i;
 const YAW_MAX = 30, PITCH_UP = 15, PITCH_DN = 22;
 
 export function makeFace(model, actor) {
@@ -35,6 +37,9 @@ export function makeFace(model, actor) {
   const GL = 0.32 / 0.45, GR = 0.275 / 0.45;
   const P_UP = NAN ? 2 : PITCH_UP, P_DN = NAN ? 12 : PITCH_DN, LID_REST = NAN ? 0.45 : 0;
   const FIX = NAN ? nancyFaceFix(model, lids) : null;
+  // batch1：没有眨眼形态键、只有 CC 眼骨（下载路人）→ 程序化眼皮（makeLidCaps，init 时建）；南希 / 其他有形态键的模型 lids 非空，不走这里
+  const PROC_LID = !lids.length && eyes.some(e => CC_EYE_RE.test(e.bone.name));
+  let caps = null;
 
   const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion(), _qr = new THREE.Quaternion();
   const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _f = new THREE.Vector3(), _ax = new THREE.Vector3();
@@ -45,7 +50,7 @@ export function makeFace(model, actor) {
     sacT: rand(0.3, 1.2), sacY: 0, sacP: 0, bigUntil: -1, coolT: 0, headYawPrev: null, lid: 0, inited: false,
     busyT: 0, headRate: 0,
     // 自检：window.__game.heroFace / actor.faceLife.debug.stats（每分钟次数、最短 / 最长间隔、连眨、各触发来源）
-    S: { n: 0, dbl: 0, dblBusy: 0, minGap: 99, maxGap: 0, lastStart: -1, talkN: 0, busyN: 0, src: { timer: 0, talk: 0, gaze: 0, head: 0, glance: 0 } },
+    S: { n: 0, dbl: 0, dblBusy: 0, minGap: 99, maxGap: 0, lastStart: -1, talkN: 0, busyN: 0, src: { timer: 0, talk: 0, gaze: 0, head: 0, glance: 0, audio: 0 } },
   };
   const life = () => actor && actor.motion && actor.motion.life;
   //   不看 actor.talkT：levelkit 的主角（L.player）和骑车的人不走 Actor.update，talkT 永远不减，以前说过一句就一直算“在说话”
@@ -56,9 +61,13 @@ export function makeFace(model, actor) {
   function headFwd(out) {
     const L = life();
     if (L && L.headDir) return L.headDir(out);
+    if (st.drive && st.inited && eyes.length) return eyeRestFwd(out);
     // 没有程序化层：模型朝 +z（Actor.face 的约定）
     model.getWorldQuaternion(_q); return out.set(0, 0, 1).applyQuaternion(_q);
   }
+  // talk-gesture.js: where the eyes would look with the head as it is now (eye bone at rest under its parent)
+  const _q3 = new THREE.Quaternion(), _g = new THREE.Vector3(), _gh = new THREE.Vector3(), _gp = new THREE.Vector3();
+  function eyeRestFwd(out) { const e = eyes[0]; e.bone.parent.getWorldQuaternion(_q3); _q3.multiply(e.q0); return out.copy(e.fe).applyQuaternion(_q3); }
   function init() {
     st.inited = true;
     headFwd(_f);
@@ -67,6 +76,7 @@ export function makeFace(model, actor) {
       e.bone.getWorldQuaternion(_q);
       e.fe = _f.clone().applyQuaternion(_q.invert()).normalize();   // 眼骨局部空间里的“往前看”
     }
+    if (PROC_LID) { try { caps = makeLidCaps(model, eyes, _f.clone()); } catch (err) { caps = null; console.warn('face-life lid caps failed', err); } }
   }
   function startBlink(dbl = Math.random() < 0.15, second = false, gap = 1.2, src = 'timer') {
     // 两次眨眼之间至少隔 1.2 秒（动作中 1.6 秒；连眨的第二下除外）：视线跳、头转、开口说话都会叫一次，叠在一起就眨个不停
@@ -74,6 +84,7 @@ export function makeFace(model, actor) {
     if (st.b || (!second && st.t - st.last < gap)) return false;
     // Nancy: 0.17–0.24 s (0.12 s is 3 frames at 24 fps and reads as a twitch on her big lids)
     st.b = NAN ? { t: 0, dur: rand(0.17, 0.24) } : { t: 0, dur: rand(0.12, 0.18) };
+    st.asym = NAN ? 0 : rand(-0.05, 0.05);   // B线：左右眼极轻微不同步（Nancy 保持对称，不碰她的修復）
     // 连眨只在安静待机时出现：说话 / 动作中连眨两下看起来像抽搐（以前动作 + 说话时 10 分钟 40 次）
     st.dbl = dbl && !second && !busy() && !talking(); st.blinks++;
     const S = st.S; S.n++; if (second) S.dbl++; else S.src[src]++;
@@ -83,7 +94,8 @@ export function makeFace(model, actor) {
     return true;
   }
   function scheduleNext() {
-    let gap = rand(2, 6);
+    // B线：间隔偏短尾分布（多数 2–4 s、偶尔到 ~6.2 s），比均匀 2–6 更像真人；说话时仍 ×0.6
+    let gap = 1.8 + Math.pow(Math.random(), 1.6) * 4.4;
     if (talking()) gap *= 0.6;
     st.next = st.t + gap;
   }
@@ -105,15 +117,19 @@ export function makeFace(model, actor) {
   return {
     talk(sec) { st.talkUntil = st.t + Math.max(0, sec || 0); if (Math.random() < 0.35) { st.next = Math.min(st.next, st.t + rand(0.05, 0.4)); st.nextSrc = 'talk'; } },
     blink() { startBlink(false); },
+    // talk-gesture.js (audio-driven talk): d = { look: Vector3 | (out)=>Vector3 | null (interlocutor), gaze: { yaw, pitch, on } avert offsets in degrees } | null
+    //   while driven: eyes on the interlocutor with eye-triangle saccades, averts from the plan, blinks come from blinkCue (timer only after 4.5 s)
+    drive(d) { st.drive = d || null; st.sacT = 0; if (d) st.last = Math.max(st.last, st.t - 1); },   // fallback timer blink no sooner than 3.5 s in
+    blinkCue(src = 'audio') { return cue(src, 1.2); },
     get debug() {
       const S = st.S, min = st.t / 60;
-      return { fix: FIX, blinks: st.blinks, eyes: eyes.length, lids: lids.length, yaw: +st.yaw.toFixed(1), pitch: +st.pitch.toFixed(1), lid: +st.lid.toFixed(2), blinking: !!st.b,
+      return { fix: FIX, blinks: st.blinks, eyes: eyes.length, lids: lids.length, caps: caps ? caps.length : 0, yaw: +st.yaw.toFixed(1), pitch: +st.pitch.toFixed(1), lid: +st.lid.toFixed(2), blinking: !!st.b,
         talking: talking(), busy: busy(), headRate: Math.round(st.headRate),
         // 数值自检：perMin 待机约 12–20、对话约 18–30；minGap ≥ 1.2（连眨不算）；maxGap ≤ 6.1（不会盯着不眨）；dblBusy 必须 0
         stats: { t: +st.t.toFixed(1), n: S.n, perMin: min > 0 ? +(S.n / min).toFixed(1) : 0, minGap: S.minGap < 99 ? +S.minGap.toFixed(2) : null, maxGap: +S.maxGap.toFixed(2),
           dbl: S.dbl, dblBusy: S.dblBusy, talkN: S.talkN, busyN: S.busyN, src: { ...S.src } } };
     },
-    resetStats() { Object.assign(st.S, { n: 0, dbl: 0, dblBusy: 0, minGap: 99, maxGap: 0, lastStart: -1, talkN: 0, busyN: 0, src: { timer: 0, talk: 0, gaze: 0, head: 0, glance: 0 } }); st.t = Math.max(st.t, 0); st.S.t0 = st.t; },
+    resetStats() { Object.assign(st.S, { n: 0, dbl: 0, dblBusy: 0, minGap: 99, maxGap: 0, lastStart: -1, talkN: 0, busyN: 0, src: { timer: 0, talk: 0, gaze: 0, head: 0, glance: 0, audio: 0 } }); st.t = Math.max(st.t, 0); st.S.t0 = st.t; },
     update(dt) {
       if (!dt || dt <= 0) return;
       dt = Math.min(dt, 0.1);
@@ -125,7 +141,18 @@ export function makeFace(model, actor) {
       if (eyes.length) {
         const tg = lookTarget();
         let wy = 0, wp = 0;
-        if (tg) {
+        const D = st.drive, gz = D && D.gaze && D.gaze.on ? D.gaze : null;
+        let dLook = false;
+        if (D && D.look) {
+          const p = typeof D.look === 'function' ? D.look(_gp) : _gp.copy(D.look);
+          if (p && p.isVector3) {
+            eyes[0].bone.getWorldPosition(_g); if (eyes[1]) { eyes[1].bone.getWorldPosition(_gh); _g.add(_gh).multiplyScalar(0.5); }
+            _g.subVectors(p, _g).normalize(); eyeRestFwd(_gh);
+            wy = Math.atan2(_gh.z * _g.x - _gh.x * _g.z, _gh.x * _g.x + _gh.z * _g.z) / DEG;
+            wp = (Math.asin(clamp(_g.y, -1, 1)) - Math.asin(clamp(_gh.y, -1, 1))) / DEG; dLook = true;
+          }
+        }
+        if (tg && !dLook) {
           wy = tg.yaw * (tg.has ? 1 : 0.35); wp = tg.pitch * (tg.has ? 1 : 0.35);
           // 视线目标一下子跳很远（换了说话的人、四处看换方向）：眨一下的机会大
           //   每 0.2 秒比一次（逐帧比的话目标在两个值之间抖也会算成“跳”）
@@ -141,7 +168,16 @@ export function makeFace(model, actor) {
         }
         // 视线小跳动：对话时在对方脸上小幅跳（1–2°），待机时偶尔大一点（6–12°，停 0.3–0.8 秒）
         st.sacT -= dt;
-        if (st.sacT <= 0) {
+        if (D && st.sacT <= 0) {
+          // audio-driven talk: hop between the listener's eyes and mouth (eye triangle), never the same vertex twice; tiny hops while averted
+          const av = gz && Math.hypot(gz.yaw, gz.pitch) > 1;
+          if (av) { st.sacY = rand(-0.6, 0.6); st.sacP = rand(-0.5, 0.5); st.tri = -1; }
+          else {
+            let v; do { v = Math.random() < 0.4 ? 0 : Math.random() < 0.67 ? 1 : 2; } while (v === st.tri);
+            st.tri = v; st.sacY = [0.9, -0.9, 0][v] + rand(-0.2, 0.2); st.sacP = [0.3, 0.3, -2.4][v] + rand(-0.2, 0.2);
+          }
+          st.sacT = av ? rand(0.35, 0.7) : rand(0.4, 1.1);
+        } else if (st.sacT <= 0) {
           const conv = talking() || (tg && tg.has);
           if (!conv && Math.random() < 0.22) {
             st.sacY = rand(6, 12) * (Math.random() < 0.5 ? -1 : 1); st.sacP = rand(-6, 3); st.bigUntil = st.t + rand(0.3, 0.8);
@@ -151,8 +187,10 @@ export function makeFace(model, actor) {
           st.sacT = conv ? (NAN ? rand(0.45, 1.3) : rand(0.25, 0.9)) : rand(0.5, 1.8);
         }
         if (st.bigUntil > 0 && st.t > st.bigUntil) { st.bigUntil = -1; st.sacY *= 0.15; st.sacP *= 0.15; }
-        st.wantYaw = clamp(wy + st.sacY, -YAW_MAX, YAW_MAX);
-        st.wantPitch = clamp(NAN ? wp * 0.3 + st.sacP * 0.4 : wp + st.sacP, -P_DN, P_UP);   // Nancy: shallow pitch, no bulging roll
+        const gy = gz ? gz.yaw : 0, gp = gz ? gz.pitch : 0;
+        const drift = Math.sin(st.t * 0.63 + (st.driftPh ?? (st.driftPh = rand(0, 6.28)))) * 0.22;   // B线：注视微漂移，不死盯
+        st.wantYaw = clamp(wy + st.sacY + gy + drift, -YAW_MAX, YAW_MAX);
+        st.wantPitch = clamp((NAN ? wp * 0.3 + st.sacP * 0.4 : wp + st.sacP) + gp, -P_DN, P_UP);   // Nancy: shallow pitch, no bulging roll
         // 眼球转得快（跳视 30–50 ms 到位）
         const k = 1 - Math.exp(-dt * 38);
         st.yaw += (st.wantYaw - st.yaw) * k; st.pitch += (st.wantPitch - st.pitch) * k;
@@ -180,7 +218,7 @@ export function makeFace(model, actor) {
         }
         for (const e of eyes) {
           const b = e.bone, p = b.parent;
-          if (!p) continue;
+          if (!p || e.noGaze) continue;   // batch1：眼骨不在眼球中心的 CC 眼（makeLidCaps 量的）不转，免得把眼球甩出眼眶
           p.getWorldQuaternion(_qp);
           _qr.copy(_qp).multiply(e.q0);                 // 眼睛不动时（相对头）的世界朝向
           _v.copy(e.fe).applyQuaternion(_qr);          // 那时它看的方向
@@ -192,7 +230,7 @@ export function makeFace(model, actor) {
       }
 
       // ---- 眨眼（连眨的第二下：第一下之后开始动 / 开口了就取消）
-      if (!st.b && st.t >= st.next) { if (st.second) { st.second = false; if (!busy() && !talking()) startBlink(false, true); } else startBlink(undefined, false, 1.2, st.nextSrc || 'timer'); st.nextSrc = null; scheduleNext(); }
+      if (!st.b && st.t >= st.next && !(st.drive && !st.second && st.t - st.last < 4.5)) { if (st.second) { st.second = false; if (!busy() && !talking()) startBlink(false, true); } else startBlink(undefined, false, 1.2, st.nextSrc || 'timer'); st.nextSrc = null; scheduleNext(); }
       let v = 0;
       if (st.b) {
         const b = st.b, t0 = b.t; b.t += dt;
@@ -215,7 +253,7 @@ export function makeFace(model, actor) {
       //   the lid-margin recolor in the face shader follows the blink amount
       if (FIX && FIX.eyeballs) for (const e of FIX.eyeballs) e.visible = v < 0.7;
       if (FIX && FIX.lidU) FIX.lidU.value.set(v, v);
-      let blinkL = val, blinkR = val;
+      let blinkL = val * (1 + (st.asym || 0)), blinkR = val * (1 - (st.asym || 0));
       if (NAN) {
         const restL = st.lid * GL, restR = st.lid * GR;
         blinkL = restL + v * (1.0 - restL);
@@ -227,6 +265,7 @@ export function makeFace(model, actor) {
         if (x.r != null) inf[x.r] = clamp(blinkR, 0, 1);
         if (x.b != null) inf[x.b] = val;
       }
+      if (caps) for (const c of caps) c.set(c.side === 'L' ? blinkL : blinkR);   // batch1：程序化眼皮
     },
   };
 }
@@ -506,4 +545,111 @@ varying vec3 vNanLid;
     mat.needsUpdate = true;
   }
   return out;
+}
+
+// ---------------------------------------------------------------- batch1：程序化眼皮（CC 下载路人 npc_alina / npc_woman / npc_husband）
+// 这三个模型没有 blinkL / blinkR 形态键、没有眼皮骨，头部皮肤只有 630–720 个顶点，在顶点上做眼皮形态键会把眼眶拉破。
+//   办法：每只眼前放一片贴着眼球的球壳（半径 = 眼球 + 角膜最大半径 × LID_R），挂在眼骨的父骨上（跟头走、不跟眼珠转）；
+//   材质直接用头部皮肤材质、球壳所有 UV 指到上眼皮那块皮肤 → 颜色 / 光照和脸一致。
+//   睁眼时隐藏；眨眼时球壳下缘从上眼皮缘（水平线上约 25°）扫到下眼皮缘（水平线下约 18°），上半截转进眼窝被皮肤挡住。
+//   init 时建一次，每帧只改一个四元数。量不准（两眼中心重合 / 半径离谱）就放弃（返回 null = 跟以前一样不眨），不硬凑。
+//   返回 [{ side: 'L' | 'R', cap, set(v 0..1) }]
+const LID_EDGE_OPEN = 0.36 * Math.PI, LID_EDGE_SHUT = 0.60 * Math.PI, LID_W = 0.8 * Math.PI, LID_R = 1.06;
+function makeLidCaps(model, eyes, fwdW) {
+  model.updateMatrixWorld(true);
+  const cc = eyes.filter(e => CC_EYE_RE.test(e.bone.name) && e.bone.parent);
+  if (!cc.length) return null;
+  const skinned = [], skins = [];
+  model.traverse(o => {
+    if (!o.isMesh || !o.geometry || /^__lidCap/.test(o.name)) return;
+    if (o.isSkinnedMesh && o.skeleton) skinned.push(o);
+    const m = Array.isArray(o.material) ? o.material[0] : o.material, nm = (m && m.name) || '';
+    if (m && /skin/i.test(nm) && o.geometry.attributes.uv) skins.push({ o, m, head: /head/i.test(nm) });
+  });
+  const heads = skins.filter(s => s.head), cands = heads.length ? heads : skins;
+  if (!cands.length) return null;
+  const P = new THREE.Vector3();
+  const comp = (a, k, j) => (j === 0 ? a.getX(k) : j === 1 ? a.getY(k) : j === 2 ? a.getZ(k) : a.getW(k));   // r160 BufferAttribute 没有 getComponent
+  const worldPos = (m, i, out) => {
+    if (m.isSkinnedMesh) m.getVertexPosition(i, out); else out.fromBufferAttribute(m.geometry.attributes.position, i);
+    return out.applyMatrix4(m.matrixWorld);
+  };
+  // 每只眼：权重在这根眼骨上的顶点（眼球 / 角膜 / 泪膜）的包围盒中心和最大半径
+  const meas = [];
+  for (const e of cc) {
+    const box = new THREE.Box3(), pts = [];
+    for (const m of skinned) {
+      const bi = m.skeleton.bones.indexOf(e.bone); if (bi < 0) continue;
+      const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight; if (!si || !sw) continue;
+      for (let k = 0; k < si.count; k++) {
+        let w = 0; for (let j = 0; j < 4; j++) if (comp(si, k, j) === bi) w += comp(sw, k, j);
+        if (w < 0.5) continue;
+        const p = worldPos(m, k, new THREE.Vector3()); pts.push(p); box.expandByPoint(p);
+      }
+    }
+    if (!pts.length) continue;
+    const c = box.getCenter(new THREE.Vector3());
+    let r = 0; for (const p of pts) r = Math.max(r, p.distanceTo(c));
+    if (r > 0) meas.push({ e, c, r, side: e.bone.name.match(CC_EYE_RE)[1].toUpperCase() });
+  }
+  if (!meas.length) return null;
+  if (meas.length === 2) {
+    const ipd = meas[0].c.distanceTo(meas[1].c);
+    if (!(ipd > 1e-5) || meas.some(x => x.r > ipd * 0.45)) { console.warn('face-life lid caps: eye measure off', ipd, meas.map(x => x.r)); return null; }
+  }
+  // 头的右 / 上 / 前（世界）：两眼连线 × 头朝前
+  const ax = meas.length === 2 ? meas[0].c.clone().sub(meas[1].c) : new THREE.Vector3(1, 0, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion()));
+  const up = new THREE.Vector3().crossVectors(fwdW, ax);
+  if (!(up.lengthSq() > 1e-12)) return null;
+  up.normalize(); if (up.y < 0) up.negate();
+  const fz = fwdW.clone().addScaledVector(up, -fwdW.dot(up)).normalize();
+  const rx = new THREE.Vector3().crossVectors(up, fz).normalize();
+  const qW = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(rx, up, fz));
+  const out = [];
+  for (const E of meas) {
+    const { e, c, r } = E;
+    // 上眼皮那块皮肤的 UV：眼球中心上方 0.5–1.5 r、左右 0.9 r 以内、在眼球前半边的皮肤顶点取平均（取命中最多的那个网格，避免跨贴图平均）；
+    //   一个都没有就取离“上眼皮点”最近的顶点
+    const lidPt = c.clone().addScaledVector(up, r).addScaledVector(fz, 0.8 * r);
+    let best = null, bestD = Infinity, bestS = null, top = null;
+    for (const s of cands) {
+      const g = s.o.geometry, uv = g.attributes.uv, cnt = g.attributes.position.count;
+      const acc = { s, u: 0, v: 0, n: 0 };
+      for (let k = 0; k < cnt; k++) {
+        worldPos(s.o, k, P);
+        const dx = P.x - c.x, dy = P.y - c.y, dz = P.z - c.z;
+        const y = dx * up.x + dy * up.y + dz * up.z, z = dx * fz.x + dy * fz.y + dz * fz.z, x = dx * rx.x + dy * rx.y + dz * rx.z;
+        if (y > 0.5 * r && y < 1.5 * r && Math.abs(x) < 0.9 * r && z > 0) { acc.u += uv.getX(k); acc.v += uv.getY(k); acc.n++; }
+        const d = P.distanceToSquared(lidPt); if (d < bestD) { bestD = d; best = k; bestS = s; }
+      }
+      if (acc.n && (!top || acc.n > top.n)) top = acc;
+    }
+    let src, U, V;
+    if (top) { src = top.s; U = top.u / top.n; V = top.v / top.n; }
+    else if (bestS) { src = bestS; U = bestS.o.geometry.attributes.uv.getX(best); V = bestS.o.geometry.attributes.uv.getY(best); }
+    else continue;
+    const parent = e.bone.parent;
+    parent.updateWorldMatrix(true, false);
+    const ps = Math.abs(parent.getWorldScale(new THREE.Vector3()).x) || 1;
+    const geo = new THREE.SphereGeometry(r * LID_R / ps, 20, 10, Math.PI / 2 - LID_W / 2, LID_W, 0, LID_EDGE_SHUT);
+    const ua = geo.attributes.uv; for (let k = 0; k < ua.count; k++) ua.setXY(k, U, V);
+    const cap = new THREE.Mesh(geo, src.m);
+    cap.name = '__lidCap_' + E.side; cap.visible = false; cap.castShadow = false; cap.receiveShadow = true; cap.raycast = () => {};
+    cap.position.copy(parent.worldToLocal(c.clone()));
+    const qb = parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qW);
+    cap.quaternion.copy(qb);
+    parent.add(cap);
+    // 眼骨不在眼球中心（偏开超过 0.35 r）：转眼骨会把眼球甩出眼眶 → 这只眼不做视线（眨眼照旧）
+    if (e.bone.getWorldPosition(new THREE.Vector3()).distanceTo(c) > 0.35 * r) e.noGaze = true;
+    const X = new THREE.Vector3(1, 0, 0), qa = new THREE.Quaternion();
+    let last = -1;
+    out.push({ side: E.side, cap, set(v) {
+      v = Math.min(1, Math.max(0, v || 0));
+      if (Math.abs(v - last) < 1e-3) return;
+      last = v;
+      cap.visible = v > 0.03;
+      if (cap.visible) cap.quaternion.copy(qb).multiply(qa.setFromAxisAngle(X, -(1 - v) * (LID_EDGE_SHUT - LID_EDGE_OPEN)));
+    } });
+  }
+  return out.length ? out : null;
 }

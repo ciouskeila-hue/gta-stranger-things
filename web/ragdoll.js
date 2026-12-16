@@ -12,13 +12,23 @@
 //   · 碰撞组：布娃娃只和静态世界（地形 / 建筑 / 树）碰，不和玩家胶囊、
 //     也不和自己的其他肢体碰（相邻肢体的穿插由关节限位挡住）。
 import * as THREE from './vendor/three.module.min.js';
-import { RAPIER, worldRef, GROUP_RAGDOLL } from './physics.js';
+import { RAPIER, worldRef, GROUP_RAGDOLL, applyBodyDefaults, tagCollider, untagCollider, BODY_DEFAULTS, trackGroup, untrackGroup } from './physics.js';
 
-const DENSITY = 985;
+// v3: segment masses from anthropometric fractions (Winter, hand merged into forearm, foot into shin)
+// instead of 985 kg/m³ × capsule volume — the slim capsules gave a 26 kg adult.
+const MASS_FRAC = { head: 0.081, chest: 0.216, abdomen: 0.139, pelvis: 0.142, armL: 0.028, armR: 0.028,
+  foreL: 0.022, foreR: 0.022, thighL: 0.100, thighR: 0.100, shinL: 0.061, shinR: 0.061 };   // Σ = 1.000
+const MASS_REF = 70, MASS_MIN = 45, MASS_MAX = 95;   // kg: total = clamp(70·s³, 45, 95), s = height / 1.75 m
+const PELVIS_R_MIN = 0.115;                           // m: lying pelvis bone stays ≥ ~0.11 m above ground
+const capVol = (half, r) => Math.PI * r * r * 2 * half + 4 / 3 * Math.PI * r * r * r;
+const ballVol = r => 4 / 3 * Math.PI * r * r * r;
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
+const _sc = new THREE.Vector3(), _sv = new THREE.Vector3(), _sq = new THREE.Quaternion(), _su = new THREE.Vector3();
+const GROUP_OF = { abdomen: 'trunk', chest: 'trunk', head: 'neck', armL: 'shoulder', armR: 'shoulder',
+  foreL: 'elbow', foreR: 'elbow', thighL: 'hip', thighR: 'hip', shinL: 'knee', shinR: 'knee' };
 
 const wp = (o, out = new THREE.Vector3()) => o.getWorldPosition(out);
 const firstBoneChild = b => b && b.children.find(c => c.isBone);
@@ -56,36 +66,49 @@ export function createRagdoll(root, bones, opts = {}) {
 
   const parts = {};
   const bodies = [];
+  const colliders = [];
   const ccd = opts.ccd !== false;
+  const TH = BODY_DEFAULTS.ragdoll.threshold;
+  const MTOT = THREE.MathUtils.clamp(opts.mass ?? MASS_REF * s * s * s, MASS_MIN, MASS_MAX);
+  const gkey = { rd: null };                        // physics momentum group: the whole ragdoll
   // 建一段：bone 是这段的根骨（关节点就在它的世界位置），a→b 是胶囊两端（世界坐标）
   function part(name, bone, a, b, r, extra) {
     const origin = wp(bone);
-    const desc = RAPIER.RigidBodyDesc.dynamic()
+    const desc = applyBodyDefaults(RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(origin.x, origin.y, origin.z)
-      .setRotation({ x: R0.x, y: R0.y, z: R0.z, w: R0.w })
-      .setLinearDamping(0.04).setAngularDamping(0.9)
-      .setCcdEnabled(ccd);
+      .setRotation({ x: R0.x, y: R0.y, z: R0.z, w: R0.w }), 'ragdoll');
+    if (!ccd) desc.setCcdEnabled(false);
     const body = world.createRigidBody(desc);
     const la = a.clone().sub(origin).applyQuaternion(R0i);
     const lb = b.clone().sub(origin).applyQuaternion(R0i);
     const dir = lb.clone().sub(la);
     const len = dir.length();
     const mid = la.clone().add(lb).multiplyScalar(0.5);
-    let cd;
-    if (len < r * 0.5) cd = RAPIER.ColliderDesc.ball(r);
+    // shapes first, then one density per part so the part weighs MTOT · MASS_FRAC[name]
+    let cd, vol;
+    if (len < r * 0.5) { cd = RAPIER.ColliderDesc.ball(r); vol = ballVol(r); }
     else {
+      const half = Math.max(0.01, len / 2 - r * 0.35);
       const qc = new THREE.Quaternion().setFromUnitVectors(Y, dir.normalize());
-      cd = RAPIER.ColliderDesc.capsule(Math.max(0.01, len / 2 - r * 0.35), r)
-        .setRotation({ x: qc.x, y: qc.y, z: qc.z, w: qc.w });
+      cd = RAPIER.ColliderDesc.capsule(half, r).setRotation({ x: qc.x, y: qc.y, z: qc.z, w: qc.w });
+      vol = capVol(half, r);
     }
+    if (extra) for (const e of extra) vol += ballVol(e.r);
+    const density = MTOT * (MASS_FRAC[name] || 0.05) / Math.max(1e-5, vol);
     cd.setTranslation(mid.x, mid.y, mid.z)
-      .setDensity(DENSITY).setFriction(0.85).setRestitution(0.08)
+      .setDensity(density).setFriction(0.85).setRestitution(0.08)
       .setCollisionGroups(GROUP_RAGDOLL);
-    world.createCollider(cd, body);
+    const tag = { kind: 'ragdoll', part: name, rd: null, group: gkey };
+    const col = world.createCollider(cd, body);
+    tagCollider(col, tag, TH);
+    colliders.push({ col, tag });
     if (extra) for (const e of extra) {
       const le = e.p.clone().sub(origin).applyQuaternion(R0i);
-      world.createCollider(RAPIER.ColliderDesc.ball(e.r).setTranslation(le.x, le.y, le.z)
-        .setDensity(DENSITY).setFriction(0.9).setRestitution(0.05).setCollisionGroups(GROUP_RAGDOLL), body);
+      const ec = world.createCollider(RAPIER.ColliderDesc.ball(e.r).setTranslation(le.x, le.y, le.z)
+        .setDensity(density).setFriction(0.9).setRestitution(0.05).setCollisionGroups(GROUP_RAGDOLL), body);
+      const et = { kind: 'ragdoll', part: name, rd: null, group: gkey };
+      tagCollider(ec, et, TH);
+      colliders.push({ col: ec, tag: et });
     }
     // 骨骼相对刚体的偏移（含骨骼自身的旋转和缩放），每帧用它把刚体姿态换回骨骼
     _m.compose(origin, R0, _s.set(1, 1, 1));
@@ -100,7 +123,7 @@ export function createRagdoll(root, bones, opts = {}) {
   const hipsP = P('hips');
   const spineP = P('spine'), chestP = P('chest');
   const up = headP.clone().sub(hipsP).normalize();
-  part('pelvis', bones.hips, hipL.clone().addScaledVector(up, 0.04 * s), hipR.clone().addScaledVector(up, 0.04 * s), 0.125 * s);
+  part('pelvis', bones.hips, hipL.clone().addScaledVector(up, 0.04 * s), hipR.clone().addScaledVector(up, 0.04 * s), Math.max(PELVIS_R_MIN, 0.125 * s));
   part('abdomen', bones.spine, spineP, chestP, 0.12 * s);
   part('chest', bones.chest, chestP.clone().addScaledVector(up, 0.03 * s), neckP.clone().addScaledVector(up, -0.06 * s), 0.15 * s);
   const headTop = headP.clone().addScaledVector(headP.clone().sub(neckP).normalize(), 0.1 * s);
@@ -123,6 +146,7 @@ export function createRagdoll(root, bones, opts = {}) {
   const dHead = THREE.MathUtils.clamp(parts.head.origin.y - parts.pelvis.origin.y, 0.4, 0.9);
   let total = 0;
   for (const pr of bodies) { pr.mass = pr.body.mass(); total += pr.mass; }
+  trackGroup(gkey, bodies.map(pr => pr.body), 'ragdoll');
 
   // ---- 关节
   const joints = [];
@@ -144,7 +168,7 @@ export function createRagdoll(root, bones, opts = {}) {
       lim.forEach(([lo, hi], i) => j.rawSet.jointSetLimits(j.handle, AX[i], lo, hi));
       axes.push(...AX);
     }
-    const rec = { j, kind, axes, child: childName, mass: B.mass };
+    const rec = { j, kind, axes, child: childName, mass: B.mass, group: GROUP_OF[childName] };
     joints.push(rec);
     return rec;
   }
@@ -176,6 +200,15 @@ export function createRagdoll(root, bones, opts = {}) {
     }
   }
   setTone(opts.tone ?? 0.4);
+  function setJointTones(tones, targets) {
+    let sum = 0;
+    for (const rec of joints) {
+      const kc = tones[rec.group] || tones.trunk;
+      sum += kc[0];
+      rec.axes.forEach((ax, i) => setMotor(rec, ax, targets?.[rec.child]?.[i] ?? 0, kc[0], kc[1]));
+    }
+    tone = Math.min(1, sum / (joints.length * 70));
+  }
 
   // ---- 刚体 → 骨骼
   const order = ['pelvis', 'abdomen', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'thighR', 'shinR'];
@@ -197,7 +230,9 @@ export function createRagdoll(root, bones, opts = {}) {
   const rd = {
     parts, bodies, joints, total, scale: s,
     get tone() { return tone; },
+    owner: opts.owner || null,
     setTone,
+    setJointTones,
     sync,
     center(out = new THREE.Vector3()) {
       const a = parts.pelvis.body.translation(), b = parts.chest.body.translation();
@@ -254,6 +289,66 @@ export function createRagdoll(root, bones, opts = {}) {
         b.applyImpulse({ x: m * (dvx - v.x) * a, y: m * (dvy - v.y) * a + g, z: m * (dvz - v.z) * a }, true);
       }
     },
+    // 念力托举（每个物理子步调用一次，h = 子步时长）：质心（骨盆+胸）按弹簧-阻尼拉向目标，
+    //   a = k·(x_t − x) − c·(v − v_t) + a_t，|a| ≤ aMax，再加 gComp·g 抵消全身重力；
+    //   力只作用在骨盆和胸上（按两者质量分配），四肢不补重力 → 自然下垂、带惯性滞后。
+    //   朝向：骨盆+胸的偏航角按 kFace/cFace 慢慢转向 faceYaw；直立：按 kUp/cUp 轻扶，允许摆荡。
+    tkSpring(p, h) {
+      const c = rd.center(_sc), v = rd.linvel(_sv);
+      let ax = p.k * (p.target.x - c.x) - p.c * (v.x - p.vt.x) + p.at.x;
+      let ay = p.k * (p.target.y - c.y) - p.c * (v.y - p.vt.y) + p.at.y;
+      let az = p.k * (p.target.z - c.z) - p.c * (v.z - p.vt.z) + p.at.z;
+      const L = Math.hypot(ax, ay, az);
+      if (L > p.aMax) { const s = p.aMax / L; ax *= s; ay *= s; az *= s; }
+      ay += 9.81 * p.gComp;
+      const mHeld = parts.pelvis.mass + parts.chest.mass;
+      const J = total * h / mHeld;
+      for (const n of ['pelvis', 'chest']) {
+        const pr = parts[n], m = pr.mass;
+        pr.body.applyImpulse({ x: m * ax * J, y: m * ay * J, z: m * az * J }, true);
+      }
+      // 偏航（面向十一）+ 直立：直接改角速度（与质量无关，稳定）
+      const yaw = rd.heading();
+      const err = Math.atan2(Math.sin(p.faceYaw - yaw), Math.cos(p.faceYaw - yaw));
+      for (const n of ['pelvis', 'chest']) {
+        const b = parts[n].body, w = b.angvel(), r = b.rotation();
+        _su.set(0, 1, 0).applyQuaternion(_sq.set(r.x, r.y, r.z, r.w));
+        const dwy = (p.kFace * err - p.cFace * w.y) * h;
+        const dwx = (p.kUp * -_su.z - p.cUp * w.x) * h;
+        const dwz = (p.kUp * _su.x - p.cUp * w.z) * h;
+        b.setAngvel({ x: w.x + dwx, y: w.y + dwy, z: w.z + dwz }, true);
+      }
+    },
+    // 骨盆朝向（角色 +Z 为前）
+    heading() {
+      const r = parts.pelvis.body.rotation();
+      _su.set(0, 0, 1).applyQuaternion(_sq.set(r.x, r.y, r.z, r.w));
+      return Math.atan2(_su.x, _su.z);
+    },
+    // 给某段肢体一个速度增量 dv（m/s），冲量 = 质量 × dv
+    kick(name, dvx, dvy, dvz) {
+      const pr = parts[name];
+      if (!pr) return;
+      pr.body.applyImpulse({ x: pr.mass * dvx, y: pr.mass * dvy, z: pr.mass * dvz }, true);
+    },
+    addSpin(name, wx, wy, wz) {
+      const pr = parts[name];
+      if (!pr) return;
+      const w = pr.body.angvel();
+      pr.body.setAngvel({ x: w.x + wx, y: w.y + wy, z: w.z + wz }, true);
+    },
+    // 一段肢体相对竖直向下的夹角（度）：a 是近端刚体、b 是远端刚体（取两者关节点连线）
+    limbAngle(a, b) {
+      const pa = parts[a].body.translation(), pb = parts[b].body.translation();
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z;
+      const L = Math.hypot(dx, dy, dz) || 1;
+      return Math.acos(Math.max(-1, Math.min(1, -dy / L))) * 180 / Math.PI;
+    },
+    lowestY() {
+      let m = Infinity;
+      for (const pr of bodies) { const t = pr.body.translation(); if (t.y < m) m = t.y; }
+      return m;
+    },
     // 本帧最大的速度突变（撞地 / 撞墙），用于伤害和特效。只看躯干、头和大腿：
     // 前臂 / 小腿很轻，关节一拽速度就跳，会把一次普通落地算成重击
     impacts() {
@@ -280,10 +375,16 @@ export function createRagdoll(root, bones, opts = {}) {
     destroy() {
       const w = worldRef();
       if (!w) return;
+      untrackGroup(gkey);
+      for (const c of colliders) untagCollider(c.col);
+      colliders.length = 0;
       for (const rec of joints) { try { w.removeImpulseJoint(rec.j, true); } catch (e) {} }
       for (const pr of bodies) { try { w.removeRigidBody(pr.body); } catch (e) {} }
       bodies.length = 0; joints.length = 0;
     },
   };
+  for (const c of colliders) c.tag.rd = rd;
+  gkey.rd = rd;
+  rd.gkey = gkey;
   return rd;
 }

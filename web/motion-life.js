@@ -314,7 +314,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
 
   // ---------------------------------------------------------------- 对外：看 / 说 / 听
   const api = {
-    headLife: true, ikOn: true, camLook: false, eyesOn: false,
+    headLife: true, ikOn: true, camLook: false, eyesOn: false, audioGest: false,
     get ok() { return ok; },
     // target: Vector3 | Object3D | (out)=>Vector3 | null；o.hold 秒后自动放开，o.delay 反应延迟
     lookAt(target, o = {}) {
@@ -340,6 +340,8 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       // 整句的语气：有感叹号 → 激动；问号 → 疑问
       S.lineKind = STRONG.test(text) ? 'strong' : ASK.test(text) ? 'ask' : 'calm';
       S.accentNext = S.t + 0.1;
+      // o.audio：这句有配音、由 talk-gesture.js 的音频手势接管 → 立刻压住文字手势 / 点头（音频分析完成前也不触发）
+      if (o && o.audio) { api.audioGest = true; for (const ph of S.phrases) ph.done = true; }
     },
     listen(target, dur, o = {}) {
       S.listenUntil = S.t + dur;
@@ -375,8 +377,8 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
     },
     get debug() {
       return { ikW: +S.ikW.toFixed(2), drop: +S.drop.toFixed(3), tilt: +(S.tilt / DEG).toFixed(1), yawRate: +S.yawRate.toFixed(2), shift: +S.shift.toFixed(2),
-        look: !!(S.look || S.convLook), lookW: +S.lookW.x.toFixed(2), lookDeg: S.dbgLook, attend: !!S.attend, steps: S.steps, stale: S.stale, rateAdj: +S.rateAdj.toFixed(3), talking: S.t < S.talkUntil, nods: S.nods.length,
-        gesture: gest.id, gW: +gest.w.toFixed(2), stance: stance.id, sW: +stance.w.toFixed(2),
+        look: !!(S.look || S.convLook), lookW: +S.lookW.x.toFixed(2), lookDeg: S.dbgLook, attend: !!S.attend, steps: S.steps, stale: S.stale, rateAdj: +S.rateAdj.toFixed(3), talking: S.t < S.talkUntil, nods: S.nods.length, audioGest: !!api.audioGest,
+        gaitW: +(S.gaitW || 0).toFixed(2), gaitSwing: +(S.gaitSwing || 0).toFixed(2), gesture: gest.id, gW: +gest.w.toFixed(2), stance: stance.id, sW: +stance.w.toFixed(2),
         act: [+(S.actLift || 0).toFixed(3), S.actWhy || ''],
         feet: legs.map(l => ({ c: +l.contact.toFixed(2), lock: l.locked, lw: +l.lw.toFixed(2), step: !!l.step, dr: +l.drift.toFixed(3), y: l.dbg, gy: l.gy, gok: l.gok, ankleH: +S.ankleH.toFixed(3), tg: [l.tgt.x, l.tgt.z].map(v => +v.toFixed(3)) })) };
     },
@@ -536,6 +538,53 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       if (aL > 1e-3) moveWorld(hips, _v2.copy(S.acc).normalize().multiplyScalar(hipH * Math.sin(tp)));
       if (spine[0]) rotWorld(spine[0], S.tiltAxis, S.tilt * 0.45);
     }
+    // ---- 1b) 坡面姿态：骨盆顺着坡面 pitch / roll，上坡身子前倾、下坡后仰（只在站着 / 走路、没坐着时）
+    //   SL_D        0.35 m：在角色根节点前后 / 左右各采样这么远，中心差分求坡度（太短会被地形小起伏带着抖）
+    //   SL_FIT      0.45  ：骨盆贴合坡面的比例（坡角 × 0.45），pitch / roll 各自限幅 SL_FIT_MAX 12°
+    //   SL_LEAN     0.25  ：上坡前倾 / 下坡后仰的比例（前后坡角 × 0.25），限幅 SL_LEAN_MAX 6°，加在 spine[0] 上
+    //   上身：spine[0] 先反转骨盆贴合的量（上身保持竖直，不跟着骨盆往后仰 / 侧歪），再叠前倾 / 后仰；没有 spine[0] 时上身跟骨盆一起转
+    //   平滑：坡度先 dk(SL_K_GRAD=8) 低通（滤掉地形三角面接缝的跳变），角度再 dk(SL_K_ANG=4) 过渡；
+    //         离开站 / 走（跑、单次动作、坐下）时目标乘 gate 归 0，按同样速度回正；瞬移时坡度直接取新值
+    //   gate = (idle + walk 权重) × stillBody × 上一帧 ikW：腿 IK 不在时不转骨盆（否则脚会跟着骨盆甩）
+    //   地形只在人确实站在这块地形上时用（和 4) 一样：|地形 − 脚下平面| < 0.12·hipH），否则当平地
+    {
+      const SL_D = 0.35, SL_FIT = 0.45, SL_FIT_MAX = 12 * DEG, SL_LEAN = 0.25, SL_LEAN_MAX = 6 * DEG, SL_K_GRAD = 8, SL_K_ANG = 4;
+      const gfn = opts.groundY;
+      let gF = 0, gR = 0, gate = 0;
+      if (gfn && !far && !(st.seatW > 0.01)) {
+        model.localToWorld(_g.set(0, toeY, 0));
+        const g0 = gfn(_p.x, _p.z);
+        if (Math.abs(g0 - _g.y) < 0.12 * hipH) {
+          const fF = gfn(_p.x + _f.x * SL_D, _p.z + _f.z * SL_D), fB = gfn(_p.x - _f.x * SL_D, _p.z - _f.z * SL_D);
+          const rR = gfn(_p.x + _l.x * SL_D, _p.z + _l.z * SL_D), rL = gfn(_p.x - _l.x * SL_D, _p.z - _l.z * SL_D);
+          gF = (fF - fB) / (2 * SL_D);                       // 前方高为正（上坡）
+          gR = (rR - rL) / (2 * SL_D);                       // 右边高为正
+          if (Number.isFinite(gF) && Number.isFinite(gR)) gate = clamp(idleW + (st.w.walk || 0), 0, 1) * stillBody * clamp(S.ikW, 0, 1);
+          else gF = gR = 0;
+        }
+      }
+      if (jumped || S.slGF == null) { S.slGF = gF; S.slGR = gR; S.slP = S.slP || 0; S.slR = S.slR || 0; S.slL = S.slL || 0; }
+      S.slGF += (gF - S.slGF) * dk(SL_K_GRAD, dt);
+      S.slGR += (gR - S.slGR) * dk(SL_K_GRAD, dt);
+      const aF = Math.atan(S.slGF), aR = Math.atan(S.slGR);
+      const pT = clamp(aF * SL_FIT, -SL_FIT_MAX, SL_FIT_MAX) * gate;
+      const rT = clamp(aR * SL_FIT, -SL_FIT_MAX, SL_FIT_MAX) * gate;
+      const lT = clamp(aF * SL_LEAN, -SL_LEAN_MAX, SL_LEAN_MAX) * gate;
+      S.slP += (pT - S.slP) * dk(SL_K_ANG, dt);
+      S.slR += (rT - S.slR) * dk(SL_K_ANG, dt);
+      S.slL += (lT - S.slL) * dk(SL_K_ANG, dt);
+      if (!far && (Math.abs(S.slP) > 1e-5 || Math.abs(S.slR) > 1e-5 || Math.abs(S.slL) > 1e-5)) {
+        // 方向：绕右轴 _l 转正角 = 上方向往后倒（1) 里加速前倾是反方向）；绕前轴 _f 转正角 = 上方向往右倒
+        //   上坡（aF>0）坡面法线朝后上 → 骨盆绕 _l 转 +slP；右边高（aR>0）法线朝左 → 骨盆绕 _f 转 −slR
+        rotWorld(hips, _l, S.slP);
+        rotWorld(hips, _f, -S.slR);
+        if (spine[0]) {
+          // 先撤 roll 再撤 pitch（骨盆是先 pitch 后 roll，逆序才能完全抵消），前倾直接并进 pitch：上坡 slL>0 → 往前
+          rotWorld(spine[0], _f, S.slR);
+          rotWorld(spine[0], _l, -S.slP - S.slL);
+        }
+      }
+    }
     // ---- 2) 待机：换重心（胯左右挪 + 胯滚动 + 脊椎反向，脚由 IK 钉住，膝盖自然弯）
     if (idleW > 0.7 && S.t > S.shiftNext && !far) {
       const choice = [-1, 1, -0.6, 0.6, 0];
@@ -628,11 +677,16 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
           const e = 0.12 * hk;
           const sx = (gfn(l.anim.x + e, l.anim.z) - gfn(l.anim.x - e, l.anim.z)) / (2 * e);
           const sz = (gfn(l.anim.x, l.anim.z + e) - gfn(l.anim.x, l.anim.z - e)) / (2 * e);
-          (l.nrm || (l.nrm = new THREE.Vector3())).set(-clamp(sx, -0.6, 0.6), 1, -clamp(sz, -0.6, 0.6)).normalize();
+          // 限幅 FOOT_SLOPE_MAX 15°：法线偏离竖直超过 15° 时按比例收回（整体限，pitch / roll 合起来不超过 15°）
+          const FOOT_SLOPE_MAX = 15 * DEG;
+          let nx = -sx, nz = -sz; const nt = Math.hypot(nx, nz), ntm = Math.tan(FOOT_SLOPE_MAX);
+          if (!Number.isFinite(nt)) nx = nz = 0; else if (nt > ntm) { nx *= ntm / nt; nz *= ntm / nt; }
+          (l.nrm || (l.nrm = new THREE.Vector3())).set(nx, 1, nz).normalize();
         } else if (l.nrm) l.nrm.set(0, 1, 0);
       }
-      // 待机 / 原地转身：锁住的脚离动画位置远了就踏一步（一次只动一只）
-      const idleMode = idleW > 0.6 && speed < 0.35;
+      // 待机 / 低速急转：锁脚的位置或朝向偏差过大时踏一步（一次只动一只）
+      const lowSpeedTurn = Math.abs(S.yawRate) > 0.9 && speed < 0.6; // 转速绝对值超过 0.9 rad/s，移速低于 0.6 m/s
+      const stepMode = lowSpeedTurn || (idleW > 0.6 && speed < 0.35);
       for (const l of legs) {
         const other = legs[0] === l ? legs[1] : legs[0];
         if (l.step) {
@@ -646,7 +700,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
             if (l.lw > 0.05) { l.lockPos.copy(l.tgt); l.lockYaw = yaw + wrap(l.lockYaw - yaw) * l.lw; l.lw = 1; } else { l.lockPos.copy(l.base); l.lockYaw = yaw; }
             l.locked = true; l.walkLock = false; l.lockT = S.t;
           }
-          if (!idleMode) {
+          if (!stepMode) {
             // 走 / 跑：锁的是支点（脚跟 → 脚尖），踝骨按动画绕支点滚动
             _v.subVectors(l.lockPos, l.base);
             if (!l.walkLock) { l.lHeel.copy(l.aHeel).add(_v); l.lToe.copy(l.aToe).add(_v); l.walkLock = true; }
@@ -660,12 +714,15 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
           const drift = Math.hypot(l.lockPos.x - l.base.x, l.lockPos.z - l.base.z);
           const ydrift = Math.abs(wrap(yaw - l.lockYaw));
           l.drift = drift;
-          if (idleMode) {
+          if (stepMode) {
             l.lw += (1 - l.lw) * dk(20, dt);
             // 刚停下的 1.4 秒里阈值降低：停步时后脚 / 偏开的脚收一步回到站姿（停步过渡），之后才放宽
             const settling = S.t - S.moveT < 1.4;
-            const thr = (settling ? 0.035 : 0.085) * hk;
-            if (!other.step && S.t - S.stepEnd > 0.06 && (drift > thr || ydrift > 26 * DEG)) {
+            const idleThr = settling ? 0.035 : 0.085;
+            // 低速急转时，水平偏差超过 2.5 cm（按腿长缩放）或朝向偏差超过 12° 就换步
+            const thr = (lowSpeedTurn ? 0.025 : idleThr) * hk;
+            const yawThr = (lowSpeedTurn ? 12 : 26) * DEG;
+            if (!other.step && S.t - S.stepEnd > 0.06 && (drift > thr || ydrift > yawThr)) {
               // 两只都超了先挪偏得多的那只
               const od = Math.hypot(other.lockPos.x - other.base.x, other.lockPos.z - other.base.z);
               if (!(other.locked && od > drift * 1.15 && od > thr)) {
@@ -682,7 +739,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
           }
         } else if (l.locked) {
           // 一步结束（脚离地）：看锁点和动画脚差了多少（沿前进方向、带符号）→ 微调步频，让下一步的动画脚速度和实际速度对上
-          if (l.walkLock && !idleMode && speed > 0.5 && S.t - l.lockT > 0.12) {
+          if (l.walkLock && !stepMode && speed > 0.5 && S.t - l.lockT > 0.12) {
             const d = (l.lockPos.x - l.base.x) * _f.x + (l.lockPos.z - l.base.z) * _f.z;   // >0：动画脚往后走得比地面快
             const e = d / (S.t - l.lockT) / Math.max(speed, 0.5);
             S.rateAdj = clamp(S.rateAdj * (1 - clamp(e, -0.25, 0.25) * 0.5), 0.85, 1.2);
@@ -730,9 +787,46 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       }
     } else for (const l of legs) { l.locked = false; l.lw = 0; l.step = null; }
 
+    // ---- 4b) 走路补强（B线）：摆臂反相 / 骨盆重心 / 头微动。相位不猜 st.phase 惯例，
+    //   直接量两脚相对胯的前后位置：左脚在前 → 左臂往后、右臂往前（真人反相）。
+    //   gate：walk/run 权重 × 速度 × stillBody（单次动作关）× 非坐姿 × 非远景；
+    //   audioGest 说话手势时压到 1/4；每只手再按 reach 权重与 busy 手别单独关。幅度小（上臂 ≤5°），只补不动画本身。
+    {
+      const gaitT = clamp((st.w.walk || 0) + (st.w.run || 0), 0, 1) * stillBody * (1 - seatedW) * (far ? 0 : 1)
+        * clamp((speed - 0.35) / 0.9, 0, 1) * (api.audioGest ? 0.25 : 1);
+      S.gaitW = (S.gaitW || 0) + (gaitT - (S.gaitW || 0)) * dk(gaitT > (S.gaitW || 0) ? 5 : 8, dt);
+      const fL = (legs[0].anim.x - S.hip0.x) * _f.x + (legs[0].anim.z - S.hip0.z) * _f.z;
+      const fR = (legs[1].anim.x - S.hip0.x) * _f.x + (legs[1].anim.z - S.hip0.z) * _f.z;
+      const swing = clamp((fL - fR) / (0.55 * hk), -1, 1);
+      const prevSwing = S.gaitSwing ?? swing;
+      S.gaitSwing = swing;
+      S.gaitLag = (S.gaitLag ?? swing) + (swing - (S.gaitLag ?? swing)) * dk(9, dt);   // 前臂滞后于上臂
+      const swingVel = clamp((swing - prevSwing) / dt, -6, 6);
+      S.gaitPitch = clamp(swingVel * 0.22, -1.4, 1.4) * DEG * S.gaitW;   // 头随步态的微俯仰（6) 里叠加）
+      if (S.gaitW > 0.01) {
+        const amp = (4.2 + 2.2 * clamp(st.w.run || 0, 0, 1)) * DEG * S.gaitW;
+        _g.crossVectors(UP, _f).normalize();   // 绕此轴正转 = 垂下的手往后摆
+        for (const s of ['L', 'R']) {
+          const A = arms[s]; if (!A) continue;
+          const handGate = (1 - clamp(A.w || 0, 0, 1)) * (S.busy === 'b' || S.busy === s.toLowerCase() ? 0 : 1);
+          if (handGate <= 0.01) continue;
+          const dir = s === 'L' ? 1 : -1;
+          rotWorld(A.up, _g, dir * swing * amp * handGate);
+          rotWorld(A.lo, _g, dir * S.gaitLag * amp * 0.45 * handGate);
+        }
+        // 重心：往着地脚那边挪 1 cm 级 + 骨盆微滚，脊椎反向一点（头不跟着歪）
+        const cDiff = clamp((legs[0].contact || 0) - (legs[1].contact || 0), -1, 1);
+        moveWorld(hips, _v2.copy(_l).multiplyScalar(-cDiff * 0.011 * hk * S.gaitW));
+        rotWorld(hips, _f, cDiff * 1.1 * DEG * S.gaitW);
+        if (spine[1]) rotWorld(spine[1], _f, -cDiff * 0.7 * DEG * S.gaitW);
+      }
+    }
+
     // ---- 5) 说话：手势按句子节奏触发，头随音节轻点
     const talking = S.t < S.talkUntil;
-    if (talking) {
+    // audioGest: talk-gesture.js drives arms / nods from the voice audio for this line → no clip gestures / text nods fighting its IK layer
+    if (talking && api.audioGest) for (const ph of S.phrases) ph.done = true;   // gated phrases never fire late when the gate opens
+    if (talking && !api.audioGest) {
       for (const ph of S.phrases) {
         if (ph.done || S.t < ph.t) continue;
         ph.done = true;
@@ -842,6 +936,7 @@ export function createLife(model, targetScene, T, R, lib, opts = {}) {
       if (x > 0) nod += n.a * Math.sin(Math.PI * x);
     }
     dPitch -= nod;
+    dPitch += S.gaitPitch || 0;   // 4b) 步态头微动
     const roll = S.roll.step(S.rollT, dt);
     if (Math.abs(dYaw) > 1e-4) {
       if (chest) rotWorld(chest, UP, dYaw * 0.18);

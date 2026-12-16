@@ -16,6 +16,7 @@ import { createLevel, V, clamp, lerp, ease } from './levelkit.js';
 import { buildSet, SP } from './set-m33a-m34.js';
 import { makeKit, makeTpCam, handsFree, dynRes, guardShots, boot, chain, views, head, reach, armRig, bone, tint, attachBand, goto, makeMarker, angWrap } from './lv-m21m27.js';
 import { makeDriver, makeChaser, makeGunfight, makePistol, pedChaseSpeed } from './kit-action.js';
+import { CombatArena, FIGHTERS, startDuel } from './combat.js';
 
 const COLORS = { '南希': '#f0b8a0', '乔纳森': '#c8b8e8', '调度': '#c8d0ff', '霍普': '#e8c878', '乔伊斯': '#ffb0a6', '布伦纳': '#d8d8d8', '巴勒帮头目': '#ff9a8a', '头目': '#ff9a8a', '鲍威尔': '#bfe6c8', '卡拉汉': '#bfe6c8', '史蒂夫': '#a8d8ff' };
 const _a = new THREE.Vector3();
@@ -39,13 +40,25 @@ function levelM33a(api) {
   const P = SP.m33a;
   const CPS = ['car', 'counter', 'out'];
   let L, K;
-  const W = { said: {}, matched: null, grab: false, boxGo: false, boxGiven: false, ledgerGo: false, ledger: false, alarm: false, inCarGo: false, nR: 0, nPt: V(), jR: 0, jPt: V(), cR: 0, cPt: V() };
+  const W = { fight: null, manualCombat: false, said: {}, matched: null, grab: false, boxGo: false, boxGiven: false, ledgerGo: false, ledger: false, alarm: false, inCarGo: false, nR: 0, nPt: V(), jR: 0, jPt: V(), cR: 0, cPt: V() };
   const cfg = baseCfg('m33a', CPS, {
     expoIn: 1.3, expoOut: 2.6, camIn: 2.1,
     setup(cp) { if (cp !== '__fail') stage(cp); },
     update(dt) { dynRes(L, api, dt); K.update(dt); update(dt); },
-    onMouse: e => K.onMouse(e), onMouseUp: e => K.onMouseUp(e),
-    debug: () => ({ W: { matched: W.matched, grab: W.grab, boxGiven: W.boxGiven, ledger: W.ledger, alarm: W.alarm }, nancy: nancy.pos.toArray().map(v => +v.toFixed(2)), fails: K.fails, blocked: L.blockedShots.length, fps: L.fpsNow }),
+    onKey(e) {
+      if (!W.fight || L.inCine || K.failOn || e.repeat) return false;
+      if (e.code === 'KeyJ' || e.code === 'KeyE') { joinFight(); bankArena.press(W.fight.a, state.yaw + Math.PI); return true; }
+      if (e.code === 'KeyC') { joinFight(); return true; }
+      if (e.code === 'KeyX') { joinFight(); bankArena.dodge(W.fight.a, state.yaw + Math.PI); return true; }
+      if (/^Key[WASD]$/.test(e.code)) joinFight();
+      return false;
+    },
+    onMouse(e) {
+      if (W.fight && !L.inCine && !K.failOn && e.button === 0) { joinFight(); bankArena.press(W.fight.a, state.yaw + Math.PI); return true; }
+      return K.onMouse(e);
+    },
+    onMouseUp: e => K.onMouseUp(e),
+    debug: () => ({ W: { matched: W.matched, grab: W.grab, boxGiven: W.boxGiven, ledger: W.ledger, alarm: W.alarm, fight: W.fight && { nanxi: W.fight.a.state, opponent: W.fight.b.state, winner: W.fight.winner?.actor.key } }, nancy: nancy.pos.toArray().map(v => +v.toFixed(2)), fails: K.fails, blocked: L.blockedShots.length, fps: L.fpsNow }),
   });
   L = createLevel(api, cfg);
   K = makeKit(L, api, {});
@@ -58,6 +71,32 @@ function levelM33a(api) {
   const teller = L.actor('claudia', { name: '柜员' });
   tint(contractor, 0.32); attachBand(contractor); tint(teller, 1.0, 0xd8c8e0);
   L.setPlayer(nancy); L.speakers = { '南希': nancy, '乔纳森': jon };
+  const devPreview = api.dev && new URLSearchParams(location.search).get('combatOpponent') === 'brenner';
+  const opponentKey = devPreview ? 'brenner' : 'police';
+  const officer = api.scanCache.has(opponentKey) ? L.actor(opponentKey, { name: devPreview ? '布伦纳' : '警员' }) : null;
+  if (officer) { officer.hp = 100; officer.show(false); }
+  nancy.hp = 100;
+  const bankArena = new CombatArena({
+    ground: (x, z) => S.groundY ? S.groundY(x, z) : 0,
+    blocked(x, z) {
+      if (x < P.bounds[0] || x > P.bounds[2] || z < P.bounds[1] || z > 2.5) return true;
+      for (const s of S.solids) if (x >= s[0] - 0.24 && x <= s[2] + 0.24 && z >= s[1] - 0.24 && z <= s[3] + 0.24) return true;
+      return false;
+    },
+    onHit(v, _a, blocked) { au().ev.thud(blocked ? 0.22 : 0.6); L.shake = blocked ? 0.02 : 0.06; },
+  });
+  function endFight() {
+    if (W.fight) { bankArena.remove(W.fight.a); bankArena.remove(W.fight.b); }
+    W.fight = null;
+    W.manualCombat = false;
+  }
+  function joinFight() {
+    if (W.manualCombat || !W.fight || W.fight.loser) return;
+    W.manualCombat = true;
+    W.fight.a.ai = false;
+    handsFree(L);
+    state.yaw = nancy.root.rotation.y - Math.PI;
+  }
   const NR = armRig(nancy, 'r'), JR = armRig(jon, 'r'), CR = armRig(contractor, 'r');
   const mark = makeMarker(L);
   // 附页（南希手里）、价目单（乔纳森手里）
@@ -67,6 +106,9 @@ function levelM33a(api) {
   function stage(cp) {
     L.cp = cp; const at = Math.max(0, CPS.indexOf(cp));
     K.reset(); K.closePanels(); mark(null);
+    endFight();
+    nancy.hp = 100;
+    if (officer) { officer.hp = 100; officer.release(); officer.yOff = 0; officer.show(false); }
     for (const a of [nancy, jon, contractor, teller]) { a.release(); a.show(true); a.yOff = 0; a.want = null; }
     W.said = {}; W.nR = W.jR = W.cR = 0; W.boxGo = false; W.ledgerGo = false; W.inCarGo = false;
     for (const k in S.cashBoxes) { fromHand(L, S.cashBoxes[k].g); S.cashBoxes[k].g.position.copy(BOX0[k]); S.cashBoxes[k].g.visible = true; }
@@ -183,8 +225,11 @@ function levelM33a(api) {
       S.police.visible = true; S.police.rotation.y = -Math.PI / 2;
       const c = S.car.position;
       await L.shot({ pos: V(c.x - 3.2, 0.5, c.z - 1.8), pos2: V(c.x + 2.0, 0.6, c.z - 1.9), look: V(c.x - 1, 0.7, c.z), look2: V(c.x + 18, 0.9, c.z + 1), mm: 28, dur: 2.0, ap: 0.08 });
-      await L.tween(1.4, k => { S.police.position.set(lerp(40, 14, ease(k)), 0, -1.2); S.copLight.pos.set(S.police.position.x, 1.9, -1.0); S.copLight2.pos.copy(S.copLight.pos); });
+      await L.tween(1.4, k => { S.police.position.set(lerp(40, officer?.ok ? c.x + 7 : 14, ease(k)), 0, -1.2); S.copLight.pos.set(S.police.position.x, 1.9, -1.0); S.copLight2.pos.copy(S.copLight.pos); });
       au().ev.sting(); L.showSub('', '★ ★'); await L.wait(0.8); L.hideSub();
+    });
+    if (officer?.ok && !(await fightAtCar())) return;
+    await L.cine(async () => {
       await L.shot({ pos: () => jon.head(V()).add(V(0.5, 0.0, 0.5)), look: () => jon.head(V()), mm: 45, dur: 0.1, ap: 0.5 });
       await L.say('乔纳森', '钱在这儿。');
       await L.shot({ pos: () => nancy.head(V()).add(V(0.5, 0.0, -0.5)), look: () => nancy.head(V()), mm: 45, dur: 0.1, ap: 0.5 });
@@ -192,7 +237,74 @@ function levelM33a(api) {
       au().ev.engineStart();
     });
   }
+  async function exitForFight(a, car, side, x, z, yaw) {
+    sitIn(a, car, side);
+    const from = a.pos.clone();
+    const stand = a.motion?.durOf('stand_up') || 1.4;
+    au().ev.carDoor(true);
+    a.play('opendoor', { hold: true, fade: 0.15, rate: 1.25 });
+    await L.tween(0.55, k => {
+      a.pos.set(lerp(from.x, x, 0.55 * k), 0.13, lerp(from.z, z, 0.55 * k));
+      a.root.rotation.y = car.rotation.y + angWrap(yaw - car.rotation.y) * k;
+    });
+    a.hold('sit', { instant: true, loop: true });
+    a.play('stand_up', { fade: 0.15 });
+    await L.tween(stand, k => a.pos.set(lerp(from.x, x, 0.55 + 0.45 * k), 0.13 * (1 - k), lerp(from.z, z, 0.55 + 0.45 * k)));
+    a.yOff = 0;
+    a.place(x, z, yaw);
+    a.release();
+  }
+  async function fightAtCar() {
+    const c = S.car.position;
+    const left = c.x + 0.45, right = left + 3, z = c.z - 2.0;
+    officer.show(true);
+    await L.cine(async () => {
+      await L.shot({ pos: V(c.x + 3.8, 2.1, c.z - 5.1), look: V(c.x + 2.4, 0.95, c.z - 0.1), mm: 29, dur: 0.1, ap: 0.08 });
+      await Promise.all([exitForFight(nancy, S.car, 'l', left, z, Math.PI / 2),
+        exitForFight(officer, S.police, 'l', right, z, -Math.PI / 2)]);
+    });
+    W.fight = startDuel(bankArena, nancy, officer, { opponentProfile: FIGHTERS.trained });
+    if (!W.fight) { sitIn(nancy, S.car, 'l'); return true; }
+    L.phase = 'm33a-fight';
+    L.objective('甩开拦路的人，回到车上');
+    L.hintFlash('J 出拳 · C 格挡 · X 闪躲', 4);
+    L.canMove = false;
+    L.camMode = 'custom';
+    const target = V(), eye = V();
+    L.customCam = (dt, camera) => {
+      target.copy(nancy.pos).lerp(officer.pos, 0.5).setY(1.05);
+      eye.copy(target).add(_a.set(0.45, 0.85, -3.7));
+      camera.position.lerp(eye, Math.min(1, dt * 8));
+      camera.lookAt(target);
+    };
+    await L.until(() => W.fight?.loser);
+    if (W.fight.loser === W.fight.a) {
+      K.fail('南希被拦下了 — 从银行出口再试一次', 'out');
+      await L.until(() => false);
+      return false;
+    }
+    L.canMove = false;
+    L.objective('');
+    // Let the fall finish while Nanxi heads back to the driver's seat.
+    const loser = W.fight.b;
+    bankArena.remove(W.fight.a);
+    const door = seat(S.car, 'l', V());
+    await L.cine(async () => {
+      await L.shot({ pos: V(c.x + 2.0, 1.8, c.z - 4.8), look: V(c.x + 0.75, 0.9, c.z - 1.0), mm: 32, dur: 0.25, ap: 0.08 });
+      await nancy.walkTo(door.x, c.z - 1.45, 2.2);
+      if (loser.state === 'knockdown') await L.wait(0.45);
+      au().ev.carDoor();
+      sitIn(nancy, S.car, 'l');
+    });
+    endFight();
+    L.phase = 'm33a-3';
+    return true;
+  }
   function update(dt) {
+    if (W.fight && !K.failOn) {
+      bankArena.guard(W.fight.a, W.manualCombat && api.keys.KeyC);
+      bankArena.step(dt);
+    }
     S.update(dt, api.camera.position);
     mark.update(dt);
     if (W.alarm) { S.alarm.I = Math.max(0, Math.sin(L.t * 9)) * 3; if (Math.random() < dt * 2) au().ev.tap(0.15); }

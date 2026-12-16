@@ -10,14 +10,19 @@
 // 坐标：米，x 向东，z 向南，y 向上。室内地面 y = 0。
 import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/addons/loaders/GLTFLoader.js';
+import { addSway, swayTick } from './env-sway.js';   // batch2：树坡风摆
 import { mergeGeometries } from './vendor/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from './vendor/addons/environments/RoomEnvironment.js';
-import { propMaterials, crtMonitor, reelDeck, rackPanel, cable, deskClutter } from './prologue-props.js';
+import { propMaterials, labifyProps, crtMonitor, reelDeck, rackPanel, cable, deskClutter, wearTextures } from './prologue-props.js';
+// bugfix1：序章白车 / 伏击车换真模型（Tripo 1983 van-1983_30k）。模块载入时开始下载、不 await（不阻塞序章）；到了由 swapVan83 换掉程序化车身，失败就留程序化车
+const VAN83 = new GLTFLoader().loadAsync('./assets/models/vehicles/van-1983_30k.glb').then(g => g.scene).catch(e => { console.warn('van-1983 load failed', e); return null; });
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 const TAU = Math.PI * 2;
 const BEVEL = !(typeof location !== 'undefined' && /nobevel/.test(location.search));
 const rnd = (() => { let s = 1983; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+// 新版贴图改用自己的随机数后，把模块 rnd 空转到和旧版一样的位置：后面靠 rnd 定尺寸的静态网格（布草堆等）不变 → 光照贴图哈希不变
+const rndBurn = n => { for (let i = 0; i < n; i++) rnd(); };
 
 // ---------------------------------------------------------------- 室外：湿地面（水洼 + 灯的拉长倒影）
 // 共享的“室外灯表”：8 盏（壁灯 / 探照灯 / 雨棚灯 / 车灯），prologue.js 每帧填。雨丝、湿地面、水沟都读它。
@@ -77,6 +82,8 @@ export function wetify(mat, WL, { wet = 1, pud = 0.4, pudScale = 0.35, glint = 1
 
 // ---------------------------------------------------------------- textures
 export function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// 局部随机数：新加的贴图细节用它，不打乱全局 rnd（后面树 / 布景的摆放都靠那个序列）
+export function lrng(s) { return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 export function tex(c, rep = [1, 1], srgb = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -100,77 +107,223 @@ export function normalFrom(hc, strength = 2) {
   og.putImageData(img, 0, 0);
   return out;
 }
-export function speckle(g, w, h, n, a, col = '0,0,0', rmax = 1.4) {
+export function speckle(g, w, h, n, a, col = '0,0,0', rmax = 1.4, R = rnd) {
   for (let i = 0; i < n; i++) {
-    g.fillStyle = `rgba(${col},${a * rnd()})`;
-    g.beginPath(); g.arc(rnd() * w, rnd() * h, 0.3 + rnd() * rmax, 0, TAU); g.fill();
+    g.fillStyle = `rgba(${col},${a * R()})`;
+    g.beginPath(); g.arc(R() * w, R() * h, 0.3 + R() * rmax, 0, TAU); g.fill();
   }
 }
-export function grime(g, w, h, a = 0.12) {
+export function grime(g, w, h, a = 0.12, R = rnd) {
   for (let i = 0; i < 26; i++) {
-    const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * w * 0.25;
+    const x = R() * w, y = R() * h, r = 20 + R() * w * 0.25;
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, `rgba(60,55,40,${a * rnd()})`); gr.addColorStop(1, 'rgba(60,55,40,0)');
+    gr.addColorStop(0, `rgba(60,55,40,${a * R()})`); gr.addColorStop(1, 'rgba(60,55,40,0)');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   }
 }
 
 // 墙：上半截刷漆的煤渣砖（奶白），下半截一圈灰绿色墙裙，中间一道深色腰线
-export function wallTextures() {
+function labWallTextures() {
+  // 刷了好几遍乳胶漆的砌块墙：灰缝被漆填得很浅（只比砖面深一点），砖面有滚筒橘皮纹；不是室外清水砖墙
+  const S = 512, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d'), r2 = lrng(4127);
+  g.fillStyle = '#aca793'; g.fillRect(0, 0, S, S);                      // 灰缝：r2 压回 before 的对比（砖面−灰缝 ≈ 40，r1 只有 ≈ 22 → 一片白）
+  hg.fillStyle = '#b4b4b4'; hg.fillRect(0, 0, S, S);
+  const bw = S / 5, bh = S / 10;                              // 32×16 cm 砌块（一张图 = 1.6 m × 1.6 m）
+  for (let row = 0; row < 10; row++) for (let col = -1; col < 6; col++) {
+    const x = col * bw + (row % 2) * bw / 2, y = row * bh;
+    const v = 208 + r2() * 8;                                  // r2：224–231 → 208–216，偏灰绿（G 最高、B 低），不再奶白发亮
+    g.fillStyle = `rgb(${(v - 6) | 0},${(v - 1) | 0},${(v - 14) | 0})`; g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+    g.fillStyle = 'rgba(70,64,50,.16)'; g.fillRect(x + 1.5, y + 1.5, bw - 3, 1);          // 上沿一丝阴影（灰缝浅凹）
+    g.fillStyle = 'rgba(255,252,240,.10)'; g.fillRect(x + 1.5, y + bh - 2.5, bw - 3, 1);   // 下沿一丝亮边
+    hg.fillStyle = '#d0d0d0'; hg.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+    hg.fillStyle = '#d6d6d6'; hg.fillRect(x + 3.5, y + 3.5, bw - 7, bh - 7);              // 漆把棱角填圆了：倒角很缓
+  }
+  // 滚筒橘皮纹：很细的明暗颗粒（颜色 + 法线都有一点）
+  for (let i = 0; i < 9000; i++) { const x = r2() * S, y = r2() * S, l = r2() < 0.5; g.fillStyle = l ? 'rgba(255,253,245,.05)' : 'rgba(90,82,62,.05)'; g.fillRect(x, y, 1.5, 1.5); hg.fillStyle = l ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.14)'; hg.fillRect(x, y, 1.5, 1.5); }
+  // 竖向滚筒道：极淡的宽条（漆厚薄不匀）
+  for (let i = 0; i < 10; i++) { const x = r2() * S, w = 20 + r2() * 40; g.fillStyle = `rgba(${r2() < 0.5 ? '255,250,235' : '120,110,85'},${0.015 + r2() * 0.02})`; g.fillRect(x, 0, w, S); }
+  speckle(g, S, S, 1200, 0.06, '90,80,60', 1);
+  grime(g, S, S, 0.05);
+  // 轻微污渍：几道很淡的水渍 + 两三块手摸 / 碰蹭的灰印
+  for (let i = 0; i < 8; i++) { const x = r2() * S, y0 = r2() * S * 0.7, L = 50 + r2() * 140, gr = g.createLinearGradient(0, y0, 0, y0 + L); gr.addColorStop(0, 'rgba(120,100,60,0)'); gr.addColorStop(0.25, `rgba(120,100,60,${0.03 + r2() * 0.05})`); gr.addColorStop(1, 'rgba(120,100,60,0)'); g.fillStyle = gr; g.fillRect(x, y0, 2 + r2() * 5, L); }
+  for (let i = 0; i < 3; i++) { const x = r2() * S, y = S * (0.55 + r2() * 0.4), r = 18 + r2() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(80,72,55,.06)'); gr.addColorStop(1, 'rgba(80,72,55,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
+  rndBurn(28152 - 4904);                                      // 旧版 wallTextures 用掉 28152 次 rnd，新版 4904 次
+  return { map: tex(c), normalMap: tex(normalFrom(hc, 1.6), [1, 1], false) };
+}
+export function wallTextures(lab = false) {
+  if (lab) return labWallTextures();   // 序章试验室专用版本（其他关卡沿用旧图，不受影响）
   const S = 512, c = canvas(S), g = c.getContext('2d'), hc = canvas(S), hg = hc.getContext('2d');
-  g.fillStyle = '#e4dfcf'; g.fillRect(0, 0, S, S);
-  hg.fillStyle = '#c0c0c0'; hg.fillRect(0, 0, S, S);
+  g.fillStyle = '#b6af9c'; g.fillRect(0, 0, S, S);                      // 砖缝灰浆（比砖面深，凹进去）
+  hg.fillStyle = '#8a8a8a'; hg.fillRect(0, 0, S, S);
   const bw = 128, bh = 64;                                    // 40×20 cm 砌块（一张图 = 1.6 m 宽 × 3.2 m 高 ÷ 2）
   for (let row = 0; row < S / bh; row++) for (let col = -1; col < S / bw + 1; col++) {
     const x = col * bw + (row % 2) * bw / 2, y = row * bh;
     const v = 222 + rnd() * 12;
-    g.fillStyle = `rgb(${v},${v - 5},${v - 20})`; g.fillRect(x + 3, y + 3, bw - 6, bh - 6);
-    hg.fillStyle = '#d8d8d8'; hg.fillRect(x + 3, y + 3, bw - 6, bh - 6);
+    g.fillStyle = `rgb(${v},${v - 5},${v - 20})`; g.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    g.fillStyle = 'rgba(80,70,50,.10)'; g.fillRect(x + 2, y + bh - 6, bw - 4, 4);          // 砖下沿积灰
+    hg.fillStyle = '#c6c6c6'; hg.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+    hg.fillStyle = '#dadada'; hg.fillRect(x + 5, y + 5, bw - 10, bh - 10);              // 砖面边缘倒圆
   }
   speckle(g, S, S, 3000, 0.1, '90,80,60');
   speckle(hg, S, S, 4000, 0.25, '255,255,255', 1.2);
   grime(g, S, S, 0.08);
+  // 水渍：从砖缝往下淌的黄褐色竖条
+  { const r2 = lrng(5521);
+    for (let i = 0; i < 16; i++) { const x = r2() * S, y0 = r2() * S * 0.7, L = 60 + r2() * 180, gr = g.createLinearGradient(0, y0, 0, y0 + L); gr.addColorStop(0, 'rgba(120,100,60,0)'); gr.addColorStop(0.25, `rgba(120,100,60,${0.06 + r2() * 0.08})`); gr.addColorStop(1, 'rgba(120,100,60,0)'); g.fillStyle = gr; g.fillRect(x, y0, 2 + r2() * 7, L); } }
   return { map: tex(c), normalMap: tex(normalFrom(hc, 3), [1, 1], false) };
 }
-export function wainscotTexture() {
-  const c = canvas(256, 64), g = c.getContext('2d');
-  g.fillStyle = '#7f9488'; g.fillRect(0, 0, 256, 64);
-  speckle(g, 256, 64, 600, 0.12, '20,30,25');
-  g.fillStyle = '#3c4a45'; g.fillRect(0, 0, 256, 4);                  // 腰线
-  grime(g, 256, 64, 0.12);
+function labWainscotTexture() {
+  const W = 256, Hh = 128, c = canvas(W, Hh), g = c.getContext('2d'), r2 = lrng(7331);
+  g.fillStyle = '#7f9488'; g.fillRect(0, 0, W, Hh);
+  // 墙裙也是刷了漆的砌块：淡淡的砖缝（32×16 cm，和上面奶白墙的砖缝对得上），高光漆比上半墙亮一点
+  g.fillStyle = 'rgba(25,35,30,.15)';
+  const rowH = Hh * 0.16 / 1.05, colW = W * 0.32 / 1.6;
+  for (let k = 0; k * rowH < Hh; k++) { const y = Hh - k * rowH; g.fillRect(0, y - 1, W, 1); for (let x = (k % 2) * colW / 2; x < W; x += colW) g.fillRect(x, y - rowH, 1, rowH); }
+  g.fillStyle = 'rgba(210,230,220,.06)';
+  for (let k = 0; k * rowH < Hh; k++) g.fillRect(0, Hh - k * rowH, W, 0.8);              // 灰缝下沿一丝反光
+  speckle(g, W, Hh, 600, 0.10, '20,30,25');
+  // 底部：积灰 + 一圈鞋蹭的黑印
+  { const gr = g.createLinearGradient(0, Hh, 0, Hh - 26); gr.addColorStop(0, 'rgba(40,42,30,.35)'); gr.addColorStop(1, 'rgba(40,42,30,0)'); g.fillStyle = gr; g.fillRect(0, Hh - 26, W, 26); }
+  g.lineCap = 'round';
+  for (let i = 0; i < 26; i++) { const x = r2() * W, y = Hh - 3 - r2() * 18, L = 3 + r2() * 14; g.strokeStyle = `rgba(15,15,12,${0.12 + r2() * 0.25})`; g.lineWidth = 0.8 + r2() * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + L, y + (r2() - 0.5) * 3); g.stroke(); }
+  // 腰线下面往下淌的水渍
+  for (let i = 0; i < 6; i++) { const x = r2() * W, L = 20 + r2() * 60, gr = g.createLinearGradient(0, 6, 0, 6 + L); gr.addColorStop(0, 'rgba(60,55,30,.18)'); gr.addColorStop(1, 'rgba(60,55,30,0)'); g.fillStyle = gr; g.fillRect(x, 6, 1.5 + r2() * 4, L); }
+  // 腰线 + 一道高光 + 压出来的阴影：墙裙和奶白墙之间的过渡
+  g.fillStyle = '#3c4a45'; g.fillRect(0, 0, W, 5);
+  g.fillStyle = 'rgba(220,235,225,.18)'; g.fillRect(0, 5, W, 1);
+  { const gr = g.createLinearGradient(0, 6, 0, 16); gr.addColorStop(0, 'rgba(10,15,12,.28)'); gr.addColorStop(1, 'rgba(10,15,12,0)'); g.fillStyle = gr; g.fillRect(0, 6, W, 10); }
+  grime(g, W, Hh, 0.12);
+  return tex(c);
+}
+export function wainscotTexture(lab = false) {
+  if (lab) return labWainscotTexture();   // 序章试验室专用版本（其他关卡沿用旧图，不受影响）
+  const W = 256, Hh = 128, c = canvas(W, Hh), g = c.getContext('2d'), r2 = lrng(7331);
+  g.fillStyle = '#7f9488'; g.fillRect(0, 0, W, Hh);
+  // 墙裙也是刷了漆的砌块：淡淡的砖缝（40×20 cm），和上面奶白墙的砖缝对得上
+  g.fillStyle = 'rgba(25,35,30,.22)';
+  const rowH = Hh * 0.2 / 1.05, colW = W * 0.4 / 1.6;
+  for (let k = 0; k * rowH < Hh; k++) { const y = Hh - k * rowH; g.fillRect(0, y - 1, W, 1.2); for (let x = (k % 2) * colW / 2; x < W; x += colW) g.fillRect(x, y - rowH, 1.2, rowH); }
+  speckle(g, W, Hh, 600, 0.12, '20,30,25');
+  // 底部：积灰 + 一圈鞋蹭的黑印
+  { const gr = g.createLinearGradient(0, Hh, 0, Hh - 26); gr.addColorStop(0, 'rgba(40,42,30,.35)'); gr.addColorStop(1, 'rgba(40,42,30,0)'); g.fillStyle = gr; g.fillRect(0, Hh - 26, W, 26); }
+  g.lineCap = 'round';
+  for (let i = 0; i < 26; i++) { const x = r2() * W, y = Hh - 3 - r2() * 18, L = 3 + r2() * 14; g.strokeStyle = `rgba(15,15,12,${0.12 + r2() * 0.25})`; g.lineWidth = 0.8 + r2() * 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + L, y + (r2() - 0.5) * 3); g.stroke(); }
+  // 腰线下面往下淌的水渍
+  for (let i = 0; i < 6; i++) { const x = r2() * W, L = 20 + r2() * 60, gr = g.createLinearGradient(0, 6, 0, 6 + L); gr.addColorStop(0, 'rgba(60,55,30,.18)'); gr.addColorStop(1, 'rgba(60,55,30,0)'); g.fillStyle = gr; g.fillRect(x, 6, 1.5 + r2() * 4, L); }
+  // 腰线 + 一道高光 + 压出来的阴影：墙裙和奶白墙之间的过渡
+  g.fillStyle = '#3c4a45'; g.fillRect(0, 0, W, 5);
+  g.fillStyle = 'rgba(220,235,225,.18)'; g.fillRect(0, 5, W, 1);
+  { const gr = g.createLinearGradient(0, 6, 0, 16); gr.addColorStop(0, 'rgba(10,15,12,.28)'); gr.addColorStop(1, 'rgba(10,15,12,0)'); g.fillStyle = gr; g.fillRect(0, 6, W, 10); }
+  grime(g, W, Hh, 0.12);
   return tex(c);
 }
 // 地：30 cm 灰绿 / 米灰两色油毡块，蜡面发亮，带鞋印擦痕
-export function floorTextures() {
+function labFloorTextures() {
   const S = 512, c = canvas(S), g = c.getContext('2d'), rc = canvas(S), rg = rc.getContext('2d');
   const n = 8, t = S / n;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const a = (x + y) % 2 === 0;
-    const v = a ? [178, 186, 170] : [150, 162, 150];
+    const v = a ? [146, 158, 143] : [134, 147, 134];                  // r2：压回深灰绿油毡，两色 Δ≈11（before Δ≈10，r1 Δ≈6 几乎看不出格子）
+    const j = (rnd() - 0.5) * 8;                                     // 仍只调一次 rnd：模块随机数序列不变
+    g.fillStyle = `rgb(${v[0] + j},${v[1] + j},${v[2] + j})`; g.fillRect(x * t, y * t, t, t);
+    // 油毡里的碎花纹
+    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(${a ? '120,125,110' : '205,210,195'},${0.22 * rnd()})`; g.fillRect(x * t + rnd() * t, y * t + rnd() * t, 2 + rnd() * 6, 1 + rnd() * 2); }
+  }
+  g.strokeStyle = 'rgba(48,54,46,.5)'; g.lineWidth = 1.4;
+  for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * t, 0); g.lineTo(i * t, S); g.stroke(); g.beginPath(); g.moveTo(0, i * t); g.lineTo(S, i * t); g.stroke(); }
+  // 擦痕
+  g.strokeStyle = 'rgba(40,40,35,.18)'; g.lineWidth = 2;
+  for (let i = 0; i < 30; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * TAU; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 30, y + Math.sin(a) * 30); g.stroke(); }
+  // 细划痕（亮 / 暗）+ 鞋跟黑印 + 走道磨亮的区域；划痕同时写进粗糙度
+  const r2 = lrng(2903), scr = [];
+  for (let i = 0; i < 160; i++) { const x = r2() * S, y = r2() * S, a = r2() * TAU, L = 6 + r2() * 46, bend = (r2() - 0.5) * 10; scr.push([x, y, x + Math.cos(a) * L, y + Math.sin(a) * L, x + Math.cos(a) * L / 2 - Math.sin(a) * bend, y + Math.sin(a) * L / 2 + Math.cos(a) * bend, r2() < 0.55]); }
+  for (const [x0, y0, x1, y1, cx, cy, light] of scr) { g.strokeStyle = light ? 'rgba(235,240,228,.13)' : 'rgba(35,38,30,.16)'; g.lineWidth = light ? 0.9 : 1.1; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); }
+  g.lineCap = 'round';
+  for (let i = 0; i < 28; i++) { const x = r2() * S, y = r2() * S, a = r2() * TAU, L = 3 + r2() * 9; g.strokeStyle = `rgba(12,12,10,${0.15 + r2() * 0.25})`; g.lineWidth = 1.5 + r2() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
+  for (let i = 0; i < 10; i++) { const x = r2() * S, y = r2() * S, r = 40 + r2() * 110, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(196,200,186,.10)'); gr.addColorStop(1, 'rgba(196,200,186,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
+  grime(g, S, S, 0.12);
+  // 粗糙度：蜡面整体光亮，接缝和脏处更糙
+  rg.fillStyle = '#4a4a4a'; rg.fillRect(0, 0, S, S);                   // 0.29：蜡面但不镜面，倒影不再一块亮一块黑
+  for (let i = 0; i < 20; i++) { const x = rnd() * S, y = rnd() * S, r = 30 + rnd() * 90; const gr = rg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(130,130,130,.35)'); gr.addColorStop(1, 'rgba(150,150,150,0)'); rg.fillStyle = gr; rg.fillRect(0, 0, S, S); }
+  rg.strokeStyle = '#a0a0a0'; rg.lineWidth = 3;
+  for (let i = 0; i <= n; i++) { rg.beginPath(); rg.moveTo(i * t, 0); rg.lineTo(i * t, S); rg.stroke(); rg.beginPath(); rg.moveTo(0, i * t); rg.lineTo(S, i * t); rg.stroke(); }
+  // 新打蜡的亮斑（更光滑 → 灯盘倒影更清楚），划痕处发乌
+  for (let i = 0; i < 14; i++) { const x = r2() * S, y = r2() * S, r = 30 + r2() * 80, gr = rg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(30,30,30,.32)'); gr.addColorStop(1, 'rgba(30,30,30,0)'); rg.fillStyle = gr; rg.fillRect(0, 0, S, S); }
+  rg.lineWidth = 1.2; rg.strokeStyle = 'rgba(150,150,150,.7)';
+  for (const [x0, y0, x1, y1, cx, cy] of scr) { rg.beginPath(); rg.moveTo(x0, y0); rg.quadraticCurveTo(cx, cy, x1, y1); rg.stroke(); }
+  return { map: tex(c), roughnessMap: tex(rc, [1, 1], false) };
+}
+export function floorTextures(lab = false) {
+  if (lab) return labFloorTextures();   // 序章试验室专用版本（其他关卡沿用旧图，不受影响）
+  const S = 512, c = canvas(S), g = c.getContext('2d'), rc = canvas(S), rg = rc.getContext('2d');
+  const n = 8, t = S / n;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const a = (x + y) % 2 === 0;
+    const v = a ? [170, 178, 163] : [158, 168, 155];                  // 两色差别收小，别像棋盘
     const j = (rnd() - 0.5) * 10;
     g.fillStyle = `rgb(${v[0] + j},${v[1] + j},${v[2] + j})`; g.fillRect(x * t, y * t, t, t);
     // 油毡里的碎花纹
-    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(${a ? '120,125,110' : '205,210,195'},${0.35 * rnd()})`; g.fillRect(x * t + rnd() * t, y * t + rnd() * t, 2 + rnd() * 6, 1 + rnd() * 2); }
+    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(${a ? '120,125,110' : '205,210,195'},${0.22 * rnd()})`; g.fillRect(x * t + rnd() * t, y * t + rnd() * t, 2 + rnd() * 6, 1 + rnd() * 2); }
   }
   g.strokeStyle = 'rgba(60,64,55,.55)'; g.lineWidth = 1.5;
   for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * t, 0); g.lineTo(i * t, S); g.stroke(); g.beginPath(); g.moveTo(0, i * t); g.lineTo(S, i * t); g.stroke(); }
   // 擦痕
   g.strokeStyle = 'rgba(40,40,35,.18)'; g.lineWidth = 2;
   for (let i = 0; i < 30; i++) { const x = rnd() * S, y = rnd() * S, a = rnd() * TAU; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 30, y + Math.sin(a) * 30); g.stroke(); }
+  // 细划痕（亮 / 暗）+ 鞋跟黑印 + 走道磨亮的区域；划痕同时写进粗糙度
+  const r2 = lrng(2903), scr = [];
+  for (let i = 0; i < 160; i++) { const x = r2() * S, y = r2() * S, a = r2() * TAU, L = 6 + r2() * 46, bend = (r2() - 0.5) * 10; scr.push([x, y, x + Math.cos(a) * L, y + Math.sin(a) * L, x + Math.cos(a) * L / 2 - Math.sin(a) * bend, y + Math.sin(a) * L / 2 + Math.cos(a) * bend, r2() < 0.55]); }
+  for (const [x0, y0, x1, y1, cx, cy, light] of scr) { g.strokeStyle = light ? 'rgba(235,240,228,.13)' : 'rgba(35,38,30,.16)'; g.lineWidth = light ? 0.9 : 1.1; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); }
+  g.lineCap = 'round';
+  for (let i = 0; i < 28; i++) { const x = r2() * S, y = r2() * S, a = r2() * TAU, L = 3 + r2() * 9; g.strokeStyle = `rgba(12,12,10,${0.15 + r2() * 0.25})`; g.lineWidth = 1.5 + r2() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
+  for (let i = 0; i < 10; i++) { const x = r2() * S, y = r2() * S, r = 40 + r2() * 110, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(196,200,186,.10)'); gr.addColorStop(1, 'rgba(196,200,186,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
   grime(g, S, S, 0.12);
   // 粗糙度：蜡面整体光亮，接缝和脏处更糙
-  rg.fillStyle = '#4a4a4a'; rg.fillRect(0, 0, S, S);
+  rg.fillStyle = '#383838'; rg.fillRect(0, 0, S, S);
   for (let i = 0; i < 20; i++) { const x = rnd() * S, y = rnd() * S, r = 30 + rnd() * 90; const gr = rg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(150,150,150,.6)'); gr.addColorStop(1, 'rgba(150,150,150,0)'); rg.fillStyle = gr; rg.fillRect(0, 0, S, S); }
   rg.strokeStyle = '#a0a0a0'; rg.lineWidth = 3;
   for (let i = 0; i <= n; i++) { rg.beginPath(); rg.moveTo(i * t, 0); rg.lineTo(i * t, S); rg.stroke(); rg.beginPath(); rg.moveTo(0, i * t); rg.lineTo(S, i * t); rg.stroke(); }
+  // 新打蜡的亮斑（更光滑 → 灯盘倒影更清楚），划痕处发乌
+  for (let i = 0; i < 14; i++) { const x = r2() * S, y = r2() * S, r = 30 + r2() * 80, gr = rg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(20,20,20,.55)'); gr.addColorStop(1, 'rgba(20,20,20,0)'); rg.fillStyle = gr; rg.fillRect(0, 0, S, S); }
+  rg.lineWidth = 1.2; rg.strokeStyle = 'rgba(150,150,150,.7)';
+  for (const [x0, y0, x1, y1, cx, cy] of scr) { rg.beginPath(); rg.moveTo(x0, y0); rg.quadraticCurveTo(cx, cy, x1, y1); rg.stroke(); }
   return { map: tex(c), roughnessMap: tex(rc, [1, 1], false) };
 }
+// 桌面富美家：米白底上极细的亚麻纹 + 浅灰碎点，边缘发暗、手肘常放的地方磨得发亮，几个杯底水印圈和铅笔印
+//   （以前和椅子共用一张外壳磨损图，灯下是一整块亮白）。自己的随机数，不动模块 rnd
+function formicaTexture() {
+  const S = 512, c = canvas(S), g = c.getContext('2d'), r2 = lrng(9157);
+  g.fillStyle = '#e8e4d7'; g.fillRect(0, 0, S, S);   // r3：斑点 / 云斑 / 暗角大幅收敛 → 干净米白台面 + 细纹（r2 太脏像石材）
+  for (let y = 0; y < S; y += 2) { g.fillStyle = `rgba(120,112,95,${0.018 + r2() * 0.015})`; g.fillRect(0, y, S, 1); }   // r2：亚麻纹加深（远看 mip 后也留得下一点）
+  for (let x = 0; x < S; x += 3) { g.fillStyle = `rgba(120,112,95,${0.012 + r2() * 0.012})`; g.fillRect(x, 0, 1, S); }
+  for (let i = 0; i < 1400; i++) { const l = r2() < 0.35; g.fillStyle = l ? 'rgba(255,255,250,.10)' : `rgba(95,92,82,${0.03 + r2() * 0.04})`; g.fillRect(r2() * S, r2() * S, 1 + r2() * 0.8, 1 + r2() * 0.8); }
+  for (let i = 0; i < 24; i++) { const x = r2() * S, y = r2() * S, r = 20 + r2() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r), dk = r2() < 0.6; gr.addColorStop(0, dk ? `rgba(110,100,80,${0.012 + r2() * 0.012})` : 'rgba(255,252,242,.025)'); gr.addColorStop(1, 'rgba(110,100,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }   // 低频云斑：中距离也看得出是塑料贴面不是白板
+  { const gr = g.createRadialGradient(S / 2, S / 2, S * 0.2, S / 2, S / 2, S * 0.72); gr.addColorStop(0, 'rgba(90,80,60,0)'); gr.addColorStop(1, 'rgba(90,80,60,.06)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
+  for (let i = 0; i < 3; i++) { const x = S * (0.2 + r2() * 0.6), y = S * (0.25 + r2() * 0.5), r = 14 + r2() * 4; g.strokeStyle = `rgba(110,98,75,${0.04 + r2() * 0.03})`; g.lineWidth = 1.2; g.beginPath(); g.arc(x, y, r, r2() * TAU, r2() * TAU + TAU * 0.8); g.stroke(); }
+  g.lineCap = 'round';
+  for (let i = 0; i < 40; i++) { const x = r2() * S, y = r2() * S, a = r2() * TAU, L = 6 + r2() * 30; g.strokeStyle = r2() < 0.5 ? 'rgba(70,70,75,.05)' : 'rgba(255,255,250,.10)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); }
+  return tex(c);
+}
 export function ceilingTexture() {
-  const S = 256, c = canvas(S), g = c.getContext('2d');
-  g.fillStyle = '#d9d6cc'; g.fillRect(0, 0, S, S);
-  speckle(g, S, S, 2500, 0.35, '110,105,95', 1);                      // 吸音板的虫蛀小孔
-  g.fillStyle = '#9a978e'; g.fillRect(0, 0, S, 5); g.fillRect(0, 0, 5, S); // T 型龙骨
+  // 一张图 = 4×4 块 60 cm 吸音板（2.4 m）：每块色调略有差别，T 型龙骨两侧有压出来的细影，
+  //   其中两块有黄褐色的水渍圈、一块整体发黄（旧板），不再每 60 cm 重复一模一样的图案
+  const N = 4, T = 256, S = N * T, c = canvas(S), g = c.getContext('2d'), r2 = lrng(6619);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const v = 214 + (r2() - 0.5) * 8, yel = (i === 2 && j === 1) ? 10 : 0;
+    g.fillStyle = `rgb(${v | 0},${(v - 3 - yel * 0.3) | 0},${(v - 10 - yel) | 0})`; g.fillRect(i * T, j * T, T, T);
+  }
+  for (let k = 0; k < 30000; k++) { g.fillStyle = `rgba(110,105,95,${0.35 * r2()})`; g.fillRect(r2() * S, r2() * S, 1 + r2() * 1.2, 1 + r2() * 1.2); }   // 虫蛀小孔
+  for (const [i, j, rr] of [[1, 2, 70], [3, 0, 46]]) {          // 水渍圈：深色外沿 + 浅褐内部
+    const x = i * T + T * (0.35 + r2() * 0.3), y = j * T + T * (0.35 + r2() * 0.3), gr = g.createRadialGradient(x, y, rr * 0.2, x, y, rr);
+    gr.addColorStop(0, 'rgba(150,120,70,.10)'); gr.addColorStop(0.82, 'rgba(150,120,70,.16)'); gr.addColorStop(0.92, 'rgba(110,80,40,.28)'); gr.addColorStop(1, 'rgba(110,80,40,0)');
+    g.fillStyle = gr; g.fillRect(i * T, j * T, T, T);
+  }
+  for (let i = 0; i <= N; i++) {                                // T 型龙骨（两侧各 2.5 px，接缝跨图连续）+ 板边细影
+    g.fillStyle = '#9a978e'; g.fillRect(i * T - 2.5, 0, 5, S); g.fillRect(0, i * T - 2.5, S, 5);
+    g.fillStyle = 'rgba(40,38,30,.10)'; g.fillRect(i * T + 2.5, 0, 3, S); g.fillRect(0, i * T + 2.5, S, 3);
+  }
   grime(g, S, S, 0.06);
+  rndBurn(10104 - 104);                                       // 旧版 ceilingTexture 用掉 10104 次 rnd，新版 104 次
   return tex(c);
 }
 export function concreteTextures(base = [128, 126, 120]) {
@@ -225,6 +378,55 @@ export function clockTexture(hh, mm) {
   hand((hh % 12 + mm / 60) / 12 * TAU, r * 0.5, 9, '#1a1a1a');
   hand(mm / 60 * TAU, r * 0.75, 6, '#1a1a1a');
   hand(0.3 * TAU, r * 0.8, 2, '#b02020');
+  return tex(c);
+}
+// ---- 序章专用的高清挂钟 / 标牌（其他关卡仍用上面的 clockTexture / signTexture）
+export function clockTextureHD(hh, mm, ss = 12) {
+  const S = 512, c = canvas(S), g = c.getContext('2d'), r = S / 2;
+  { const gr = g.createRadialGradient(r, r * 0.9, r * 0.1, r, r, r); gr.addColorStop(0, '#f6f3e9'); gr.addColorStop(1, '#e3dfd2'); g.fillStyle = gr; g.beginPath(); g.arc(r, r, r - 2, 0, TAU); g.fill(); }
+  g.strokeStyle = '#1b1b1b'; g.lineCap = 'butt';
+  for (let i = 0; i < 60; i++) { const a = i / 60 * TAU, big = !(i % 5), L = big ? 30 : 12; g.lineWidth = big ? 9 : 3;
+    g.beginPath(); g.moveTo(r + Math.sin(a) * (r - 18), r - Math.cos(a) * (r - 18)); g.lineTo(r + Math.sin(a) * (r - 18 - L), r - Math.cos(a) * (r - 18 - L)); g.stroke(); }
+  g.fillStyle = '#1b1b1b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '600 50px "Helvetica Neue", Helvetica, Arial, sans-serif';
+  for (let i = 1; i <= 12; i++) { const a = i / 12 * TAU; g.fillText(String(i), r + Math.sin(a) * (r - 88), r - Math.cos(a) * (r - 88) + 2); }
+  g.font = '600 15px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.fillText('STANDARD ELECTRIC TIME', r, r - 82);
+  g.font = '500 13px "Helvetica Neue", Helvetica, Arial, sans-serif'; g.fillText('U.S. GOVERNMENT', r, r + 96);
+  // 指针：锥形（不是一根粗线），先画一层软投影，指针像浮在表盘上
+  const hand = (a, L, w0, w1, tail, col, sh) => { g.save(); g.translate(r + (sh ? 4 : 0), r + (sh ? 6 : 0)); g.rotate(a); g.fillStyle = col; g.beginPath(); g.moveTo(-w0, tail); g.lineTo(-w1, -L); g.lineTo(0, -L - w1 * 2); g.lineTo(w1, -L); g.lineTo(w0, tail); g.closePath(); g.fill(); g.restore(); };
+  const ah = (hh % 12 + mm / 60) / 12 * TAU, am = (mm + ss / 60) / 60 * TAU, as = ss / 60 * TAU;
+  g.filter = 'blur(3px)'; hand(ah, r * 0.5, 9, 6, 28, 'rgba(0,0,0,.28)', 1); hand(am, r * 0.74, 7, 4, 30, 'rgba(0,0,0,.28)', 1); g.filter = 'none';
+  hand(ah, r * 0.5, 9, 6, 28, '#151515'); hand(am, r * 0.74, 7, 4, 30, '#151515');
+  g.save(); g.translate(r, r); g.rotate(as); g.fillStyle = '#b3201b'; g.fillRect(-1.6, -r * 0.8, 3.2, r * 0.8 + 50); g.beginPath(); g.arc(0, 38, 9, 0, TAU); g.fill(); g.restore();
+  g.fillStyle = '#222'; g.beginPath(); g.arc(r, r, 11, 0, TAU); g.fill(); g.fillStyle = '#b3201b'; g.beginPath(); g.arc(r, r, 5, 0, TAU); g.fill();
+  // 表框压在表盘外沿的一圈内阴影（顶上重）
+  { const gr = g.createRadialGradient(r, r + 14, r * 0.82, r, r, r); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.30)'); g.fillStyle = gr; g.beginPath(); g.arc(r, r, r - 2, 0, TAU); g.fill(); }
+  grime(g, S, S, 0.05, lrng(8822));
+  return tex(c);
+}
+// 刻字塑料铭牌：上亮下暗的微渐变、内沿一圈细线、字是压进去的（下沿一像素亮边）、四角螺丝、边缘磨损
+export function plaqueTexture(lines, { w = 512, h = 128, bg = '#ebe7da', fg = '#1e2a3a', border = '#1e2a3a', font = 'bold 54px Arial', glow = false, bw = 0.025, ba = 0.85, frame = 0 } = {}) {
+  const c = canvas(w, h), g = c.getContext('2d'), R = lrng(w * 7 + h * 13 + lines.length);
+  const fam = f => f.replace(/"?Arial Narrow"?,\s*/, '').replace(/Arial(, sans-serif)?/, '"DIN Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(1, 'rgba(0,0,0,.10)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+  if (frame) { const f = h * frame;   // r3：完整金属牌框（连续实线；原内缩深色细框 + 边缘污点远看断成虚线）
+    g.lineWidth = f; g.strokeStyle = '#8e908b'; g.strokeRect(f / 2, f / 2, w - f, h - f);
+    g.lineWidth = Math.max(2, h * 0.012); g.strokeStyle = 'rgba(255,255,255,.45)'; g.strokeRect(1.5, 1.5, w - 3, h - 3);
+    g.strokeStyle = 'rgba(25,25,22,.55)'; g.strokeRect(f, f, w - 2 * f, h - 2 * f); }
+  if (border && !frame) { g.strokeStyle = border; g.globalAlpha = ba; g.lineWidth = Math.max(2, h * bw); const k = h * 0.09; g.strokeRect(k, k, w - 2 * k, h - 2 * k); g.globalAlpha = 1; }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if ('letterSpacing' in g) g.letterSpacing = Math.round(h * 0.03) + 'px';
+  lines.forEach((ln, i) => { const y = h * (i + 0.5) / lines.length + (ln.dy || 0); g.font = fam(ln.font || font);
+    const k = Math.min(1, w * 0.86 / Math.max(1, g.measureText(ln.text).width));   // 太长就横向压窄（不溢出铭牌）
+    g.save(); g.translate(w / 2, y); g.scale(k, 1);
+    if (glow) { g.shadowColor = fg; g.shadowBlur = 14; g.fillStyle = fg; g.fillText(ln.text, 0, 0); }
+    else { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillText(ln.text, 0, 1.5); g.fillStyle = fg; g.fillText(ln.text, 0, 0); }
+    g.restore(); });
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  for (const [x, y] of [[h * 0.2, h * 0.2], [w - h * 0.2, h * 0.2], [h * 0.2, h * 0.8], [w - h * 0.2, h * 0.8]]) { if (border === null) break; const rr = h * 0.045; g.fillStyle = '#8d8f8c'; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); g.strokeStyle = '#3a3b3a'; g.lineWidth = Math.max(1, rr * 0.3); g.beginPath(); g.moveTo(x - rr, y); g.lineTo(x + rr, y); g.stroke(); }
+  if (!frame) for (let i = 0; i < 60; i++) { const e = R() * 4 | 0, u = R(), v = R() * 4; const [x, y] = e === 0 ? [u * w, v] : e === 1 ? [u * w, h - v] : e === 2 ? [v, u * h] : [w - v, u * h]; g.fillStyle = `rgba(70,62,48,${0.15 + R() * 0.25})`; g.fillRect(x, y, 1 + R() * 3, 1 + R() * 2); }
+  grime(g, w, h, 0.06, R);
+  rndBurn(104);                                               // 旧版 signTexture 里 grime 用掉 26×4 次模块 rnd；铭牌改用私有 R 后要补上，否则后面布草堆尺寸漂移 → 光照贴图哈希变
   return tex(c);
 }
 // CRT 屏幕：绿色荧光、扫描线；内容每帧重画（脑电波形 / 读数）
@@ -288,21 +490,102 @@ export function roundedBox(w, h, d, r, seg = 2) {
   _rbCache.set(key, g);
   return g;
 }
+// 接触阴影：贴地（或贴桌面）的一片软黑斑，补阴影贴图分辨率不够、桌椅柜子像飘着的问题
+let _blobTex = null;
+const _blobMats = new Map();
+function blobTexture() {
+  if (_blobTex) return _blobTex;
+  const N = 128, c = canvas(N), g = c.getContext('2d'), img = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, d = Math.pow(u ** 4 + v ** 4, 0.25);
+    const a = 1 - Math.min(1, Math.max(0, (d - 0.3) / 0.7)), i = (y * N + x) * 4;
+    img.data[i + 3] = 255 * a * a * (3 - 2 * a);
+  }
+  g.putImageData(img, 0, 0);
+  return (_blobTex = new THREE.CanvasTexture(c));
+}
+export function blobMaterial(opacity = 0.5) {
+  const key = opacity.toFixed(2);
+  if (!_blobMats.has(key)) _blobMats.set(key, new THREE.MeshBasicMaterial({ color: 0x000000, map: blobTexture(), transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  return _blobMats.get(key);
+}
+export function contactBlob(parent, w, d, x = 0, y = 0.003, z = 0, opacity = 0.5) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), blobMaterial(opacity));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1;
+  m.castShadow = false; m.receiveShadow = false; m.userData.dyn = true; m.userData.blob = true;
+  parent.add(m); return m;
+}
+// 墙面环境光遮蔽：贴地 / 贴天花 / 阴角变暗（阴角坐标在 buildPrologueSet 末尾从墙段算出来）
+const AO_N = 40;
+export function roomAO(mat, stage, H = 3) {
+  if (!stage.aoC) stage.aoC = { value: Array.from({ length: AO_N }, () => new THREE.Vector2(1e4, 1e4)) };
+  const uC = stage.aoC, uH = { value: H };
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uAOC = uC; sh.uniforms.uAOH = uH;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAOP;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvAOP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAOP; uniform vec2 uAOC[${AO_N}]; uniform float uAOH;`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        { float dC = 1e4; for (int i = 0; i < ${AO_N}; i++) dC = min(dC, distance(vAOP.xz, uAOC[i]));
+          float ao = mix(0.5, 1., smoothstep(0.0, 0.55, vAOP.y)) * mix(0.62, 1., smoothstep(0.0, 0.4, uAOH - vAOP.y)) * mix(0.5, 1., smoothstep(0.05, 0.85, dC));
+          reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao; reflectedLight.directDiffuse *= mix(1., ao, 0.55); }`);
+  };
+  mat.customProgramCacheKey = () => 'roomAO2';
+  return mat;
+}
+// 灯盘的抛物面格栅：4×8 小格，合成一个几何体（每个灯盘只多一个 mesh）
+let _louvG = null;
+function louverGeometry() {
+  if (_louvG) return _louvG;
+  const parts = [];
+  for (const x of [-0.14, 0, 0.14]) parts.push(new THREE.BoxGeometry(0.006, 0.036, 1.16).translate(x, 0, 0));
+  for (let i = 1; i < 8; i++) parts.push(new THREE.BoxGeometry(0.56, 0.036, 0.006).translate(0, 0, -0.58 + i * 0.145));
+  const P = [], Nn = [], U = [];
+  for (const p of parts) { const q = p.toNonIndexed(); P.push(...q.attributes.position.array); Nn.push(...q.attributes.normal.array); U.push(...q.attributes.uv.array); }
+  _louvG = new THREE.BufferGeometry();
+  _louvG.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  _louvG.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
+  _louvG.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  return _louvG;
+}
+// 灯盘发光面：每一格中间亮、往格栅边上衰减，灯管两头稍暗（不再是一整块过曝的白）
+function trofferLensTexture() {
+  const W = 64, Hh = 128, c = canvas(W, Hh), g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, Hh);
+  const cw = W / 4, ch = Hh / 8;
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) {
+    const cx = (i + 0.5) * cw, cy = (j + 0.5) * ch, gr = g.createRadialGradient(cx, cy, 0, cx, cy, ch * 0.62);
+    const e = 0.56 + 0.14 * Math.sin((j + 0.5) / 8 * Math.PI);          // r3：峰值 0.84→0.70（线性 0.674→0.448；运行时 emissive≈3.23 → 灯心约 2.18→1.45），prologue.js 每帧覆盖 emissiveIntensity，只能在贴图压          // 峰值 1.0→0.84，格子边缘 0.45→0.28：不再一整块过曝
+    gr.addColorStop(0, `rgba(255,255,255,${e})`); gr.addColorStop(0.5, `rgba(200,200,200,${e * 0.5})`); gr.addColorStop(1, `rgba(90,90,90,${e * 0.22})`);
+    g.fillStyle = gr; g.fillRect(i * cw + 2, j * ch + 2, cw - 4, ch - 4);   // r3：格缝 2→4 px，格栅对比更清楚
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 // 观察玻璃（单向镜那种）：平面反射渲染到 1/3 分辨率的贴图，按菲涅尔和玻璃后面的暗度混合
 export function makeReflectiveGlass(renderer, w, h) {
   const size = new THREE.Vector2(); renderer.getDrawingBufferSize(size);
   const rt = new THREE.WebGLRenderTarget(Math.max(256, (size.x / 3) | 0), Math.max(144, (size.y / 3) | 0), { type: THREE.HalfFloatType });
   const textureMatrix = new THREE.Matrix4();
   const mat = new THREE.ShaderMaterial({
-    uniforms: { tRefl: { value: rt.texture }, textureMatrix: { value: textureMatrix }, uK: { value: 0.46 } },
+    uniforms: { tRefl: { value: rt.texture }, textureMatrix: { value: textureMatrix }, uK: { value: 0.30 } },   // 0.46→0.30：倒影淡一点，后面控制室看得清
     vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; varying vec3 vN; void main(){ vUv = textureMatrix * vec4(position,1.); vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*w; }',
     fragmentShader: `uniform sampler2D tRefl; uniform float uK; varying vec4 vUv; varying vec3 vW; varying vec3 vN;
       void main(){ vec3 v = normalize(cameraPosition - vW); float f = 0.06 + 0.94 * pow(1. - abs(dot(v, vN)), 5.);
         vec3 r = texture2D(tRefl, vUv.xy / vUv.w).rgb;
-        float smudge = 0.85 + 0.15 * sin(vW.x * 23. + sin(vW.y * 7.) * 2.) * sin(vW.y * 3.1 + vW.x * 1.3);
-        float k = (uK + f * 0.6) * smudge;
-        gl_FragColor = vec4(r * k + vec3(0.002, 0.003, 0.003), clamp(0.2 + f * 0.6 + uK * 0.5, 0., 0.9)); }`,
+        // 擦干净的玻璃：去掉以前的污痕调制（smudge）和整片灰雾
+        float lum = dot(r, vec3(0.299, 0.587, 0.114));
+        // 倒影里的亮处（灯盘、红光、白大褂）再抬一档 = 玻璃上看得见的高光
+        vec3 hi = r * smoothstep(0.22, 0.9, lum) * 0.6;
+        // 斜射高光带：一宽一窄两道干净的亮带（窄、边缘利落，不是雾状拖痕），倒影再暗也认得出这是玻璃
+        float s = vW.x * 0.85 + vW.y * 1.35;
+        float streak = 0.32 * pow(max(0., sin(s * 1.3 + 0.6)), 60.) + 0.16 * pow(max(0., sin(s * 1.3 + 0.95)), 220.);
+        float k = uK + f * 0.7;
+        vec3 col = r * k * (1. + streak * 1.2) + hi + vec3(0.05, 0.055, 0.058) * streak;
+        // 预乘输出：倒影直接叠加；a 只决定后面控制室被压暗多少（0.06 起：正看几乎透明）
+        float a = clamp(0.06 + f * 0.45 + uK * 0.12 + streak * 0.05, 0., 0.75);
+        gl_FragColor = vec4(col, a); }`,
     transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
   const plane = new THREE.Plane(), normal = new THREE.Vector3(), wpos = new THREE.Vector3(), cpos = new THREE.Vector3();
@@ -365,6 +648,7 @@ export class Stage {
   // 墙：按长度给贴图 repeat（一张图 = 1.6 m × 1.6 m）
   wall(x0, z0, x1, z1, h = 3, opts = {}) {
     const len = Math.hypot(x1 - x0, z1 - z0), t = opts.t || 0.2;
+    if (!opts.y0 && !opts.mat) (this.wallSegs || (this.wallSegs = [])).push([x0, z0, x1, z1]);   // 给墙角 AO 用
     const g = new THREE.BoxGeometry(len, h, t);
     const uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len / 1.6, uv.getY(i) * h / 1.6);
@@ -382,6 +666,14 @@ export class Stage {
       wm.position.set(m.position.x, 0.525, m.position.z); wm.rotation.y = m.rotation.y;
       wm.receiveShadow = true;
       this.scene.add(wm);
+      // 踢脚线（深色橡胶）+ 腰线压条：凸出墙面一点，接缝处有实在的明暗
+      const strip = (hh, yy, dt, mat) => { const b = new THREE.Mesh(new THREE.BoxGeometry(len, hh, t + dt), mat); b.position.set(m.position.x, yy, m.position.z); b.rotation.y = m.rotation.y; b.receiveShadow = true; b.userData.prop = true; this.scene.add(b); return b; };   // prop：不进光照贴图图集（加进去会让图集重排、旧 lightmap 哈希对不上），吃实时灯
+      strip(0.1, 0.05, 0.05, this.mats.baseboard || this.mats.black);
+      strip(0.035, 1.05, 0.045, this.mats.rail || this.mats.darkSteel);
+      if (this.labTrim) {   // 序章专用（其他关卡不开）：腰线顶上一道更宽的浅色压条接住顶光 + 踢脚线顶唇，墙裙到白墙有层次地过渡
+        strip(0.01, 1.0725, 0.06, this.mats.railCap || this.mats.rail);
+        strip(0.008, 0.104, 0.056, this.mats.baseCap || this.mats.baseboard);
+      }
     }
     if (opts.solid !== false) {
       const minX = Math.min(x0, x1), maxX = Math.max(x0, x1), minZ = Math.min(z0, z1), maxZ = Math.max(z0, z1);
@@ -404,11 +696,20 @@ export class Stage {
     g.position.set(x, y, z); g.rotation.y = rot;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 1.22), this.mats.metalLight);
     g.add(frame);
-    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.16), opts.flicker ? (opts.mat || this.mats.tube).clone() : (opts.mat || this.mats.tube));
+    // A线：原来只有闪烁那盏 clone，其余共用 M.tube；prologue.js 每帧逐灯写 emissiveIntensity，共用材质互相覆盖（power 差异失效、最后一盏定全场）→ 一律 clone
+    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 1.16), (opts.mat || this.mats.tube).clone());
     lens.rotation.x = Math.PI / 2; lens.position.y = -0.027;
     g.add(lens);
+    // 抛物面格栅：挡掉一部分直射，斜着看不刺眼
+    const louv = new THREE.Mesh(louverGeometry(), this.mats.louver || this.mats.metalLight); louv.position.y = -0.046; louv.userData.prop = true; g.add(louv);   // 同上：格栅不进图集
+    // 序章专用：灯盘周围天花上一圈很淡的光晕（灯盘 → 格栅 → 天花被照亮的三层亮度），闪烁的那盏不加
+    if (this.labTrim && !opts.flicker) {
+      if (!Stage._haloTex) { const c = canvas(128), q = c.getContext('2d'); const gr = q.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); Stage._haloTex = new THREE.CanvasTexture(c); }
+      const hm = new THREE.MeshBasicMaterial({ map: Stage._haloTex, color: opts.color || 0xe3efe6, transparent: true, opacity: 0.045 * Math.min(1, opts.power ?? 1), blending: THREE.AdditiveBlending, depthWrite: false });   // A线：天花灯过曝，光晕系数 0.07→0.045
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.1), hm); halo.rotation.x = Math.PI / 2; halo.position.y = 0.0185; halo.renderOrder = 1; halo.userData.prop = true; g.add(halo);
+    }
     this.scene.add(g);
-    const f = { pos: new THREE.Vector3(x, y - 0.3, z), color: opts.color || 0xe3efe6, power: opts.power ?? 1, lens, flicker: !!opts.flicker, zone: opts.zone || '' };
+    const f = { pos: new THREE.Vector3(x, y - 0.45, z), color: opts.color || 0xe3efe6, power: opts.power ?? 1, lens, flicker: !!opts.flicker, zone: opts.zone || '' };
     this.fixtures.push(f);
     return f;
   }
@@ -443,17 +744,19 @@ export function buildPrologueSet(renderer, onProgress) {
   S.envIn = envTex; S.envOut = nightEnv;
 
   // ---- materials
-  const wt = wallTextures(), ft = floorTextures(), ct = concreteTextures(), ct2 = concreteTextures([150, 148, 140]);
+  const wt = wallTextures(true), ft = floorTextures(true), ct = concreteTextures(), ct2 = concreteTextures([150, 148, 140]);
   const M = S.mats;
-  M.wall = new THREE.MeshStandardMaterial({ map: wt.map, normalMap: wt.normalMap, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.82 });
-  M.wainscot = new THREE.MeshStandardMaterial({ map: wainscotTexture(), roughness: 0.55 });
+  M.wall = new THREE.MeshStandardMaterial({ map: wt.map, normalMap: wt.normalMap, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.74 });   // 蛋壳光乳胶漆
+  M.wainscot = new THREE.MeshStandardMaterial({ map: wainscotTexture(true), roughness: 0.55 });
   ft.map.repeat.set(1 / 2.4, 1 / 2.4); ft.roughnessMap.repeat.copy(ft.map.repeat);
-  M.floor = new THREE.MeshStandardMaterial({ map: ft.map, roughnessMap: ft.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 1.6 });
-  const ceil = ceilingTexture(); ceil.repeat.set(1 / 0.6, 1 / 0.6);
+  M.floor = new THREE.MeshStandardMaterial({ map: ft.map, roughnessMap: ft.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 1.5 });   // r2：1.25→1.5，蜡面划痕 / 灯盘倒影回来一点
+  const ceil = ceilingTexture(); ceil.repeat.set(1 / 2.4, 1 / 2.4);   // 一张图 4×4 块板
   M.ceiling = new THREE.MeshStandardMaterial({ map: ceil, roughness: 0.95 });
-  M.tube = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xe8f2e4, emissiveIntensity: 3.2, roughness: 0.4 });
-  M.tubeDim = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xe8f2e4, emissiveIntensity: 1.2 });
+  const tubeTex = trofferLensTexture();
+  M.tube = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xe8f2e4, emissiveMap: tubeTex, emissiveIntensity: 2.1, roughness: 0.4 });
+  M.tubeDim = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xe8f2e4, emissiveMap: tubeTex, emissiveIntensity: 1.0 });
   M.metalLight = new THREE.MeshStandardMaterial({ color: 0xcfd2cc, roughness: 0.45, metalness: 0.6 });
+  M.louver = new THREE.MeshStandardMaterial({ color: 0x9a9e98, roughness: 0.5, metalness: 0.55 });   // r3：格栅比灯框暗一档，和发光格子拉开对比（prop，不进图集）
   M.steel = new THREE.MeshStandardMaterial({ color: 0x8d9290, roughness: 0.32, metalness: 0.85 });
   M.darkSteel = new THREE.MeshStandardMaterial({ color: 0x3d4140, roughness: 0.4, metalness: 0.8 });
   M.door = new THREE.MeshStandardMaterial({ color: 0x7d8f86, roughness: 0.42, metalness: 0.55 });
@@ -469,6 +772,14 @@ export function buildPrologueSet(renderer, onProgress) {
   M.linen = new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 0.95 });
   M.canvasCart = new THREE.MeshStandardMaterial({ color: 0x9fa59a, roughness: 0.92, side: THREE.DoubleSide });
   M.rubber = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 });
+  M.baseboard = new THREE.MeshStandardMaterial({ color: 0x23272a, roughness: 0.55 });
+  M.rail = new THREE.MeshStandardMaterial({ color: 0x3c4a45, roughness: 0.45 });
+  M.railCap = new THREE.MeshStandardMaterial({ color: 0x6e8279, roughness: 0.4 });
+  M.baseCap = new THREE.MeshStandardMaterial({ color: 0x2e3336, roughness: 0.45 });
+  S.labTrim = true;
+  { const wr = wearTextures(); for (const m of [M.plastic, M.formica]) { m.map = wr.map; m.roughnessMap = wr.rough; } }
+  M.formica.map = formicaTexture(); M.formica.color.setHex(0xd4d0c2); M.formica.roughness = 0.34;   // 桌面压暗一档 + 自己的纹理（粗糙度图仍用磨损图）
+  roomAO(M.wall, S, 3); roomAO(M.wainscot, S, 3);
 
   // =====================================================================
   //  室内
@@ -498,6 +809,15 @@ export function buildPrologueSet(renderer, onProgress) {
   S.solids.push([-2.1, -2.6, 2.1, -2.4]);
   // 窗框
   for (const [w, h, x, y] of [[4.3, 0.07, 0, 0.95], [4.3, 0.07, 0, 2.25], [0.07, 1.35, -2.12, 1.6], [0.07, 1.35, 2.12, 1.6], [0.05, 1.3, 0, 1.6]]) S.box(w, h, 0.14, M.darkSteel, x, y, -2.5, { cast: false });
+  // 玻璃密封胶条（黑橡胶，嵌在窗框内沿、玻璃靠试验室一侧）+ 窗台压板：全部是小道具，不进光照贴图图集
+  { const pb = (w, h, d, mat, x, y, z) => { const m = S.box(w, h, d, mat, x, y, z, { cast: false, bevel: 0 }); m.userData.prop = true; return m; };
+    for (const [x0, x1] of [[-2.085, -0.025], [0.025, 2.085]]) {
+      const cx = (x0 + x1) / 2, w = x1 - x0;
+      pb(w, 0.012, 0.02, M.rubber, cx, 0.991, -2.49); pb(w, 0.012, 0.02, M.rubber, cx, 2.209, -2.49);
+      pb(0.012, 1.218, 0.02, M.rubber, x0 + 0.006, 1.6, -2.49); pb(0.012, 1.218, 0.02, M.rubber, x1 - 0.006, 1.6, -2.49);
+    }
+    pb(4.3, 0.025, 0.1, M.darkSteel, 0, 0.9625, -2.38);
+  }
   // 玻璃下沿的红色反光带（00C 里扫过去一下，平时看不见）
   const redSweepMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const redSweep = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.16), redSweepMat);
@@ -513,13 +833,35 @@ export function buildPrologueSet(renderer, onProgress) {
 
   // 桌子（白色富美家台面，钢腿）：滑槽沿 x，白线在 x = 0.1，挡块在 x = 0.46
   const table = new THREE.Group(); table.position.set(0, 0, 0.15); scene.add(table);
-  S.box(1.7, 0.04, 0.95, M.formica, 0, 0.74, 0, { parent: table });
-  S.box(1.7, 0.06, 0.95, M.darkSteel, 0, 0.7, 0, { parent: table, cast: false });
+  S.box(1.7, 0.04, 0.95, M.formica, 0, 0.74, 0, { parent: table });   // 烘焙面：倒角保持默认，改了会让光照贴图图集重排（哈希失配）
+  M.tableApron = M.tableApron || new THREE.MeshStandardMaterial({ color: 0x5f6461, roughness: 0.45, metalness: 0.5 });   // r2：裙板从深钢 0x3d4140 提亮（只换材质，几何 / 图集不变）
+  S.box(1.7, 0.06, 0.95, M.tableApron, 0, 0.7, 0, { parent: table, cast: false });
   for (const [x, z] of [[-0.8, -0.42], [0.8, -0.42], [-0.8, 0.42], [0.8, 0.42]]) S.box(0.04, 0.7, 0.04, M.steel, x, 0.35, z, { parent: table });
   S.solids.push([-0.85, -0.33, 0.85, 0.63]);
+  contactBlob(table, 1.95, 1.2, 0, 0.003, 0, 0.42);
+  // 桌面铝封边（T 型包边，一圈高光把台面和钢裙板分开）+ 两侧 / 后侧横撑 + 调平脚：小道具，不动上面的烘焙面
+  { M.edgeBand = M.edgeBand || new THREE.MeshStandardMaterial({ color: 0xbfc2bc, roughness: 0.36, metalness: 0.35 });   // r2：metalness 0.8 反射暗环境 = 黑框 → 0.35，铝灰
+    const pb = (w, h, d, mat, x, y, z) => { const m = S.box(w, h, d, mat, x, y, z, { parent: table, cast: false, bevel: 0 }); m.userData.prop = true; return m; };
+    for (const z of [-0.477, 0.477]) pb(1.708, 0.044, 0.004, M.edgeBand, 0, 0.74, z);   // r2：封边厚 9 mm → 4 mm
+    for (const x of [-0.852, 0.852]) pb(0.004, 0.044, 0.95, M.edgeBand, x, 0.74, 0);
+    for (const x of [-0.8, 0.8]) pb(0.025, 0.025, 0.8, M.steel, x, 0.13, 0);              // 侧横撑
+    pb(1.56, 0.025, 0.025, M.steel, 0, 0.13, -0.42);                                     // 后横撑（前面留给坐的人放腿）
+    for (const [x, z] of [[-0.8, -0.42], [0.8, -0.42], [-0.8, 0.42], [0.8, 0.42]]) pb(0.05, 0.012, 0.05, M.rubber, x, 0.006, z);   // 调平脚
+  }
   // 滑槽：两条钢轨
   for (const z of [-0.07, 0.07]) S.box(1.2, 0.012, 0.012, M.steel, -0.05, 0.766, z, { parent: table, cast: false });
   const whiteLine = S.box(0.02, 0.002, 0.3, M.whiteLine, 0.1, 0.761, 0, { parent: table, cast: false });
+  // 滑槽两端的压板座（螺丝固定）+ 槽边的刻度尺：让滑槽像装在桌上的实验装置，不是贴上去的两根黑线
+  { const pb = (w, h, d, mat, x, y, z) => { const m = S.box(w, h, d, mat, x, y, z, { parent: table, cast: false }); m.userData.prop = true; return m; };
+    for (const x of [-0.665, 0.565]) { pb(0.035, 0.022, 0.2, M.darkSteel, x, 0.771, 0);
+      for (const z of [-0.075, 0.075]) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.003, 8), M.steel); sc.position.set(x, 0.7835, z); sc.userData.prop = true; table.add(sc); } }
+    const rc = canvas(1024, 32), rg = rc.getContext('2d');
+    rg.fillStyle = '#e4e0d2'; rg.fillRect(0, 0, 1024, 32); rg.fillStyle = '#26282a';
+    for (let i = 0; i <= 120; i++) { const x = 4 + i * (1016 / 120), L = i % 10 ? (i % 5 ? 8 : 13) : 18; rg.fillRect(x - 0.6, 0, 1.2, L); if (!(i % 10)) { rg.font = 'bold 10px "Courier New", monospace'; rg.textAlign = 'center'; rg.fillText(String(i), x, 29); } }
+    grime(rg, 1024, 32, 0.05, lrng(3301));
+    const ruler = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.028), new THREE.MeshStandardMaterial({ map: tex(rc), roughness: 0.55 }));
+    ruler.rotation.x = -Math.PI / 2; ruler.position.set(-0.05, 0.7604, 0.115); ruler.userData.prop = true; ruler.receiveShadow = true; table.add(ruler);
+  }
   const stopper = S.box(0.04, 0.05, 0.2, M.darkSteel, 0.5, 0.785, 0, { parent: table });
   // 钢制滑块（试验物）
   const slider = S.box(0.12, 0.07, 0.1, M.steel, -0.42, 0.795, 0, { parent: table });
@@ -538,18 +880,43 @@ export function buildPrologueSet(renderer, onProgress) {
   }
   // 椅子（十一的）：坐面中心 (0, 0.45, 0.95)
   const chair = new THREE.Group(); chair.position.set(0, 0, 0.98); scene.add(chair);
-  S.box(0.44, 0.04, 0.42, M.plastic, 0, 0.45, 0, { parent: chair });
-  S.box(0.44, 0.4, 0.04, M.plastic, 0, 0.7, 0.21, { parent: chair });
-  for (const [x, z] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]]) S.box(0.025, 0.45, 0.025, M.steel, x, 0.225, z, { parent: chair });
+  //   70 年代钢管椅：塑料座板（大倒角接高光）压在深色钢底板上（两层），靠背微后仰、由两根钢管立柱托着；
+  //   圆管椅腿 + 侧向 / 后向横撑 + 橡胶脚垫。椅子整组是 dyn，不进光照贴图
+  // r2：座板不再用 M.plastic（灯下惨白）→ 暖灰 0xa69e8b；靠背改浅色塑料壳（微弧 + 顶沿高光唇边），去掉深色大衬板
+  M.chairSeat = M.chairSeat || new THREE.MeshStandardMaterial({ color: 0xa69e8b, roughness: 0.48, map: M.plastic.map, roughnessMap: M.plastic.roughnessMap });
+  M.chairShell = M.chairShell || new THREE.MeshStandardMaterial({ color: 0xd3cbb7, roughness: 0.38, map: M.plastic.map });
+  M.chairLip = M.chairLip || new THREE.MeshStandardMaterial({ color: 0xe4dece, roughness: 0.22 });
+  S.box(0.44, 0.032, 0.42, M.chairSeat, 0, 0.454, 0, { parent: chair, bevel: 0.014 });            // 座板，顶面 0.47
+  S.box(0.40, 0.018, 0.38, M.darkSteel, 0, 0.429, 0, { parent: chair, bevel: 0.006 });          // 钢底板
+  { const back = new THREE.Group(); back.position.set(0, 0.77, 0.215); back.rotation.x = 0.1; chair.add(back);
+    const bend = x => -((x / 0.21) ** 2) * 0.02;                                                    // 两侧往坐的人那边包 2 cm
+    const sg = new THREE.BoxGeometry(0.42, 0.26, 0.022, 12, 1, 1), P = sg.attributes.position;
+    for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + bend(P.getX(i)));
+    sg.computeVertexNormals();
+    const shell = new THREE.Mesh(sg, M.chairShell); shell.castShadow = shell.receiveShadow = true; back.add(shell);   // 靠背：浅色塑料壳
+    const pts = []; for (let i = 0; i <= 8; i++) { const x = -0.21 + i * 0.0525; pts.push(new THREE.Vector3(x, 0.13, bend(x))); }
+    const lip = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.0085, 8), M.chairLip); lip.castShadow = true; back.add(lip);   // 顶沿圆唇：接一道高光
+  }
+  S.box(0.30, 0.035, 0.008, M.steel, 0, 0.7, 0.232, { parent: chair, bevel: 0.002 }).rotation.x = 0.1;   // 靠背下沿的钢托条（代替原来的深色大衬板）
+  contactBlob(chair, 0.62, 0.58, 0, 0.003, 0, 0.5);
+  { const tube = (r, len, mat, x, y, z, ax = 'y', tilt = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), mat); m.position.set(x, y, z);
+      if (ax === 'x') m.rotation.z = Math.PI / 2; else if (ax === 'z') m.rotation.x = Math.PI / 2; else m.rotation.x = tilt;
+      m.castShadow = true; m.receiveShadow = true; chair.add(m); return m; };
+    for (const [x, z] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]]) { tube(0.0115, 0.42, M.steel, x, 0.21, z); tube(0.014, 0.014, M.rubber, x, 0.007, z); }
+    for (const x of [-0.2, 0.2]) tube(0.008, 0.36, M.steel, x, 0.15, 0, 'z');                  // 侧横撑
+    tube(0.008, 0.4, M.steel, 0, 0.12, 0.18, 'x');                                              // 后横撑
+    for (const x of [-0.19, 0.19]) tube(0.011, 0.42, M.steel, x, 0.65, 0.222, 'y', 0.1);       // 靠背立柱
+  }
   // 布伦纳那边的脑电仪推车：米色机箱 + 弧面 CRT + 一束线缆垂到地上
-  const PM = propMaterials(), leds0 = [];
+  const PM = labifyProps(propMaterials()), leds0 = [];   // 序章专用：面板标签 / VU 表 / 指示灯分档 / CRT 后壳（act1 不调用）
   const eegCart = new THREE.Group(); eegCart.position.set(-2.3, 0, 0.9); scene.add(eegCart);
   S.box(0.6, 0.06, 0.5, M.steel, 0, 0.1, 0, { parent: eegCart });
-  S.box(0.58, 0.72, 0.46, PM.beige, 0, 0.5, 0, { parent: eegCart, solid: false });
+  S.box(0.58, 0.72, 0.46, PM.beige, 0, 0.5, 0, { parent: eegCart, solid: false, bevel: 0.03 });
   { const _p = rackPanel(PM, 0.56, 0.2, 'knobs'); _p.position.set(0, 0.72, 0.232); eegCart.add(_p); }
   { const _p = rackPanel(PM, 0.56, 0.16, 'meters'); _p.position.set(0, 0.48, 0.232); eegCart.add(_p); }
   for (const [x, z] of [[-0.26, -0.21], [0.26, -0.21], [-0.26, 0.21], [0.26, 0.21]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), M.rubber); w.rotation.z = Math.PI / 2; w.position.set(x, 0.035, z); eegCart.add(w); }
   S.solids.push([-2.6, 0.65, -2.0, 1.15]);
+  contactBlob(eegCart, 0.82, 0.72, 0, 0.003, 0, 0.55);
   const eeg = makeCRT('eeg');
   const eegMon = crtMonitor(PM, new THREE.MeshBasicMaterial({ map: eeg.tex, toneMapped: false }), { w: 0.46, h: 0.38, d: 0.42 });
   eegMon.position.set(0, 0.86, 0.02); eegCart.add(eegMon);
@@ -558,10 +925,52 @@ export function buildPrologueSet(renderer, onProgress) {
   // 电极线：推车侧面垂下来，绕到椅子后腿
   for (let k = 0; k < 3; k++) cable(scene, PM, eegCart.localToWorld(V3(0.29, 0.62 - k * 0.05, 0.1 - k * 0.04)), V3(-0.25 + k * 0.05, 0.02, 1.05 + k * 0.06), 0.35, [PM.cable, PM.cableG, PM.cableR][k], 0.004);
   // 墙上：挂钟（20:22）、标牌、监控摄像头、喇叭
-  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), new THREE.MeshStandardMaterial({ map: clockTexture(8, 22), roughness: 0.4 }));
-  clock.position.set(-2.88, 2.35, -0.6); clock.rotation.y = Math.PI / 2; scene.add(clock);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), new THREE.MeshStandardMaterial({ map: signTexture([{ text: 'TEST ROOM 3' }]), roughness: 0.6 }));
-  sign.position.set(-2.89, 2.0, 1.4); sign.rotation.y = Math.PI / 2; scene.add(sign);
+  const clockMap = clockTextureHD(8, 22);
+  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.17, 32), new THREE.MeshStandardMaterial({ map: clockMap, roughness: 0.4 }));
+  clock.position.set(-2.88, 2.35, -0.6); clock.rotation.y = Math.PI / 2; scene.add(clock);   // 旧的 0.17 m 表盘（烘焙面，尺寸不能改）：藏在下面的新表壳里
+  // 新挂钟：Ø 0.40 m 表壳（黑色胶木圈 + 前唇）、高清表盘、一层很淡的玻璃罩；都是小道具，不进图集
+  { const cg = new THREE.Group(); cg.position.set(-2.9, 2.35, -0.6); cg.rotation.y = Math.PI / 2; scene.add(cg);
+    const bez = new THREE.MeshStandardMaterial({ color: 0x1d1e1f, roughness: 0.35, metalness: 0.1 });
+    const mk = (geo, mat, z, o = {}) => { const m = new THREE.Mesh(geo, mat); m.position.z = z; m.userData.prop = true; m.castShadow = !!o.cast; m.receiveShadow = true; if (o.rx) m.rotation.x = o.rx; if (o.ro) m.renderOrder = o.ro; cg.add(m); return m; };
+    mk(new THREE.CylinderGeometry(0.205, 0.2, 0.045, 48, 1, true), bez, 0.0225, { rx: Math.PI / 2, cast: true });
+    mk(new THREE.TorusGeometry(0.2, 0.009, 8, 48), bez, 0.044);
+    mk(new THREE.CircleGeometry(0.197, 48), new THREE.MeshStandardMaterial({ map: clockMap, roughness: 0.55 }), 0.033);
+    mk(new THREE.CircleGeometry(0.197, 48), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.05, envMapIntensity: 1.5, depthWrite: false }), 0.041, { ro: 2 });
+  }
+  // 标牌：刻字塑料铭牌 + 后面一块深色底板（露出一圈厚度）
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), new THREE.MeshStandardMaterial({ map: plaqueTexture([{ text: 'TEST ROOM 3' }], { w: 1024, h: 250, font: 'bold 120px Arial', bw: 0.055, ba: 0.45, frame: 0.07 }), roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  sign.position.set(-2.89, 2.0, 1.4); sign.rotation.y = Math.PI / 2; scene.add(sign);   // 必须留在 -2.89：挪 4 mm 会改 chart 取整 → 图集哈希变（r1 的 -2.886 就是 stale 原因之一）
+  { M.signBack = M.signBack || new THREE.MeshStandardMaterial({ color: 0x8f918b, roughness: 0.45, metalness: 0.55 });   // 铝色底板（不再是深色细边，远看不会断成黑线）
+    const m = S.box(0.004, 0.23, 0.91, M.signBack, -2.8935, 2.0, 1.4, { cast: false, bevel: 0 }); m.userData.prop = true; }
+  // 墙上的实验室细节（适量）：门边的电灯开关、墙裙上两个插座、西墙顶上一根镀锌穿线管 + 管卡 + 一段下到接线盒的立管
+  { M.plate = M.plate || new THREE.MeshStandardMaterial({ color: 0xd8d0bc, roughness: 0.42 });
+    M.conduit = M.conduit || new THREE.MeshStandardMaterial({ color: 0x46524a, roughness: 0.75, metalness: 0.1 });   // r3：深灰绿、贴墙刷漆（原 0xbdbaa9 在暗场里是一条亮白折线）   // r2：和墙一起刷过漆的穿线管（不再是亮镀锌线）
+    const pb = (w, h, d, mat, x, y, z, o = {}) => { const m = S.box(w, h, d, mat, x, y, z, { cast: !!o.cast, bevel: o.bevel ?? 0 }); m.userData.prop = true; return m; };
+    const tube = (len, r, mat, x, y, z, ax) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat); m.position.set(x, y, z); if (ax === 'z') m.rotation.x = Math.PI / 2; m.castShadow = true; m.receiveShadow = true; m.userData.prop = true; scene.add(m); return m; };
+    // 开关（东墙内面 x = 2.9，门锁那一侧）
+    pb(0.006, 0.115, 0.07, M.plate, 2.897, 1.25, 1.65, { bevel: 0.0025 });
+    pb(0.012, 0.022, 0.01, M.plate, 2.889, 1.258, 1.65, { bevel: 0.002 }).rotation.z = -0.25;
+    // 插座：西墙 / 南墙墙裙上（墙裙面比墙面凸 1 cm）
+    const outlet = (x, z, alongZ) => {
+      const W = alongZ ? [0.006, 0.115, 0.07] : [0.07, 0.115, 0.006];
+      pb(...W, M.plate, x, 0.38, z, { bevel: 0.0025 });
+      for (const dy of [-0.024, 0.024]) {
+        const F = alongZ ? [0.005, 0.034, 0.038] : [0.038, 0.034, 0.005], o = alongZ ? [Math.sign(-x) * 0.003, 0] : [0, -Math.sign(z) * 0.003];
+        pb(...F, M.plastic, x + o[0], 0.38 + dy, z + o[1], { bevel: 0.002 });
+        for (const s of [-0.007, 0.007]) { const L = alongZ ? [0.004, 0.012, 0.003] : [0.003, 0.012, 0.004]; pb(...L, M.black, x + o[0] * 1.9 + (alongZ ? 0 : s), 0.383 + dy, z + o[1] * 1.9 + (alongZ ? s : 0)); }
+      }
+    };
+    outlet(-2.887, -1.6, true); outlet(1.3, 2.387, false);
+    // 穿线管：西墙内面 x = -2.9，y = 2.78 横走；z = 0.3 处一段立管下到接线盒
+    // r2：管径 22 → 14 mm、贴墙（外皮离墙 1.5 mm）、横段 4.7 m → 1.5 m（z −1.2…0.3），左端拐上吊顶；只留管卡 2 个
+    tube(1.5, 0.0045, M.conduit, -2.8945, 2.78, -0.45, 'z');
+    for (const z of [-1.0, -0.3]) pb(0.011, 0.016, 0.012, M.conduit, -2.8945, 2.78, z);
+    tube(1.2, 0.0045, M.conduit, -2.8945, 2.17, 0.3);
+    tube(0.22, 0.0045, M.conduit, -2.8945, 2.89, -1.2);
+    for (const z of [0.3, -1.2]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 10, 8), M.conduit); e.position.set(-2.8945, 2.78, z); e.userData.prop = true; scene.add(e); }
+    pb(0.05, 0.11, 0.11, M.metalLight, -2.875, 1.52, 0.3, { cast: true, bevel: 0.004 });
+    for (const [dy, dz] of [[-0.04, -0.04], [0.04, 0.04]]) pb(0.004, 0.008, 0.008, M.steel, -2.849, 1.52 + dy, 0.3 + dz);
+  }
   const cam = new THREE.Group(); cam.position.set(2.75, 2.8, 2.25); scene.add(cam);
   S.box(0.12, 0.12, 0.28, M.plastic, 0, 0, 0, { parent: cam }).rotation.set(-0.5, 0.75, 0);
   const camLed = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2010, toneMapped: false }));
@@ -572,8 +981,9 @@ export function buildPrologueSet(renderer, onProgress) {
 
   // ---- 控制室（玻璃后，暗）：长控制台、CRT、开盘录音机、示波器、技师座位
   const consoleG = new THREE.Group(); consoleG.position.set(0, 0, -3.25); scene.add(consoleG);
-  S.box(5, 0.82, 0.7, M.woodVeneer, 0, 0.41, 0, { parent: consoleG });
-  S.box(5, 0.04, 0.75, M.darkSteel, 0, 0.84, 0, { parent: consoleG });
+  S.box(5, 0.82, 0.7, M.woodVeneer, 0, 0.41, 0, { parent: consoleG, bevel: 0.02 });
+  S.box(5, 0.04, 0.75, M.darkSteel, 0, 0.84, 0, { parent: consoleG, bevel: 0.012 });
+  contactBlob(consoleG, 5.3, 1.05, 0, 0.003, 0, 0.5);
   S.solids.push([-2.5, -3.6, 2.5, -2.9]);
   const reelsWall = [];
   const crt = makeCRT('read');
@@ -591,12 +1001,14 @@ export function buildPrologueSet(renderer, onProgress) {
   const reel = reelDeck(PM, { w: 0.5, h: 0.5 }); reel.position.set(0.55, 1.12, 0.1); reel.rotation.set(-0.2, Math.PI, 0); consoleG.add(reel);
   const reels = [...reel.userData.reels];
   // 示波器 + 一排旋钮
-  S.box(0.36, 0.26, 0.3, M.darkSteel, 2.1, 0.99, -3.3);
+  S.box(0.36, 0.26, 0.3, M.darkSteel, 2.1, 0.99, -3.3);   // 烘焙面：同上
+  contactBlob(scene, 0.44, 0.38, 2.1, 0.862, -3.3, 0.5);
   for (let i = 0; i < 14; i++) S.box(0.025, 0.02, 0.025, M.black, -2.2 + i * 0.12, 0.865, -3.0, { cast: false });
   // 技师的椅子 + 夹板
-  S.box(0.45, 0.05, 0.45, M.black, 0.9, 0.46, -4.25);
+  S.box(0.45, 0.05, 0.45, M.black, 0.9, 0.46, -4.25);   // 烘焙面：同上
+  contactBlob(scene, 0.6, 0.6, 0.9, 0.003, -4.25, 0.45);
   S.box(0.3, 0.005, 0.4, M.plastic, 1.2, 0.865, -3.05, { cast: false });
-  S.troffer(0, -4.3, H - 0.02, 0, { zone: 'control', power: 0.25, mat: M.tubeDim, color: 0xd7e0f0 });
+  S.troffer(0, -4.3, H - 0.02, 0, { zone: 'control', power: 0.45, mat: M.tubeDim, color: 0xd7e0f0 });
   // 控制室的门（北墙）：只是摆设
   S.box(1.0, 2.1, 0.08, M.door, 2.0, 1.05, -5.93, { cast: false });
   // 北墙一排机柜：开盘磁带机、旋钮面板、跳线盘、指示灯（隔着观察玻璃能看到）
@@ -604,9 +1016,10 @@ export function buildPrologueSet(renderer, onProgress) {
   for (let i = 0; i < 5; i++) {
     const x = -2.4 + i * 0.75; if (Math.abs(x - 2.0) < 0.55) continue;
     const cab = new THREE.Group(); cab.position.set(x, 0, -5.6); cab.userData.cab = true; scene.add(cab);
-    S.box(0.7, 2.0, 0.6, i % 2 ? PM.beige : PM.beigeDark, 0, 1.0, 0, { parent: cab });
-    S.box(0.72, 0.06, 0.62, M.darkSteel, 0, 2.03, 0, { parent: cab });
-    S.box(0.72, 0.08, 0.62, M.black, 0, 0.04, 0, { parent: cab });
+    S.box(0.7, 2.0, 0.6, i % 2 ? PM.beige : PM.beigeDark, 0, 1.0, 0, { parent: cab, bevel: 0.03 });
+    S.box(0.72, 0.06, 0.62, M.darkSteel, 0, 2.03, 0, { parent: cab, bevel: 0.02 });
+    S.box(0.72, 0.08, 0.62, M.black, 0, 0.04, 0, { parent: cab, bevel: 0.02 });
+    contactBlob(cab, 0.95, 0.85, 0, 0.003, 0.04, 0.6);
     S.solids.push([x - 0.35, -5.9, x + 0.35, -5.3]);
     const front = 0.302;
     if (i % 2 === 0) {
@@ -643,7 +1056,7 @@ export function buildPrologueSet(renderer, onProgress) {
   S.wall(11.8, 2.0, 11.8, 11);                                               // 南支西墙
   // 北支尽头：观察房的门（关着、从外面锁）+ 挡条
   S.box(1.1, 2.1, 0.1, M.door, 13.0, 1.05, -6.9);
-  const obsSign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshStandardMaterial({ map: signTexture([{ text: 'OBSERVATION · 011' }], { w: 512, h: 128, font: 'bold 46px Arial' }), roughness: 0.6 }));
+  const obsSign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.2), new THREE.MeshStandardMaterial({ map: plaqueTexture([{ text: 'OBSERVATION · 011' }], { w: 512, h: 128, font: 'bold 46px Arial' }), roughness: 0.6 }));
   obsSign.position.set(13.0, 2.35, -6.84); scene.add(obsSign);
   const bar = S.box(2.3, 0.12, 0.1, M.steel, 13.0, 0.35, -6.1, { solid: true });
   for (const x of [11.95, 14.05]) S.box(0.08, 0.5, 0.1, M.steel, x, 0.25, -6.1);
@@ -669,11 +1082,11 @@ export function buildPrologueSet(renderer, onProgress) {
   S.box(1.6, 0.45, 0.4, M.woodVeneer, 10.5, 0.225, -0.18, { solid: true });
   S.box(0.6, 0.9, 0.2, M.metalLight, 4.6, 1.5, 1.9, { cast: false });
   for (const z of [-0.2, 0.0]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 11, 10), M.steel); p.rotation.z = Math.PI / 2; p.position.set(8.6, 2.78, z); scene.add(p); }
-  const corSign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.28), new THREE.MeshStandardMaterial({ map: signTexture([{ text: 'LEVEL 1  ·  AUTHORIZED PERSONNEL ONLY' }], { w: 1024, h: 200, bg: '#f2efe4', fg: '#7a1411', font: 'bold 64px Arial' }), roughness: 0.6 }));
+  const corSign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.28), new THREE.MeshStandardMaterial({ map: plaqueTexture([{ text: 'LEVEL 1  ·  AUTHORIZED PERSONNEL ONLY' }], { w: 1024, h: 200, bg: '#f2efe4', fg: '#7a1411', font: 'bold 64px Arial' }), roughness: 0.6 }));
   corSign.position.set(7.4, 2.15, -0.29); scene.add(corSign);
   // 楼梯间的门（布伦纳从这里下楼去看警报）
   S.box(1.0, 2.1, 0.08, M.door, 7.0, 1.05, -0.31, { cast: false });
-  const stairSign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.24), new THREE.MeshStandardMaterial({ map: signTexture([{ text: 'STAIRWELL B', font: 'bold 50px Arial' }, { text: 'LEVELS B1 - B3', font: '34px Arial' }], { w: 512, h: 140 }), roughness: 0.6 }));
+  const stairSign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.24), new THREE.MeshStandardMaterial({ map: plaqueTexture([{ text: 'STAIRWELL B', font: 'bold 50px Arial' }, { text: 'LEVELS B1 - B3', font: '34px Arial' }], { w: 512, h: 140 }), roughness: 0.6 }));
   stairSign.position.set(7.0, 2.32, -0.28); scene.add(stairSign);  S.troffer(4.6, 0.8, H - 0.02, Math.PI / 2, { zone: 'corridor' });
   S.troffer(7.8, 0.8, H - 0.02, Math.PI / 2, { zone: 'corridor', flicker: true });
   S.troffer(11.0, 0.8, H - 0.02, Math.PI / 2, { zone: 'corridor', power: 0.85 });
@@ -933,6 +1346,8 @@ export function buildPrologueSet(renderer, onProgress) {
   // ---- 白色厢式货车（无标识）
   const van = buildVan(M);
   van.position.set(44, 0, 17); van.rotation.y = -Math.PI / 2; scene.add(van);
+  // bugfix1：真模型到了就把场景里所有程序化白车（主车 + 已克隆的伏击车）换掉；之后再克隆的直接是真模型
+  const vanSwap = VAN83.then(src => { if (!src) return; const roots = []; scene.traverse(o => { if (o.name === 'vanBodyProc' && o.parent) roots.push(o.parent); }); for (const r of roots) swapVan83(r, src); }).catch(e => console.warn('van-1983 swap failed', e));
 
   // ---- 雨：全在显卡里循环（顶点着色器按时间下落、绕着摄像机取模，CPU 每帧零开销）。
   //   每根雨丝被附近的灯照亮，逆着灯看时最亮（前向散射）→ 车灯、壁灯下面一片发亮的雨帘
@@ -987,7 +1402,7 @@ export function buildPrologueSet(renderer, onProgress) {
   for (let i = 0; i < DUST_N; i++) dp.set([(rnd() - 0.5) * 6, 0.3 + rnd() * 2.6, (rnd() - 0.5) * 5], i * 3);
   dG.setAttribute('position', new THREE.BufferAttribute(dp, 3));
   const dustTex = (() => { const c = canvas(32), g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
-  const dust = new THREE.Points(dG, new THREE.PointsMaterial({ map: dustTex, color: 0xdfe8e0, size: 0.018, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const dust = new THREE.Points(dG, new THREE.PointsMaterial({ map: dustTex, color: 0xc9d2cb, size: 0.012, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(dust);
   // 探照灯 / 车灯的体积光锥（加色、菲涅尔边缘淡出）
   //   雾里的光柱：沿轴从灯口往外衰减；慢慢翻滚的雾气噪声；镜头钻进光锥里时淡掉（不糊一屏）
@@ -1019,6 +1434,7 @@ export function buildPrologueSet(renderer, onProgress) {
   const treeLod = { sets: [], last: new THREE.Vector3(1e9, 0, 0), R: 17 };
   // 每帧调用：镜头走出 1 m 才重新分一次“近处整棵 / 远处替身”
   function updateTrees(cam, force) {
+    swayTick();   // batch2：风摆时间（每帧都调，LOD 下面 1 m 才重分）
     if (!treeLod.sets.length) return;
     if (!force && Math.hypot(cam.x - treeLod.last.x, cam.z - treeLod.last.z) < 1.0) return;
     treeLod.last.copy(cam);
@@ -1034,21 +1450,21 @@ export function buildPrologueSet(renderer, onProgress) {
       s.imp.count = ni; s.imp.visible = ni > 0; s.imp.instanceMatrix.needsUpdate = true; if (ni) s.imp.computeBoundingSphere();
     }
   }
-  const treeFiles = ['fir_medium', 'pine_tall', 'oak_young', 'shrub_bush'];
+  const treeFiles = ['elm_medium', 'oak_medium', 'oak_young', 'shrub_bush'];
   S.ready = Promise.all(treeFiles.map(f => loader.loadAsync(`./assets/trees/${f}.glb`).then(g => [f, g]).catch(() => [f, null]))).then(list => {
-    const spots = { fir_medium: [], pine_tall: [], oak_young: [], shrub_bush: [] };
+    const spots = { elm_medium: [], oak_medium: [], oak_young: [], shrub_bush: [] };
     for (let i = 0; i < 130; i++) {
       const x = -14 + rnd() * 62, z = 31.5 + rnd() * 16;
       if (Math.abs(x - 18) < 2.6 && z < 34) continue;                     // 网片外留出落脚
       if (Math.abs(x - (18 + (z - 31) / 17 * 2)) < 2.4) continue;          // 从网片到涵洞的下坡路留空
       if (Math.abs(x - CUL.x) < 4 && z > 41) continue;                    // 涵洞口
-      const k = rnd(); const f = k < 0.4 ? 'fir_medium' : k < 0.65 ? 'pine_tall' : k < 0.85 ? 'oak_young' : 'shrub_bush';
+      const k = rnd(); const f = k < 0.4 ? 'elm_medium' : k < 0.65 ? 'oak_medium' : k < 0.85 ? 'oak_young' : 'shrub_bush';
       // 00H 伏击：她站在半坡（20, 36）往公路看，车停在 x 13–28。坡下这片扇形里只留矮灌木，高树会把车整个挡住
       if (f !== 'shrub_bush' && z > 35 && Math.abs(x - 20) < 3 + (z - 35) * 0.95) { rnd(); rnd(); continue; }
       spots[f].push([x, z, rnd() * TAU, f === 'shrub_bush' ? 0.8 + rnd() : f === 'oak_young' ? 6 + rnd() * 5 : 9 + rnd() * 9]);
     }
     // 围栏内侧也有几棵，挡住远景
-    for (let i = 0; i < 16; i++) { let x = -20 + rnd() * 70; if (Math.abs(x - 18) < 3.2) x += x < 18 ? -3.2 : 3.2; if (Math.abs(x - 13) < 2.6) x += 3; spots.pine_tall.push([x, 24.5 + rnd() * 4, rnd() * TAU, 11 + rnd() * 8]); }   // 留出走向网片的路
+    for (let i = 0; i < 16; i++) { let x = -20 + rnd() * 70; if (Math.abs(x - 18) < 3.2) x += x < 18 ? -3.2 : 3.2; if (Math.abs(x - 13) < 2.6) x += 3; spots.oak_medium.push([x, 24.5 + rnd() * 4, rnd() * TAU, 11 + rnd() * 8]); }   // 留出走向网片的路
     // 外围远景林：一圈雾里的树剪影（离镜头远的自动换替身面片，很便宜），把服务区和树坡围在林子中间
     { let sd = 9173; const r2 = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
       for (let i = 0; i < 1100; i++) {
@@ -1057,7 +1473,7 @@ export function buildPrologueSet(renderer, onProgress) {
         if (z > 45 && z < 59 && x > -45 && x < 85) continue;    // 公路路堤和沟（路的两头被林子挡住）
         if (z < 24 && x > -32 && x < 62) continue;              // 楼前服务车道
         if (Math.hypot(x - 18, z - 30) > 125) continue;
-        const k = r2(); const f = k < 0.42 ? 'fir_medium' : k < 0.72 ? 'pine_tall' : k < 0.88 ? 'oak_young' : 'shrub_bush';
+        const k = r2(); const f = k < 0.42 ? 'elm_medium' : k < 0.72 ? 'oak_medium' : k < 0.88 ? 'oak_young' : 'shrub_bush';
         spots[f].push([x, z, r2() * TAU, f === 'shrub_bush' ? 0.8 + r2() : f === 'oak_young' ? 6 + r2() * 5 : 9 + r2() * 9]);
       } }
     const dummy = new THREE.Object3D();
@@ -1078,6 +1494,7 @@ export function buildPrologueSet(renderer, onProgress) {
         const mat = o.material.clone();
         if (mat.alphaTest > 0) { mat.alphaTest = 0.4; mat.color.multiplyScalar(0.55); }
         else mat.color.multiplyScalar(0.6);
+        addSway(mat, { flutter: mat.alphaTest > 0 ? 0.0015 : 0 });   // batch2：树干 + 树叶同一套主摆，叶片再细抖
         const geo = o.geometry.clone().applyMatrix4(o.matrixWorld);
         geo.translate(0, -bb.min.y, 0); geo.scale(1 / mh, 1 / mh, 1 / mh);
         const im = new THREE.InstancedMesh(geo, mat, n); im.count = 0; im.visible = false;
@@ -1103,6 +1520,7 @@ export function buildPrologueSet(renderer, onProgress) {
       const ig = mergeGeometries([pa, pb], false);
       const nr = ig.attributes.normal; for (let i = 0; i < nr.count; i++) { const v = new THREE.Vector3(nr.getX(i) * 0.35, 0.9, nr.getZ(i) * 0.35).normalize(); nr.setXYZ(i, v.x, v.y, v.z); }
       const imat = new THREE.MeshStandardMaterial({ map: rt.texture, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.92, color: new THREE.Color(f === 'shrub_bush' ? 0.6 : 0.56, f === 'shrub_bush' ? 0.6 : 0.56, f === 'shrub_bush' ? 0.6 : 0.56) });
+      addSway(imat);   // batch2：远处替身面片也跟着摆（不抖）
       const imp = new THREE.InstancedMesh(ig, imat, n); imp.count = 0; imp.castShadow = false; imp.receiveShadow = true; imp.userData.tree = true;
       imp.userData.dispose = () => rt.dispose();
       scene.add(imp);
@@ -1114,6 +1532,19 @@ export function buildPrologueSet(renderer, onProgress) {
   });
 
   // ---- 灯光“灯组”：数量固定，跟着摄像机挑最近的灯具（数量不变就不会重新编译着色器）
+  // 阴角：墙段端点落在另一段（不平行的）墙上 → 一个墙角，喂给墙面 AO
+  { const segs = S.wallSegs || [], out = [];
+    for (const a of segs) for (const [px, pz] of [[a[0], a[1]], [a[2], a[3]]]) for (const b of segs) {
+      if (a === b) continue;
+      const bx = b[2] - b[0], bz = b[3] - b[1], L2 = bx * bx + bz * bz, ax = a[2] - a[0], az = a[3] - a[1];
+      if (!L2 || Math.abs(ax * bz - az * bx) / Math.sqrt(L2 * (ax * ax + az * az)) < 0.5) continue;
+      const t = Math.max(0, Math.min(1, ((px - b[0]) * bx + (pz - b[1]) * bz) / L2));
+      if (Math.hypot(b[0] + bx * t - px, b[1] + bz * t - pz) > 0.06) continue;
+      if (!out.some(([x, z]) => Math.hypot(x - px, z - pz) < 0.1)) out.push([px, pz]);
+    }
+    out.sort((p, q) => Math.hypot(p[0], p[1] + 1.5) - Math.hypot(q[0], q[1] + 1.5));   // 试验室 / 控制室优先
+    if (S.aoC) out.slice(0, S.aoC.value.length).forEach(([x, z], i) => S.aoC.value[i].set(x, z));
+  }
   const hemi = new THREE.HemisphereLight(0xb8c4c8, 0x24231d, 0.25); scene.add(hemi);
   const points = [];
   for (let i = 0; i < 4; i++) { const p = new THREE.PointLight(0xe3efe6, 0, 9, 2); scene.add(p); points.push(p); }
@@ -1142,9 +1573,35 @@ export function buildPrologueSet(renderer, onProgress) {
     van, vanCones, vents, culvert: CUL, shedLamp, poles, wallPacks,
     rain, rainU, wetU: WL, sky, moonDir, updateTrees, treeLod, splash, splashLife: sl, dust,
     lights: { hemi, points, keySpot, vanL, vanR, moon, fill }, cones,
-    M, ready: S.ready, envIn: S.envIn, envOut: S.envOut,
+    M, ready: Promise.all([S.ready, vanSwap]).then(r => r[0]), envIn: S.envIn, envOut: S.envOut,
   };
   return handles;
+}
+
+// bugfix1：把一辆程序化白车（或它的克隆）换成真模型 van-1983_30k。
+//   GLB 实测：单网格，长 0.981 沿 X，车头 +X（x>0.30 车顶降到引擎盖高度、后视镜在 x≈+0.30），底 y=0，x/z 居中；轮子落地点 x≈-0.27 / +0.29、轮距 z ±0.19
+//   → 缩放 5.0/0.98 = 5.10（长 5.0 m ≈ 现车 5.04 m；车身宽 2.19 m、高 2.42 m），rotation.y = -π/2 让车头朝 +Z（与 buildVan 一致）
+//   轮子烘在单网格里转不了：vanWheel pivot 保留（名字、绕本地 x 转的语义不变，挪到真模型轮心 z +1.48 / -1.38、x ±0.86），程序化轮胎藏掉
+//   车灯片（vanHead / vanTail）挪到真车头 / 车尾表面、改成叠加发光（灭时透明）；lightM / tailM 接口不变
+const VAN83_S = 5.0 / 0.98;
+function swapVan83(root, src) {
+  const old = root.getObjectByName('vanBodyProc'); if (!old || old.parent !== root) return;
+  let cast = false; old.traverse(o => { if (o.isMesh && o.castShadow) cast = true; });
+  root.remove(old);
+  const car = src.clone(true); car.name = 'vanBodyGlb'; car.scale.setScalar(VAN83_S); car.rotation.y = -Math.PI / 2;
+  car.traverse(o => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = true; } });
+  root.add(car);
+  const ZF = 0.4911 * VAN83_S + 0.01, ZR = -0.4903 * VAN83_S - 0.01;
+  for (const o of root.children) {
+    if (o.name === 'vanWheel') { o.position.set(Math.sign(o.position.x) * 0.86, 0.37, o.position.z > 0 ? 1.48 : -1.38); for (const c of o.children) c.visible = false; }
+    else if (o.name === 'vanHead' || o.name === 'vanTail') {
+      const hd = o.name === 'vanHead';
+      o.position.set(Math.sign(o.position.x) * (hd ? 0.72 : 0.86), hd ? 0.86 : 0.95, hd ? ZF : ZR);
+      const m = o.material; m.color.setHex(0); m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.needsUpdate = true;
+      o.renderOrder = 3; o.castShadow = false;
+    }
+  }
+  if (root.userData && root.userData.front) root.userData.front.set(0, 0.86, ZF + 0.03);
 }
 
 // 1980 年代的福特 Econoline 式白色厢式货车：车身 / 前脸 / 车窗 / 轮子 / 车灯
@@ -1152,9 +1609,10 @@ function buildVan(M) {
   const van = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color: 0xe9e9e4, roughness: 0.28, metalness: 0.25, envMapIntensity: 1.3 });
   const glassM = new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: 0.05, metalness: 0.5, envMapIntensity: 2 });
-  const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; van.add(o); return o; };
-  add(new THREE.BoxGeometry(2.0, 1.75, 3.6), paint, 0, 1.35, -0.6);             // 车厢
-  add(new THREE.BoxGeometry(2.0, 1.1, 1.5), paint, 0, 1.0, 1.85);               // 车头
+  const body = new THREE.Group(); body.name = 'vanBodyProc'; van.add(body);   // bugfix1：程序化车身单独一组，真模型到了整组换掉
+  const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; body.add(o); return o; };
+  add(roundedBox(2.0, 1.75, 3.6, 0.07), paint, 0, 1.35, -0.6);                 // 车厢（倒角 7 cm，不再是直角盒子）
+  add(roundedBox(2.0, 1.1, 1.5, 0.06), paint, 0, 1.0, 1.85);                   // 车头
   const hood = add(new THREE.BoxGeometry(1.98, 0.6, 1.0), paint, 0, 1.75, 1.6); hood.rotation.x = -0.5;
   add(new THREE.BoxGeometry(1.9, 0.55, 0.05), glassM, 0, 1.85, 2.08).rotation.x = -0.5;
   for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.5, 0.8), glassM, s * 1.01, 1.8, 1.3);
@@ -1162,11 +1620,26 @@ function buildVan(M) {
   add(new THREE.BoxGeometry(1.3, 0.35, 0.05), M.darkSteel, 0, 1.0, 2.61);         // 格栅
   const lightM = new THREE.MeshStandardMaterial({ color: 0, emissive: 0xfff2d0, emissiveIntensity: 0 });
   const tailM = new THREE.MeshStandardMaterial({ color: 0x300000, emissive: 0xff1a0a, emissiveIntensity: 0 });
-  const heads = [-0.72, 0.72].map(x => { const o = add(new THREE.CircleGeometry(0.11, 16), lightM, x, 1.02, 2.625); return o; });
-  for (const x of [-0.85, 0.85]) add(new THREE.BoxGeometry(0.15, 0.3, 0.04), tailM, x, 1.0, -2.42);
+  const heads = [-0.72, 0.72].map(x => { const o = add(new THREE.CircleGeometry(0.11, 16), lightM, x, 1.02, 2.625); o.name = 'vanHead'; van.add(o); return o; });
+  for (const x of [-0.85, 0.85]) { const o = add(new THREE.BoxGeometry(0.15, 0.3, 0.04), tailM, x, 1.0, -2.42); o.name = 'vanTail'; van.add(o); }
+  // batch2：每个轮子是一个绕车轴（本地 x）转的 pivot（名字 vanWheel，克隆的伏击车也按名字找得到）；轮胎 / 轮毂盖 / 轮毂螺母都挂在它下面
+  const wheels = [];
   for (const [x, z] of [[-0.95, 1.6], [0.95, 1.6], [-0.95, -1.5], [0.95, -1.5]]) {
-    const w = add(new THREE.CylinderGeometry(0.38, 0.38, 0.26, 18), M.rubber, x, 0.38, z); w.rotation.z = Math.PI / 2;
+    const piv = new THREE.Group(); piv.name = 'vanWheel'; piv.position.set(x, 0.38, z); van.add(piv); wheels.push(piv);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.26, 18), M.rubber); w.rotation.z = Math.PI / 2; w.castShadow = true; w.receiveShadow = true; piv.add(w);
   }
-  van.userData = { lightM, tailM, heads, front: new THREE.Vector3(0, 1.02, 2.65) };
+  // 序章 r1（未截图验证）：底盘暗块、腰线饰条、后门缝 + 把手、后视镜、轮毂盖 —— 都是货车自己的子物体（van 是 dyn，不进烘焙）
+  add(new THREE.BoxGeometry(1.7, 0.18, 4.4), M.rubber, 0, 0.42, 0.1).castShadow = false;
+  add(new THREE.BoxGeometry(2.03, 0.05, 5.0), M.darkSteel, 0, 0.95, 0.1);
+  add(new THREE.BoxGeometry(0.012, 1.5, 0.01), M.darkSteel, 0, 1.35, -2.405).castShadow = false;
+  for (const x of [-0.12, 0.12]) add(new THREE.BoxGeometry(0.12, 0.03, 0.03), M.steel, x, 1.25, -2.415).castShadow = false;
+  for (const sx of [-1, 1]) { add(new THREE.BoxGeometry(0.12, 0.025, 0.025), M.steel, sx * 1.05, 1.78, 1.75); add(new THREE.BoxGeometry(0.04, 0.22, 0.14), M.rubber, sx * 1.12, 1.82, 1.75); }
+  wheels.forEach((piv, i) => {
+    const sx = Math.sign(piv.position.x);
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.02, 18), M.steel); h.position.x = sx * 0.135; h.rotation.z = Math.PI / 2; h.receiveShadow = true; piv.add(h);
+    // batch2：5 颗轮毂螺母（深色）——光溜溜的圆柱转起来看不出来，有了螺母才读得出轮子在滚
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + i; const n = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.035, 0.035), M.darkSteel); n.position.set(sx * 0.15, Math.sin(a) * 0.1, Math.cos(a) * 0.1); n.rotation.x = a; piv.add(n); }
+  });
+  van.userData = { lightM, tailM, heads, wheels, front: new THREE.Vector3(0, 1.02, 2.65) };
   return van;
 }

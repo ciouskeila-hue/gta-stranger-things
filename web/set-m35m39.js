@@ -7,7 +7,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { Stage, canvas, speckle, grime, signTexture, wallTextures, wainscotTexture, floorTextures, concreteTextures, groundTexture, roundedBox } from './prologue-set.js';
 import { makeLightRig } from './levelkit.js';
-import { makePoliceCar } from './act1-set.js';
+import { makePoliceCar, makeAmbulance } from './act1-set.js';
 import { makeVan } from './set-m10.js';
 import { makeMonster } from './set-m28m33.js';
 import { paperTex } from './set-m33a-m34.js';
@@ -111,7 +111,7 @@ function buildM35(renderer) {
   S.medStretchers = [0, 1].map(i => { const g = new THREE.Group(); g.position.set(-4 - i * 1.2, 0, 8.6); sc.add(g); S.box(0.7, 0.08, 2.0, M.steel, 0, 0.8, 0, { parent: g }); S.box(0.7, 0.06, 1.9, MSM({ color: 0x5a7aa0, roughness: 0.9 }), 0, 0.87, 0, { parent: g }); return g; });
   const tbl = S.box(1.2, 0.05, 0.7, M.wood, P.book[0], 0.85, P.book[1], { solid: true }); for (const s of [-1, 1]) S.box(0.05, 0.85, 0.05, M.wood, P.book[0] + s * 0.55, 0.425, P.book[1]);
   S.book = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.24), MSM({ map: paperTex(['转运签字本', 'HPD-83-1108-B', '芭芭拉·霍兰德', '县方签收：______'], { w: 512, h: 384, red: [2] }), roughness: 0.9 })); S.book.rotation.x = -Math.PI / 2; S.book.position.set(P.book[0], 0.88, P.book[1]); sc.add(S.book);
-  const amb = makeVan(); amb.position.set(-5.5, 0, 12); amb.rotation.y = Math.PI / 2; sc.add(amb); S.ambulance = amb;
+  const amb = makeAmbulance() || makeVan(); amb.position.set(-5.5, 0, 12); amb.rotation.y = Math.PI / 2; sc.add(amb); S.ambulance = amb;
   const cty = makePoliceCar(); cty.position.set(5.5, 0, 12.2); cty.rotation.y = -Math.PI / 2; sc.add(cty);
   S.solids.push([-8.5, 11, -2.5, 13], [3, 11.2, 8, 13.2]);
   fixture(S, V3(0, 3.2, 4.6), { color: 0xffd8a0, I: 4, out: true, geo: new THREE.CylinderGeometry(0.1, 0.12, 0.14, 12) });

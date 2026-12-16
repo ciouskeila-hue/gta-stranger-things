@@ -18,11 +18,13 @@ import { createPrologueAudio } from './prologue-audio.js';
 import { prepareBake } from './prologue-bake.js';
 import { warmShaders } from './shader-warm.js';
 import { makeFace } from './face-life.js';
+import { makeMouth } from './lipsync.js';
 import { playVoice, stopVoice, preloadVoice } from './voice-over.js';
 preloadVoice();
 
 const FIX_I = 5;                                           // 一盏格栅灯盘正下方的发光强度（坎德拉；绝对值只和曝光有关）
-const RT_GAIN = 1, LENS_GAIN = 1, HEMI_IN = 0.35;          // 实时灯（只照角色 / 会动的东西）相对烘焙的比例、灯罩亮度、角色的环境补光
+// A线：天花灯盘过曝 —— LENS_GAIN 0.42→0.34（配合 prologue-set.js 灯罩材质逐盏 clone、光晕 0.07→0.045）
+const RT_GAIN = 1, LENS_GAIN = 0.34, HEMI_IN = 0.35;          // 实时灯（只照角色 / 会动的东西）相对烘焙的比例、灯罩亮度、角色的环境补光
 const ENV_IN = 0.14, ENV_OUT = 0.006;                      // 反射环境（RoomEnvironment）强度：室内 / 夜间室外
 const EXPO_OUT = 2.2;                                      // 夜间室外的曝光补偿
 // 室外夜景：天光 / 月光 / 雾 / 曝光 / 机位补光（P.OUT 可在调试时改）
@@ -37,37 +39,52 @@ const ABORT = { abort: true };
 
 const CSS = `
 body.prologue #hud,body.prologue #minimap,body.prologue #log,body.prologue #quest,body.prologue #hpbar,body.prologue #crosshair,body.prologue #prompt,body.prologue #cine,body.prologue #touchUI,body.prologue #touchToggle,body.prologue #heroMenu,body.prologue #actMenu{display:none!important}
-#pro{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:#e9ecef}
+:root{--pro-font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif;--pro-ink:#e9ecef;--pro-dim:#9fb0aa;--pro-accent:#ffd23c;--pro-red:#d23a2e;--pro-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.85);--pro-shadow-crisp:0 1px 1px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.7),0 0 14px rgba(0,0,0,.35);--pro-sub:clamp(17px,1.32vw,23px);--pro-small:clamp(12px,.9vw,14px);--pro-track:.14em}
+#pro{position:fixed;inset:0;pointer-events:none;z-index:30;font-family:var(--pro-font);font-variant-numeric:tabular-nums;color:var(--pro-ink)}
 #pro .lb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s ease}
 #pro .lb.t{top:0}#pro .lb.b{bottom:0}#pro.cine .lb{height:10.5vh}
-#pro .cap{position:absolute;left:4vw;top:13vh;font:500 15px/1.6 "Courier New",monospace;letter-spacing:2px;color:#d7dccf;text-shadow:0 0 8px rgba(0,0,0,.9);opacity:0;transition:opacity .8s}
-#pro .sub{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);max-width:70vw;text-align:center;font-size:20px;line-height:1.55;text-shadow:0 2px 6px #000,0 0 2px #000;opacity:0;transition:opacity .25s}
-#pro .sub b{font-weight:600;margin-right:.6em}
-#pro .obj{position:absolute;right:3.5vw;top:4vh;max-width:30vw;text-align:right;font-size:14px;line-height:1.6;color:#cfd6d0;text-shadow:0 1px 4px #000;opacity:0;transition:opacity .5s}
-#pro .obj i{display:block;font-style:normal;font-size:11px;letter-spacing:3px;color:#8fa2a0}
-#pro .hint{position:absolute;left:50%;bottom:22vh;transform:translateX(-50%);font-size:13px;letter-spacing:1px;color:#e8efe9;background:rgba(0,0,0,.45);padding:6px 14px;border-radius:4px;opacity:0;transition:opacity .3s;white-space:nowrap}
+#pro .cap{position:absolute;left:4vw;top:13vh;font:500 15px/1.6 var(--pro-font);letter-spacing:3px;color:#d7dccf;text-shadow:var(--pro-shadow);opacity:0;transition:opacity .8s}
+#pro .sub{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);max-width:62vw;text-align:center;font:500 var(--pro-sub)/1.5 var(--pro-font);letter-spacing:.02em;color:#ecebe4;text-shadow:var(--pro-shadow-crisp);opacity:0;transition:opacity .25s;-webkit-font-smoothing:antialiased}
+#pro .sub b{font-weight:600;margin-right:.6em;color:var(--pro-dim);letter-spacing:var(--pro-track)}
+#pro .obj{position:absolute;right:3.5vw;top:4vh;max-width:30vw;text-align:right;font:500 14px/1.6 var(--pro-font);color:#cfd6d0;text-shadow:var(--pro-shadow);opacity:0;transition:opacity .5s}
+#pro .obj i{display:block;font-style:normal;font:600 11px/1.8 var(--pro-font);letter-spacing:4px;color:var(--pro-accent);opacity:.85}
+#pro .hint{position:absolute;left:50%;bottom:22vh;transform:translateX(-50%);font:500 var(--pro-small)/1.5 var(--pro-font);letter-spacing:var(--pro-track);color:#e3e7e2;text-shadow:var(--pro-shadow-crisp);background:none;padding:0 0 5px;border-bottom:1px solid rgba(227,231,226,.22);opacity:0;transition:opacity .3s;white-space:nowrap}
 #pro .ret{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;opacity:0;transition:opacity .2s}
 #pro .ret::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c,#bff) calc(var(--p,0)*1turn), rgba(255,255,255,.12) 0);
   -webkit-mask:radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%);mask:radial-gradient(circle, transparent 62%, #000 64%, #000 70%, transparent 72%)}
 #pro .ret::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:var(--c,#bff);box-shadow:0 0 6px var(--c,#bff)}
 #pro .sus{position:absolute;left:50%;top:6vh;width:220px;height:6px;margin-left:-110px;background:rgba(255,255,255,.12);border-radius:3px;opacity:0;transition:opacity .3s;overflow:hidden}
 #pro .sus div{height:100%;width:0;background:linear-gradient(90deg,#d9c27a,#e0402a)}
-#pro .sus span{position:absolute;top:10px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:4px;color:#e9d9c0}
-#pro .toast{position:absolute;left:4vw;bottom:7vh;font-size:12px;letter-spacing:3px;color:#b9c6be;opacity:0;transition:opacity .6s}
+#pro .sus span{position:absolute;top:10px;left:0;right:0;text-align:center;font:600 11px/1 var(--pro-font);letter-spacing:4px;color:#e9d9c0;text-shadow:var(--pro-shadow)}
+#pro .toast{position:absolute;left:4vw;bottom:7vh;font:600 var(--pro-small)/1.4 var(--pro-font);letter-spacing:.28em;color:var(--pro-ink);text-shadow:var(--pro-shadow-crisp);padding:0;opacity:0;transform:translateX(-8px);transition:opacity .6s,transform .6s}
+#pro .toast::before{content:"";display:inline-block;width:20px;height:1px;margin:0 12px 0 0;vertical-align:middle;background:var(--pro-accent);opacity:.75}
+#pro .toast.on{opacity:1;transform:none}
 #pro .fade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .6s}
 #pro .title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity 1.4s;background:#000}
-#pro .title .t1{font:700 120px/1 "Songti SC","SimSun","STSong",serif;letter-spacing:.35em;margin-left:.35em;color:transparent;-webkit-text-stroke:2px #e8291c;
-  text-shadow:0 0 18px rgba(232,41,28,.75),0 0 46px rgba(232,41,28,.45),0 0 90px rgba(232,41,28,.25)}
-#pro .title .bar{width:56vw;max-width:720px;height:3px;background:#e8291c;box-shadow:0 0 14px #e8291c;margin:22px 0}
-#pro .title .t2{font:400 18px/1.8 serif;letter-spacing:.6em;color:#e8291c;opacity:.85}
+#pro .title .t1{font:900 120px/1 var(--pro-font);letter-spacing:.35em;margin-left:.35em;color:transparent;-webkit-text-stroke:2px #e8291c;
+  text-shadow:0 0 12px rgba(232,41,28,.6),0 0 36px rgba(232,41,28,.3),0 0 80px rgba(232,41,28,.14)}
+#pro .title .bar{width:56vw;max-width:720px;height:2px;background:#e8291c;box-shadow:0 0 8px rgba(232,41,28,.8);margin:22px 0}
+#pro .title .t2{font:400 18px/1.8 var(--pro-font);letter-spacing:.6em;color:#e8291c;opacity:.85}
 #pro .mfail{position:absolute;left:0;right:0;top:36%;padding:22px 0 18px;text-align:center;background:linear-gradient(90deg,transparent,rgba(0,0,0,.74) 16%,rgba(0,0,0,.74) 84%,transparent);opacity:0;transform:scale(1.08);transition:opacity .35s,transform .5s;pointer-events:none;z-index:40}
 #pro .mfail.on{opacity:1;transform:none}
-.mfail .t{font:900 54px/1 Impact,"Arial Black","Microsoft YaHei",sans-serif;letter-spacing:8px;color:#d23a2e;text-shadow:0 3px 0 #000,0 0 18px rgba(210,58,46,.45)}
-.mfail .r{margin-top:12px;font:500 18px/1.4 system-ui,"Microsoft YaHei",sans-serif;color:#f2f2ee;letter-spacing:1px}
-.mfail .k{margin-top:14px;font:600 14px/1.4 system-ui,"Microsoft YaHei",sans-serif;color:#ffd23c;letter-spacing:1px}
+.mfail .t{font:900 54px/1 var(--pro-font);letter-spacing:8px;color:var(--pro-red);text-shadow:0 3px 0 #000,0 0 18px rgba(210,58,46,.45)}
+.mfail .r{margin-top:12px;font:500 18px/1.4 var(--pro-font);color:#f2f2ee;letter-spacing:1px}
+.mfail .k{margin-top:14px;font:600 14px/1.4 var(--pro-font);color:var(--pro-accent);letter-spacing:1px}
 .mfail .k:empty{display:none}
-#pro .date{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 22px/1.8 "Courier New",monospace;letter-spacing:4px;color:#e6e6e0;opacity:0;transition:opacity 1s;background:#000;text-align:center}
+#pro .date{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:300 clamp(18px,1.5vw,24px)/1.8 var(--pro-font);letter-spacing:.3em;color:#e6e6e0;opacity:0;transition:opacity 1s;background:#000;text-align:center}
 `;
+
+// batch2：车轮按车身实际位移滚动（白车 + 伏击车；轮子是 prologue-set buildVan 里名为 vanWheel 的 pivot，绕本地 x 轴转）
+const _wheelState = new WeakMap();
+function rollWheels(m, yaw) {
+  let st = _wheelState.get(m);
+  if (!st) { const ws = []; m.traverse(o => { if (o.name === 'vanWheel') ws.push(o); }); st = { ws, x: m.position.x, z: m.position.z }; _wheelState.set(m, st); }
+  const dx = m.position.x - st.x, dz = m.position.z - st.z; st.x = m.position.x; st.z = m.position.z;
+  if (!st.ws.length) return;
+  const s = dx * Math.sin(yaw) + dz * Math.cos(yaw);   // 沿车头方向走了多少米（倒车为负）
+  if (Math.abs(s) > 3) return;                          // 一帧挪 3 m 以上是换场景 / 重置摆位，不算滚
+  for (const w of st.ws) w.rotation.x = (w.rotation.x + s / 0.38) % (Math.PI * 2);
+}
 
 export function createPrologue(api) {
   const { renderer, camera, keys, state } = api;
@@ -138,12 +155,22 @@ export function createPrologue(api) {
   function hideSub() { el.sub.style.opacity = '0'; }
   function objective(t, tag = '目标') { if (!t) setWP(null); el.obj.innerHTML = t ? `<i>${tag}</i>${t}` : ''; el.obj.style.opacity = t ? '1' : '0'; }
   function hint(t) { el.hint.textContent = t || ''; el.hint.style.opacity = t ? '1' : '0'; }
-  function toast(t) { el.toast.textContent = t; el.toast.style.opacity = '1'; clearTimeout(toast._t); toast._t = setTimeout(() => { el.toast.style.opacity = '0'; }, 2600); }
+  function toast(t) { el.toast.textContent = String(t || '').replace(/^\s*▸\s*/, ''); el.toast.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => el.toast.classList.remove('on'), 2600); }
   function caption(t) {
     el.cap.textContent = ''; el.cap.style.opacity = '1';
-    let i = 0; clearInterval(caption._t);
-    caption._t = setInterval(() => { el.cap.textContent = t.slice(0, ++i) + (i < t.length ? '▌' : ''); if (i >= t.length) clearInterval(caption._t); }, 55);
+    let i = 0; clearInterval(caption._t); clearTimeout(caption._h);
+    // 录制修复：caption 按墙钟兜底自动收起（打完字再停约 4.5 s，至少 6 s）；原来只在 phaseIntro 结尾清，被跳检查点打断就一路带到室外。
+    //   主线程卡顿时打字会落后：到点还没打完就每 0.4 s 再查，打完满 2.5 s 再收；从开始算总上限 12 s
+    const t0 = performance.now(); let doneAt = 0;
+    const chk = () => {
+      const now = performance.now();
+      if (now - t0 >= 12000 || (doneAt && now - doneAt >= 2500)) { clearInterval(caption._t); el.cap.style.opacity = '0'; return; }
+      caption._h = setTimeout(chk, doneAt ? Math.max(50, 2500 - (now - doneAt)) : 400);
+    };
+    caption._h = setTimeout(chk, Math.max(6000, t.length * 55 + 4500));
+    caption._t = setInterval(() => { el.cap.textContent = t.slice(0, ++i) + (i < t.length ? '▌' : ''); if (i >= t.length) { clearInterval(caption._t); doneAt = performance.now(); } }, 55);
   }
+  function captionOff() { clearInterval(caption._t); clearTimeout(caption._h); el.cap.style.opacity = '0'; }
   function letterbox(on) { ui.classList.toggle('cine', on); }
   function fade(on, ms = 600) { el.fade.style.transition = `opacity ${ms}ms`; el.fade.style.opacity = on ? '1' : '0'; }
 
@@ -167,12 +194,15 @@ export function createPrologue(api) {
     const vs = P.skipping ? 0 : playVoice(who, text);   // 有配音就按配音时长走，没有就按字数估
     const dur = (vs > 0 ? Math.max(1.2, vs + 0.5) : Math.max(1.4, [...text].length * 0.16) + 0.4) + extra;
     converse(who, text, vs > 0 ? vs + 0.12 : dur);   // 有配音时，说话动作只跟配音走
+    const spk = lipsOf(who);
+    if (!P.skipping) lipsSpeak(spk, text, vs > 0 ? vs : dur);
     if (!P.skipping) await new Promise((res, rej) => { subAdvance = res; P.timers.push({ t: dur, res, rej, ep: P.epoch }); });
     subAdvance = null;
     hideSub();
+    if (spk && spk.mouth) spk.mouth.stop();
   }
   // 不挡流程的台词（玩家还能动）
-  function sayBg(who, text) { showSub(who, text); const vs = playVoice(who, text); const ep = P.epoch; setTimeout(() => { if (P.epoch === ep) hideSub(); }, (vs > 0 ? Math.max(1.2, vs + 0.5) : Math.max(1.4, [...text].length * 0.16) + 0.6) * 1000); }
+  function sayBg(who, text) { showSub(who, text); const vs = playVoice(who, text); lipsSpeak(lipsOf(who), text, vs > 0 ? vs : Math.max(1.4, [...text].length * 0.16) + 0.6); const ep = P.epoch; setTimeout(() => { if (P.epoch === ep) hideSub(); }, (vs > 0 ? Math.max(1.2, vs + 0.5) : Math.max(1.4, [...text].length * 0.16) + 0.6) * 1000); }
   function flushAll(reason) {
     for (const list of [P.timers, P.conds, P.tweens]) { for (const x of list) x.rej(reason); list.length = 0; }
   }
@@ -225,9 +255,10 @@ export function createPrologue(api) {
   }
   P.sightBlocked = sightBlocked;
   // 室外挡镜头的东西：不透明网格（含树叶这种 alphaTest 的），去掉大片平的地面 / 路面（射线从肩膀往后打，不会打到地上，白算三角形）
-  let occlOut = null;
+  let occlOut = null, occlOutT = 0, occlOutN = 0;
   function outdoorOccluders() {
-    if (occlOut) return occlOut;
+    if (occlOut && (occlOutN >= 6 || performance.now() - occlOutT < 5000)) return occlOut;   // 录制修复：树 / 灌木异步载入，第一次建的缓存会漏掉晚到的叶丛：前 6 次每 5 s 重建
+    occlOutT = performance.now(); occlOutN++;
     occlOut = [];
     const roots = new Set(cast.map(c => c.root));
     const bb = new THREE.Box3(), sz = new THREE.Vector3();
@@ -235,7 +266,7 @@ export function createPrologue(api) {
       if (!o.isMesh || o.isSkinnedMesh) return;
       for (let p = o; p; p = p.parent) if (roots.has(p)) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.depthWrite === false || (m.transparent && !(m.alphaTest > 0))) return;
+      if (!m || (m.depthWrite === false && !(m.alphaTest > 0)) || (m.transparent && !(m.alphaTest > 0))) return;   // 录制修复：alphaTest 的树叶即使关了 depthWrite 也算挡镜头
       bb.setFromObject(o).getSize(sz);
       if (sz.y < 1.2 && Math.max(sz.x, sz.z) > 20) return;
       occlOut.push(o);
@@ -269,12 +300,15 @@ export function createPrologue(api) {
       this.motion = src ? api.createHeroMotion(s.model, src.scene, s.mixamo ? 'mixamo' : 'scan', { randomPhase: !opts.player, groundY }) : null;
       // 眨眼 / 眼神：有 blinkL / blinkR 形态键或眼骨的模型才有（face-life.js）；失败不能拖垮整个序章
       try { this.faceLife = makeFace(s.model, this); } catch (err) { this.faceLife = null; console.warn('makeFace failed', key, err); }
+      // batch1：口型（lipsync.js）：有 jawOpen 形态键的模型才有，没有自动 null；台词在 say / sayBg 里 speak
+      try { this.mouth = makeMouth(s.model); } catch (err) { this.mouth = null; console.warn('makeMouth failed', key, err); }
+      if (this.motion && this.motion.bindFace) this.motion.bindFace(this.faceLife, this.mouth);
       this.root.updateMatrixWorld(true);
       this.headH = s.bones.head ? s.bones.head.getWorldPosition(_a).y : 1.5;
       this.speed = 0; this.want = null; this.yawT = null; this.vis = true;
     }
     get pos() { return this.root.position; }
-    place(x, z, yaw) { this.root.position.set(x, groundY(x, z), z); if (yaw != null) { this.root.rotation.y = yaw; this.yawT = null; } this.want = null; this.speed = 0; return this; }
+    place(x, z, yaw) { this.root.position.set(x, groundY(x, z), z); if (yaw != null) { this.root.rotation.y = yaw; this.yawT = null; } this.want = null; this.speed = 0; this.npcV = 0; return this; }
     show(v) { this.root.visible = v; this.vis = v; return this; }
     face(x, z) { this.yawT = Math.atan2(x - this.pos.x, z - this.pos.z); return this; }
     faceYaw(y) { this.yawT = y; return this; }
@@ -289,17 +323,23 @@ export function createPrologue(api) {
     update(dt) {
       if (!this.ok) return;
       // 被念力举着 / 扔飞 / 摔在地上：位置和朝向由念力那边算，这里只推进动画
-      if (this.tk) { this.speed = 0; if (this.motion && this.vis) this.motion.update(dt, 0); return; }
+      if (this.tk) { this.speed = 0; if (this.motion && this.vis) this.motion.update(dt, 0); if (this.mouth) this.mouth.update(dt); return; }
       const w = this.want;
       let target = 0;
+      let mv = -1;   // batch2：walkTo 这一帧实际走的速度（-1 = 不是 walkTo 在推，比如玩家 / 念力）
       if (w) {
         const dx = w.x - this.pos.x, dz = w.z - this.pos.z, d = Math.hypot(dx, dz);
         if (d < 0.06) { this.want = null; w.res(); }
         else {
           target = Math.min(w.speed, d * 2.2 + 0.25);
           this.yawT = Math.atan2(dx, dz);
-          const step = Math.min(d, this.speed * dt);
+          // batch2：急转弯时先转身再走 —— 朝向和行进方向差太多（> 约 70°）就原地转（交给 hero-motion 的低速转身踏步），
+          // 不然身子朝着旧方向、人却往侧面 / 后面平移（螃蟹步滑行）
+          const yErr = Math.atan2(Math.sin(this.yawT - this.root.rotation.y), Math.cos(this.yawT - this.root.rotation.y));
+          const al = Math.max(0, Math.min(1, (Math.cos(yErr) - 0.35) / 0.6));
+          const step = Math.min(d, this.speed * dt * al);
           this.pos.x += dx / d * step; this.pos.z += dz / d * step;
+          mv = dt > 1e-4 ? step / dt : 0;
         }
       }
       this.speed += (target - this.speed) * Math.min(1, dt * 6);
@@ -308,8 +348,12 @@ export function createPrologue(api) {
         this.root.rotation.y += d * Math.min(1, dt * 6);
       }
       this.pos.y += (groundY(this.pos.x, this.pos.z) - this.pos.y) * Math.min(1, dt * 12);
-      if (this.motion && this.vis) this.motion.update(dt, this.speed);
+      // batch2：步态速度跟实际位移走（转身时不在原地空走、到点后不多迈 0.3 s 的「跑步机」步子）；不是 walkTo 推的就照旧用 this.speed
+      if (mv >= 0 || this.npcV) { this.npcV = (this.npcV || 0) + (Math.max(mv, 0) - (this.npcV || 0)) * Math.min(1, dt * 10); if (mv < 0 && this.npcV < 0.02) this.npcV = 0; }
+      const locoS = mv >= 0 || this.npcV ? this.npcV : this.speed;
+      if (this.motion && this.vis) this.motion.update(dt, locoS);
       if (this.faceLife && this.vis) this.faceLife.update(dt);   // 必须在动画更新之后：眼骨 / 形态键叠在动画结果上
+      if (this.mouth) this.mouth.update(dt);
     }
   }
   const eleven = new Actor('eleven', { player: true });
@@ -322,6 +366,9 @@ export function createPrologue(api) {
   // 对话的身体语言：说话的人按台词节奏比划、看着对方，旁边的人看向说话的人、偶尔点头
   const SPEAKERS = { '布伦纳': brenner, '十一': eleven, '值班技师': tech };
   let lastSpk = null;
+  // batch1：口型（lipsync.js）：说话的人开口，其他人先闭嘴（上一句被按掉时）；旁白 / 电台 / 不在场的人没人动嘴
+  function lipsOf(who) { const a = who && SPEAKERS[who.replace(/（.*）/, '')]; return a && a.ok && a.vis && a.mouth ? a : null; }
+  function lipsSpeak(a, text, sec) { for (const c of cast) if (c.mouth && c !== a) c.mouth.stop(); if (a) a.mouth.speak(text, sec); }
   function converse(who, text, dur) {
     const a = who && SPEAKERS[who.replace(/（.*）/, '')];
     if (!a || !a.ok || !a.vis || !a.motion || !a.motion.talk) return;
@@ -486,7 +533,7 @@ export function createPrologue(api) {
     const tag = document.createElement('div'); tag.className = 'pwp'; tag.innerHTML = '<i>▲</i><b></b><span></span>'; ui.appendChild(tag);
     const mm = document.createElement('canvas'); mm.className = 'pmm'; mm.width = mm.height = 180; ui.appendChild(mm);
     const css = document.createElement('style');
-    css.textContent = '.pwp{position:fixed;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;text-align:center;opacity:0;transition:opacity .3s;z-index:30;font:700 12px/1.2 system-ui,sans-serif;color:#ffd23c;text-shadow:0 1px 3px #000}'
+    css.textContent = '.pwp{position:fixed;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;text-align:center;opacity:0;transition:opacity .3s;z-index:30;font:700 12px/1.2 var(--pro-font);color:var(--pro-accent);text-shadow:0 1px 3px #000}'
       + '.pwp b{display:block;width:12px;height:12px;margin:0 auto 4px;background:#ffd23c;transform:rotate(45deg);border:2px solid #2a1f04;box-shadow:0 0 10px rgba(255,210,60,.85)}'
       + '.pwp i{display:none;font-style:normal;font-size:16px;line-height:16px}.pwp.edge i{display:block}.pwp.edge b{display:none}'
       + '.pmm{position:fixed;left:18px;bottom:18px;width:150px;height:150px;border-radius:50%;border:2px solid rgba(200,255,240,.35);box-shadow:0 0 12px rgba(0,0,0,.6);pointer-events:none;z-index:30;opacity:0;transition:opacity .4s}'
@@ -498,7 +545,9 @@ export function createPrologue(api) {
   function updateWaypoint(dt) {
     WP.t += dt;
     const p = eleven.pos, indoor = p.z < 11.1, cine = !!P.inCine;
-    const show = !!WP.at && !cine;
+    // 录制修复：小地图 / 方位标只在可玩段显示——载入黑场（lmReady 前、fade 盖着）、演出、失败画面里都隐藏（原来只看 inCine，开场黑场和演出前就亮着）
+    const fadeK = parseFloat(el.fade.style.opacity || '0'), hudOk = !cine && lmDoneFlag && fadeK < 0.5 && !P.failOn && (!!P.canMove || !!WP.at);
+    const show = !!WP.at && hudOk;
     WP.grp.visible = show;
     let d = 0;
     if (show) {
@@ -527,8 +576,8 @@ export function createPrologue(api) {
     }
     WP.tag.style.opacity = show && d > 2.2 ? '1' : '0';
     // 小地图：跟随朝向旋转，上方 = 十一面朝的方向
-    WP.mm.style.opacity = cine ? '0' : '1';
-    if (cine) return;
+    WP.mm.style.opacity = hudOk ? '1' : '0';
+    if (!hudOk) return;
     const c = WP.mmCtx, S2 = WP.mm.width, R = S2 / 2, sc = indoor ? 9 : 4, yaw = state.yaw;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, S2, S2);
     c.save(); c.beginPath(); c.arc(R, R, R - 1, 0, Math.PI * 2); c.clip();
@@ -773,6 +822,7 @@ export function createPrologue(api) {
     if (ty != null) { let d = ty - eleven.root.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; eleven.root.rotation.y += d * Math.min(1, dt * 9); }
     if (eleven.motion) eleven.motion.update(dt, eleven.speed);
     if (eleven.faceLife && eleven.vis) eleven.faceLife.update(dt);
+    if (eleven.mouth) eleven.mouth.update(dt);
     // 赤脚 / 拖鞋的脚步
     ply.stepAcc += moved;
     const stride = run ? 1.05 : 0.58;
@@ -805,7 +855,11 @@ export function createPrologue(api) {
       state.pitch = clamp(state.pitch, -0.95, 0.55);
       const p = eleven.pos, inn = indoor(p.x, p.z);
       // 躲在布柜凹位里：背后就是层板，过肩镜头没地方放 → 换成贴着她眼睛的“探头”视角
-      const peek = inAlcove() && P.stealth;
+      // 录制修复（brief3）：凹位探头只在朝外（朝走廊 −z）时用。面朝凹位里面（yaw≈π）时探头机位贴着层板 → 整屏墙、人也看不见（pro-corridor-010）；
+      //   这时改走下面的过肩镜头（身后就是走廊，够 2 m）。±0.15 回差防抖；朝外时和原来一样
+      const fzF = -Math.cos(state.yaw);
+      ply.peekOut = (inAlcove() && P.stealth) ? (ply.peekOut ? fzF < 0.15 : fzF < -0.15) : false;
+      const peek = ply.peekOut;
       setHeadHidden(peek);
       if (peek) {
         const h = eleven.head(_a);
@@ -849,16 +903,28 @@ export function createPrologue(api) {
           const far = ply.camCur;
           _sray.set(pv, _c.set(-vx, -vy, -vz)); _sray.near = 0.2; _sray.far = far + 0.25;
           const hits = _sray.intersectObjects(outdoorOccluders().filter(o => o.visible), false);
-          ply.rayHit = hits.length ? Math.max(1.05, hits[0].distance - 0.25) : null;
+          ply.rayHit = hits.length ? Math.max(0.45, hits[0].distance - 0.2) : null;   // 录制修复：原下限 1.05 m，1 m 以内的叶丛会把镜头留在叶子里；现在拉到叶前，再由下面的抬高俯拍保证看得见人
         }
         if (ply.rayHit != null && ply.rayHit < ply.camCur) ply.camCur = ply.rayHit;
       } else ply.rayHit = null;
-      let cy = pv.y - vy * ply.camCur;
+      // 录制修复：身后被墙 / 叶丛逼近（camCur 远小于想要的 camDist）时往上抬、往下俯，对准人和她前方一点：
+      //   走廊里不再贴墙正对一整屏墙（f16），室外不再埋在叶子里（f33）；距离够时 camLift = 0，画面和原来一样。凹位 peek 走上面单独的分支，不受影响
+      //   brief3：camCur < 0.8（凹位里侧身 / 背贴墙）时 tight → 1：再抬 ≤ 0.35 m、换广角（30→18 mm）、俯看点拉到她脚前 0.5 m，保证头肩 + 前方地面入画；camCur ≥ 0.8 时 tight = 0，和上一版一致
+      const camShort = Math.max(0, ply.camDist - ply.camCur), tight = clamp((0.8 - ply.camCur) / 0.6, 0, 1);
+      const camLift = Math.min(0.7, camShort * 0.4) + tight * 0.35;
+      let cy = pv.y - vy * ply.camCur + camLift;
       if (inn) cy = Math.min(cy, 2.78);
       cy = Math.max(cy, groundY(pv.x - vx * ply.camCur, pv.z - vz * ply.camCur) + 0.25);
       camera.position.set(pv.x - vx * ply.camCur, cy, pv.z - vz * ply.camCur);
       camera.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
-      camera.fov += (fovOf(inn ? 30 : 32) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
+      if (camLift > 0.05) {   // 抬起来以后朝人和前方 0.9 m 俯看（按抬高程度渐变，不跳）
+        const fl = Math.hypot(vx, vz) || 1, kq = Math.min(1, (camLift - 0.05) / 0.25);
+        const fd = lerp(0.9, 0.5, tight);
+        _c.set(p.x + vx / fl * fd, lerp(pv.y - 0.35, p.y + 0.55, tight), p.z + vz / fl * fd);
+        _q.setFromRotationMatrix(new THREE.Matrix4().lookAt(camera.position, _c, THREE.Object3D.DEFAULT_UP));
+        camera.quaternion.slerp(_q, kq);
+      }
+      camera.fov += (fovOf(lerp(inn ? 30 : 32, inn ? 18 : 20, tight)) - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix();
       post.uniforms.uAperture.value += (0.06 - post.uniforms.uAperture.value) * Math.min(1, dt * 3);
       post.uniforms.uFocus.value = ply.camCur + 0.3;
     }
@@ -962,7 +1028,8 @@ export function createPrologue(api) {
     if (BK.applied) BK.setGain(dim);
     // 机位补光：很弱、很近（4 m 内衰减完），只为了逆光时脸和病号服不变成一块黑剪影
     const fl = L.fill;
-    if (fl) { fl.position.copy(camera.position).add(_c.set(0, 0.35, 0)); fl.intensity = out ? OUT.fill : 0.05; }
+    // A线：室内补光原值 0.05（2 m 处约 0.0125）几乎无效，逆光时脸 / 手发黑 → 0.30；室外 OUT.fill 不变
+    if (fl) { fl.position.copy(camera.position).add(_c.set(0, 0.35, 0)); fl.intensity = out ? OUT.fill : 0.30; }
     // 眼睛适应：出了门曝光慢慢抬起来（夜里室外的光只有室内的几十分之一）
     const expT = out ? OUT.expo : 1;
     P.expo = P.expo == null ? expT : P.expo + (expT - P.expo) * Math.min(1, dt * 0.8);
@@ -1125,6 +1192,7 @@ export function createPrologue(api) {
     const gy = groundY(a.x, a.z);
     a.m.position.set(a.x, gy, a.z);
     a.m.quaternion.setFromAxisAngle(_amUp, a.yaw);
+    rollWheels(a.m, a.yaw);   // batch2：只在着地时滚；托起 / 飞出去的车轮不动
     a.c.set(a.x, gy + AMB_HV, a.z);
   }
   // 离地的车：以车身中心 c 为准，绕 ax 翻转
@@ -1409,6 +1477,7 @@ export function createPrologue(api) {
       else { const yaw = Math.atan2(dx, dz); let dy = yaw - v.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; v.yaw += dy * Math.min(1, dt * 1.8); v.x += Math.sin(v.yaw) * v.speed * dt; v.z += Math.cos(v.yaw) * v.speed * dt; }
     } else v.speed = Math.max(0, v.speed - dt * 4);
     van.position.set(v.x, groundY(v.x, v.z), v.z); van.rotation.y = v.yaw;
+    rollWheels(van, v.yaw);   // batch2
     const on = v.lights;
     van.userData.lightM.emissiveIntensity = on * 7; van.userData.tailM.emissiveIntensity = on * 4;
     van.updateMatrixWorld(true);
@@ -1520,6 +1589,7 @@ export function createPrologue(api) {
 
   // ---------------------------------------------------------------- 每个检查点的世界状态
   function setupFor(cp) {
+    captionOff();   // 录制修复：跳检查点 / 重来 / 链内换检查点时清掉日期 caption（停打字 interval + 隐藏）
     P.cp = cp; P.sus = 0; P.caught = false; P.vanWatch = false; P.stealth = false; watchers.length = 0;
     resetPeople();
     TK.holding = false; TK.target = null; TK.charge = 0; TK.strain = 0; TK.fatigue = 0;
@@ -1606,12 +1676,22 @@ export function createPrologue(api) {
     // 不然开场过场会和新检查点的流程同时跑（镜头被抢走、布伦纳的台词盖在 00H 上）
     const ep0 = P.epoch;
     fade(true, 0); await lmReady; if (P.epoch !== ep0) throw ABORT;
-    await wait(0.4); fade(false, 1800);      // 光照贴图套好、着色器编完再亮起来（避免开场卡顿）
+    await Promise.race([wait(0.4), new Promise(r => setTimeout(r, 520))]); fade(false, 1800);   // 录制修复：黑场后的停顿走墙钟上限      // 光照贴图套好、着色器编完再亮起来（避免开场卡顿）
     await cine(async () => {
       caption('霍金斯实验室 · 1983 年 11 月 7 日 20:22');
       // 00.1a 85 mm 腕带特写（从她左后方、肘边往下看搭在腿上的左手），移焦到观察玻璃后的值班技师
-      const wrist = () => band ? band.getWorldPosition(V()) : eleven.head(V()).add(V(-0.17, -0.48, -0.12));
-      const wcam = () => wrist().add(V(-0.3, 0.3, 0.34));
+      // 录制修复：录到的开场第一镜是观察窗后的设备 + 瓷砖柜台，十一 / 腕带都不在画面里。
+      //   腕带位置先做合理性检查（离头水平 > 0.6 m 或高度不在头下 0.15–0.85 m → 姿势 / 挂点不对，改用坐姿估算的手腕位置）；
+      //   机位按候选偏移挑第一个到手腕视线不被不透明网格挡住的（第一个候选 = 原机位，没挡就和原来一样）
+      if (eleven.root) eleven.root.updateMatrixWorld(true);
+      const wristEst = () => eleven.head(V()).add(V(-0.17, -0.48, -0.12));
+      const wristOk = w => { const h = eleven.head(V()); return Math.hypot(w.x - h.x, w.z - h.z) < 0.6 && w.y < h.y - 0.15 && w.y > h.y - 0.85; };
+      const useBand = !!band && wristOk(band.getWorldPosition(V()));
+      const wrist = () => useBand ? band.getWorldPosition(V()) : wristEst();
+      const w0 = wrist(), wCands = [V(-0.3, 0.3, 0.34), V(-0.38, 0.4, 0.12), V(-0.12, 0.46, 0.3), V(-0.42, 0.28, -0.06)].map(o => w0.clone().add(o));
+      const wPick = wCands.find(c => !sightBlocked(c, w0, 0.06)) || wCands[0], wOff = wPick.clone().sub(w0);
+      const wcam = () => wrist().add(wOff);
+      P.wristShot = { useBand, wrist: w0.toArray().map(v => +v.toFixed(3)), off: wOff.toArray().map(v => +v.toFixed(2)), blockedAll: wCands.every(c => sightBlocked(c, w0, 0.06)) };   // 自检：开场腕带镜头实际用的挂点 / 机位
       await shot({ pos: wcam, look: wrist, mm: 85, dur: 2.2, focus: 0.5, focus2: 0.5, ap: 1.6 });
       await shot({ pos: wcam, look: wrist, look2: () => V(0.85, 1.32, -3.9), mm: 85, dur: 2.6, focus: 0.5, focus2: 4.6, ap: 1.6, ap2: 1.1 });
       // 镜头沿她的手抬到齐眼（右肩后）
@@ -1849,7 +1929,77 @@ export function createPrologue(api) {
       const e = eleven.pos.clone();
       sayBg('电台', '公路两头都堵上了。四辆车，全压过去！');
       // 她身后偏上的机位：坡底的小身影，前面公路上一串车灯刹住
-      await shot({ pos: V(e.x + 1.2, e.y + 1.3, e.z - 2.6), pos2: V(e.x + 0.8, e.y + 1.45, e.z - 3.1), look: () => V(20, -0.4, 51.4), mm: 30, dur: 3.6 });
+      // 录制修复（brief4）：brief3 的「挑第一个不被挡的」实测 7 个全被挡（前 5 body、后 2 road），退回第一个 → 仍暗、前景叶子、十一缩在右下角。
+      //   改评分制，不再有「全挡就退回第一个」：她身后到两侧前方 11 个方位 × 3 个距离 × 3 个离地高度（高度按候选点地面算），
+      //   硬性排除：贴树干（碰撞盒 0.5 m 内）、到身体 / 公路的连线穿地形（解析 groundY）；
+      //   一轮（全部）：身体视线（胸 / 头；离她 1 m 内的灌木 / 草不算，身边灌木挡是常态）命中次数 × 离镜头越近罚越重、公路正中视线、构图放不放得下、距离 / 高度 / 偏离身后方位的轻微偏好；
+      //   二轮（一轮前 10）：公路两端视线 + 画面里 3×3 条 4 m 短射线测前景叶子占比（罚得最重）。选总罚分最小的。
+      //   构图：焦距从 35 到 20 mm，找第一个能让十一在画面下三分之一（ndc y −0.42）、公路正中在中上（ndc y 0.05–0.65）的；水平朝向十一和公路之间、偏公路
+      const body = e.clone().add(V(0, 0.9, 0)), headP = e.clone().add(V(0, 1.35, 0)), roadC = V(20, -0.6, AMB_ROADZ);
+      const roadL = V(15, -0.6, AMB_ROADZ), roadR = V(25, -0.6, AMB_ROADZ), t0 = performance.now(), _bb = new THREE.Box3(), _sz = new THREE.Vector3();
+      // 遮挡物：室外遮挡列表去掉大片非实例化的地面 / 路面（地形由解析 groundY 管，不然低机位的射线全打在地上）
+      const occ = outdoorOccluders().filter(o => o.visible && (o.isInstancedMesh || Math.max(..._bb.setFromObject(o).getSize(_sz).toArray().filter((v, i) => i !== 1)) <= 40));
+      const hitsTo = (a, b, stopB) => { const d = a.distanceTo(b); if (d < stopB + 0.1) return []; _sray.set(a, b.clone().sub(a).divideScalar(d)); _sray.near = 0.05; _sray.far = d - stopB; return _sray.intersectObjects(occ, false); };
+      const terrOK = (a, b) => { for (let i = 1; i < 10; i++) { const q = a.clone().lerp(b, i / 10); if (q.y < groundY(q.x, q.z) + 0.3) return false; } return true; };
+      const nearTrunk = c => S.solids.some(s => c.x > s[0] - 0.5 && c.x < s[2] + 0.5 && c.z > s[1] - 0.5 && c.z < s[3] + 0.5);
+      const nearW = d => 1 + 2 * clamp(1 - d / 4, 0, 1);   // 离镜头 4 m 内的遮挡在画面里占得大，罚到 3 倍
+      const hname = h => h ? (h.object.name || (h.object.parent && h.object.parent.name) || h.object.type) + '@' + h.distance.toFixed(1) : '';
+      const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+      const aspect = camera.aspect || 16 / 9;
+      const compose = c => {
+        const tb = body.clone().sub(c), tr = roadC.clone().sub(c);
+        const aB = Math.atan2(-tb.y, Math.hypot(tb.x, tb.z)), aR = Math.atan2(-tr.y, Math.hypot(tr.x, tr.z));   // 俯角（向下为正）
+        let mm = 0, th = 0, pit = 0, rN = 0, fit = 0;
+        for (const m of [35, 32, 28, 24, 20]) {
+          const t = Math.atan(12 / m), p = aB - Math.atan(0.42 * Math.tan(t)), r = Math.tan(p - aR) / Math.tan(t);
+          if (r >= 0.05 && r <= 0.65) { mm = m; th = t; pit = p; rN = r; break; }
+        }
+        if (!mm) { mm = 22; th = Math.atan(12 / mm); pit = (aB + aR) / 2; rN = Math.tan(pit - aR) / Math.tan(th); fit = 1.5; }
+        const azB = Math.atan2(tb.x, tb.z), azR = Math.atan2(tr.x, tr.z), az = azR + wrapA(azB - azR) * 0.45;
+        const thH = Math.atan(Math.tan(th) * aspect), bx = wrapA(azB - az) / thH;
+        if (Math.abs(bx) > 0.7) fit += 1 + 2 * (Math.abs(bx) - 0.7) / 0.3;
+        const look = c.clone().add(V(Math.sin(az) * Math.cos(pit), -Math.sin(pit), Math.cos(az) * Math.cos(pit)).multiplyScalar(12));
+        return { mm, th, thH, look, fit, rN, bx };
+      };
+      const cands = [];
+      for (const azd of [0, -20, 20, -45, 45, -70, 70, -100, 100, -125, 125]) for (const r of [3.5, 5.5, 8]) for (const h of [1.8, 3.0, 4.4]) {
+        const a = azd * Math.PI / 180, x = e.x + Math.sin(a) * r, z = e.z - Math.cos(a) * r;   // azd 0 = 她正后方（−z），±125 = 侧前方回望
+        const c = V(x, groundY(x, z) + h, z), k = { o: [azd, r, h], c, pen: 1e3, rej: '' };
+        cands.push(k);
+        if (nearTrunk(c)) { k.rej = 'trunk'; continue; }
+        if (!terrOK(c, body) || !terrOK(c, roadC)) { k.rej = 'terrain'; continue; }
+        const cp = compose(c); Object.assign(k, cp);
+        let bp = 0, nb = 0;
+        for (const t of [body, headP]) { const hs = hitsTo(c, t, 1.0).slice(0, 2); nb += hs.length; for (const hh of hs) bp += nearW(hh.distance); if (!k.bh && hs[0]) k.bh = hname(hs[0]); }
+        const rh = hitsTo(c, roadC, 3)[0], rp = rh ? 0.8 + 1.5 * clamp(1 - rh.distance / 4, 0, 1) : 0;
+        if (rh) k.rh = hname(rh);
+        k.nb = nb; k.nr = rh ? 1 : 0;
+        k.pen = bp + rp + cp.fit + 0.25 * Math.abs(r - 5) + (h > 4 ? 0.3 : 0) + 0.004 * Math.abs(azd);
+      }
+      const top = cands.filter(k => !k.rej).sort((a, b) => a.pen - b.pen).slice(0, 10);
+      for (const k of top) {
+        for (const t of [roadL, roadR]) { const rh = hitsTo(k.c, t, 3)[0]; if (rh) { k.nr++; k.pen += 0.6 + clamp(1 - rh.distance / 4, 0, 1); } }
+        const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(k.c, k.look, THREE.Object3D.DEFAULT_UP));
+        let fh = 0;
+        for (const ny of [-0.7, 0, 0.7]) for (const nx of [-0.7, 0, 0.7]) {
+          _sray.set(k.c, V(nx * Math.tan(k.thH), ny * Math.tan(k.th), -1).normalize().applyQuaternion(q)); _sray.near = 0.05; _sray.far = 4;
+          if (_sray.intersectObjects(occ, false).length) fh++;
+        }
+        k.fg = +(fh / 9).toFixed(2); k.pen += k.fg * 8; k.s2 = true;
+      }
+      const pool = top.length ? top : cands;
+      const pick = pool.reduce((a, b) => (b.pen < a.pen ? b : a));
+      if (!pick.look) Object.assign(pick, compose(pick.c));
+      let pos2 = pick.c.clone().add(pick.c.clone().sub(body).setY(0).normalize().multiplyScalar(0.4)).add(V(0, 0.12, 0));   // 轻微后拉
+      if (nearTrunk(pos2) || hitsTo(pos2, body, 1.0).length > hitsTo(pick.c, body, 1.0).length) pos2 = pick.c.clone();
+      const r2 = v => v.toArray().map(x => +x.toFixed(2)), f2 = v => v == null ? undefined : +(+v).toFixed(2);
+      P.ambushShot = {   // 自检：每个候选的罚分 / 遮挡，和选中的机位
+        e: r2(e), ms: Math.round(performance.now() - t0), nOcc: occ.length,
+        pick: { o: pick.o, pen: f2(pick.pen), mm: pick.mm, fg: pick.fg, nb: pick.nb, nr: pick.nr, bh: pick.bh || '', rh: pick.rh || '', rN: f2(pick.rN), bx: f2(pick.bx) },
+        pos: r2(pick.c), pos2: r2(pos2), look: r2(pick.look), mm: pick.mm,
+        cands: cands.map(k => ({ o: k.o, pen: f2(k.pen), rej: k.rej || undefined, mm: k.mm, nb: k.nb, nr: k.nr, fg: k.fg, bh: k.bh, rh: k.rh })),
+      };
+      await shot({ pos: pick.c, pos2, look: pick.look, mm: pick.mm, dur: 3.6 });
     });
     if (P.epoch !== ep) return;
     P.camMode = 'tp'; P.canMove = true; TK.allowed = true; ply.camCur = null; state.yaw = Math.PI; state.pitch = -0.06;
